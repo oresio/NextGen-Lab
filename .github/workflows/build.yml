@@ -49,6 +49,33 @@ jobs:
             exit 1
           fi
 
+          SETTINGS_FILE="$PROJECT_DIR/settings.gradle.kts"
+          cat > "$SETTINGS_FILE" <<'GRADLE_SETTINGS'
+pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.android.application") {
+                useModule("com.android.tools.build:gradle:${requested.version}")
+            }
+        }
+    }
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "NextGen Lab"
+include(":app")
+GRADLE_SETTINGS
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Read application version
