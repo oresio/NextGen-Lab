@@ -8,7 +8,7 @@ on:
       - "app/**"
       - "*.gradle.kts"
       - "gradle.properties"
-      - ".github/workflows/android-build.yml"
+      - ".github/workflows/build.yml"
 
 permissions:
   contents: read
