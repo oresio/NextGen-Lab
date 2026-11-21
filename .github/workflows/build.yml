@@ -125,14 +125,15 @@ jobs:
             >> "$GITHUB_ENV"
 
       - name: Build signed release APK
-        working-directory: ${{ env.PROJECT_DIR }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
         run: |
+          cd "$PROJECT_DIR"
           gradle --no-daemon clean :app:assembleRelease
-
+          
       - name: Prepare APK and checksum
         shell: bash
         run: |
