@@ -1,24 +1,81 @@
-name: NextGen Lab Build
+
+name: NextGen Lab - Build and Release
 
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches:
+      - main
     paths:
+      - "NextGen_Lab.zip"
       - "app/**"
+      - "cloudflare/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
+    name: Build, Sign and Publish
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Locate and extract project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -f "app/build.gradle.kts" ]; then
+            PROJECT_DIR="$GITHUB_WORKSPACE"
+          elif [ -f "NextGen_Lab.zip" ]; then
+            mkdir -p "$RUNNER_TEMP/nextgen-source"
+            unzip -q "NextGen_Lab.zip" -d "$RUNNER_TEMP/nextgen-source"
+
+            PROJECT_DIR="$(find "$RUNNER_TEMP/nextgen-source" \
+              -type f -path "*/app/build.gradle.kts" \
+              -print -quit | sed 's|/app/build.gradle.kts$||')"
+          else
+            echo "Project source not found."
+            exit 1
+          fi
+
+          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
+            echo "Invalid project structure."
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Read application version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          GRADLE_FILE="$PROJECT_DIR/app/build.gradle.kts"
+
+          VERSION="$(sed -nE 's/.*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$GRADLE_FILE" | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/.*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' "$GRADLE_FILE" | head -n 1)"
+
+          if [ -z "$VERSION" ] || [ -z "$VERSION_CODE" ]; then
+            echo "Could not detect versionName or versionCode."
+            exit 1
+          fi
+
+          APK_NAME="NextGen_Lab_${VERSION}.apk"
+
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
+
+          echo "Detected version: $VERSION"
+          echo "Detected version code: $VERSION_CODE"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -35,34 +92,155 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Validate signing secrets
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$SIGNING_KEYSTORE"
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
 
       - name: Restore signing key
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+        shell: bash
         run: |
-          if [ -z "$SIGNING_KEYSTORE" ]; then
-            echo "SIGNING_KEYSTORE secret is empty or missing" >&2
-            exit 1
-          fi
+          set -euo pipefail
+
           mkdir -p "$RUNNER_TEMP/nextgen-signing"
-          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/nextgen-signing/tv-release.jks"
-          echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/nextgen-signing/tv-release.jks" >> "$GITHUB_ENV"
+
+          printf '%s' "$SIGNING_KEYSTORE" \
+            | base64 --decode \
+            > "$RUNNER_TEMP/nextgen-signing/release-keystore.p12"
+
+          test -s "$RUNNER_TEMP/nextgen-signing/release-keystore.p12"
+
+          echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/nextgen-signing/release-keystore.p12" \
+            >> "$GITHUB_ENV"
 
       - name: Build signed release APK
+        working-directory: ${{ env.PROJECT_DIR }}
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: |
+          gradle --no-daemon clean :app:assembleRelease
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk NextGen_Lab_0.0.1.apk
+      - name: Prepare APK and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
 
-      - name: Upload APK
+          APK_SOURCE="$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+
+          if [ ! -f "$APK_SOURCE" ]; then
+            echo "Release APK was not generated."
+            exit 1
+          fi
+
+          mkdir -p release
+          cp "$APK_SOURCE" "release/$APK_NAME"
+
+          cd release
+          sha256sum "$APK_NAME" > "$APK_NAME.sha256"
+
+          APK_SHA256="$(sha256sum "$APK_NAME" | awk '{print $1}')"
+          echo "APK_SHA256=$APK_SHA256" >> "$GITHUB_ENV"
+
+      - name: Validate Cloudflare secrets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$R2_ACCESS_KEY_ID"
+          test -n "$R2_SECRET_ACCESS_KEY"
+
+      - name: Configure AWS CLI
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          aws --version
+
+      - name: Upload APK and manifest to Cloudflare R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          R2_ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          APK_KEY="releases/${APK_NAME}"
+
+          aws s3 cp "release/${APK_NAME}" \
+            "s3://nextgen-lab/${APK_KEY}" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --content-type "application/vnd.android.package-archive" \
+            --only-show-errors
+
+          PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          jq -n \
+            --arg appName "NextGen Lab" \
+            --arg packageName "app.nextgen.lab" \
+            --arg version "$APP_VERSION" \
+            --argjson versionCode "$VERSION_CODE" \
+            --arg apkPath "$APK_KEY" \
+            --arg sha256 "$APK_SHA256" \
+            --arg releaseNotes "NextGen Lab version $APP_VERSION" \
+            --arg publishedAt "$PUBLISHED_AT" \
+            '{
+              appName: $appName,
+              packageName: $packageName,
+              version: $version,
+              versionCode: $versionCode,
+              apkPath: $apkPath,
+              sha256: $sha256,
+              releaseNotes: $releaseNotes,
+              publishedAt: $publishedAt
+            }' > manifest.json
+
+          aws s3 cp manifest.json \
+            "s3://nextgen-lab/manifest.json" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --content-type "application/json" \
+            --cache-control "no-cache, no-store, must-revalidate" \
+            --only-show-errors
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NextGen_Lab_0.0.1.apk
-          path: NextGen_Lab_0.0.1.apk
+          name: NextGen_Lab_${{ env.APP_VERSION }}
+          path: |
+            release/${{ env.APK_NAME }}
+            release/${{ env.APK_NAME }}.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: NextGen Lab ${{ env.APP_VERSION }}
+          generate_release_notes: true
+          files: |
+            release/${{ env.APK_NAME }}
+            release/${{ env.APK_NAME }}.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
