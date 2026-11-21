@@ -1,0 +1,11 @@
+{
+  "name": "nextgen-lab-updates",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-21",
+  "r2_buckets": [
+    {
+      "binding": "NEXTGEN_BUCKET",
+      "bucket_name": "nextgen-lab"
+    }
+  ]
+}

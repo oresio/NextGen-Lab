@@ -1,0 +1,10 @@
+{
+  "appName": "NextGen Lab",
+  "packageName": "app.nextgen.lab",
+  "version": "0.0.1",
+  "versionCode": 1,
+  "apkPath": "releases/NextGen_Lab_0.0.1.apk",
+  "sha256": "REPLACE_WITH_REAL_SHA256",
+  "releaseNotes": "Primeira versão de teste.",
+  "publishedAt": "2026-11-21T00:00:00Z"
+}
