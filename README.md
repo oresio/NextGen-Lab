@@ -1,2 +1,2 @@
 # NextGen-Lab
-NextGen Lab Android TV Application
+To enjoy life on couch
