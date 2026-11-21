@@ -33,3 +33,6 @@ Não ativar Public Development URL no bucket e não tornar o bucket público. O 
 
 ## Importante
 Este Worker não faz upload de APKs. O upload é feito pelo workflow GitHub Actions usando as credenciais S3/R2 guardadas como GitHub Secrets. O Worker apenas lê objetos do bucket privado.
+
+
+Build note: the Android Gradle plugin is resolved explicitly from Google Maven in the build workflow.
