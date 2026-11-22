@@ -31,13 +31,13 @@ export default {
     }
 
     const url = new URL(request.url);
-    const path = url.pathname.replace(/\\/+$/, "") || "/";
+    const path = url.pathname.replace(/\/+$/, "") || "/";
 
     // TMDB read token is stored as a Cloudflare Worker secret.
     if (path.startsWith("/tmdb/")) {
       if (!env.TMDB_READ_TOKEN) return json({ error: "TMDB read token is not configured" }, 503);
       const tmdbPath = path.slice("/tmdb".length);
-      if (!tmdbPath.startsWith("/3/") || tmdbPath.includes("..") || !/^\\/[a-zA-Z0-9/_-]+$/.test(tmdbPath)) {
+      if (!tmdbPath.startsWith("/3/") || tmdbPath.includes("..") || !/^\/[a-zA-Z0-9/_-]+$/.test(tmdbPath)) {
         return json({ error: "Invalid TMDB endpoint" }, 400);
       }
       const target = new URL("https://api.themoviedb.org" + tmdbPath);
