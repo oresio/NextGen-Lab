@@ -15,7 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y awscli apktool python3-pil openjdk-17-jdk curl unzip
+          sudo apt-get install -y awscli apktool python3-pil python3-numpy openjdk-17-jdk curl unzip
           sudo apt-get install -y openjdk-17-jdk
           mkdir -p "$RUNNER_TEMP/android-sdk"
           echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
