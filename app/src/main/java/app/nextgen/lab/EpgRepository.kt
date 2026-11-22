@@ -79,7 +79,7 @@ object EpgRepository {
             }
             event = parser.next()
         }
-        EpgData(channels, programs)
+        return EpgData(channels, programs)
     }
 
     private fun parseXmltvTime(value: String): Long {
