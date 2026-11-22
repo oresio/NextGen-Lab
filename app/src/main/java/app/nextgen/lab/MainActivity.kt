@@ -65,11 +65,23 @@ private fun NextGenApp() {
     var seriesInfo by remember { mutableStateOf<XtreamSeriesInfo?>(null) }
     var epg by remember { mutableStateOf<EpgData?>(null) }
     var selectedEpgChannel by remember { mutableStateOf("") }
-    var featuredMetadata by remember { mutableStateOf<TmdbMetadata?>(null) }\n    var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }\n    var updateStatus by remember { mutableStateOf("Ainda não foi verificada.") }
+    var featuredMetadata by remember { mutableStateOf<TmdbMetadata?>(null) }
+    var availableUpdate by remember { mutableStateOf<AppUpdate?>(null) }
+    var updateStatus by remember { mutableStateOf("Ainda não foi verificada.") }
     val player = remember { ExoPlayer.Builder(context).build().apply { trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredTextLanguages("pt-PT", "pt-BR", "en").build() } }
     DisposableEffect(Unit) { onDispose { player.release() } }
 
-    LaunchedEffect(Unit) {\n        try {\n            val info = context.packageManager.getPackageInfo(context.packageName, 0)\n            @Suppress("DEPRECATION")\n            val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode\n            availableUpdate = UpdateRepository.check(code)\n            updateStatus = if (availableUpdate == null) "A aplicação já está atualizada." else "Está disponível a versão ${availableUpdate?.version}."\n        } catch (e: Exception) { updateStatus = e.message ?: "Não foi possível verificar atualizações." }\n    }\n\n    LaunchedEffect(source?.id) {
+    LaunchedEffect(Unit) {
+        try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            @Suppress("DEPRECATION")
+            val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode
+            availableUpdate = UpdateRepository.check(code)
+            updateStatus = if (availableUpdate == null) "A aplicação já está atualizada." else "Está disponível a versão ${availableUpdate?.version}."
+        } catch (e: Exception) { updateStatus = e.message ?: "Não foi possível verificar atualizações." }
+    }
+
+    LaunchedEffect(source?.id) {
         val current = source
         if (current != null) {
             loading = true; error = ""
@@ -112,7 +124,8 @@ private fun NextGenApp() {
                 when {
                     playing != null -> if (playing!!.kind == "TV") LiveTvPlayerScreen(playing!!, entries.filter { it.kind == "TV" }, player, epg, source?.name ?: "", onSelectChannel = { playing = it }, onBack = { playing = null }) else PlayerScreen(playing!!, player, { playing = null })
                     seriesInfo != null -> SeriesDetailsScreen(seriesInfo!!, onPlay = { url, title -> playing = MediaEntry(title, title, url, "", "Episódio") }, onBack = { seriesInfo = null })
-                    page == "Atualizações" -> UpdatesScreen(availableUpdate, updateStatus, { availableUpdate = it }, { updateStatus = it })\n                    page == "Playlists" || page == "Definições" -> XtreamSettingsPage { connected -> source = connected; page = "Início" }
+                    page == "Atualizações" -> UpdatesScreen(availableUpdate, updateStatus, { availableUpdate = it }, { updateStatus = it })
+                    page == "Playlists" || page == "Definições" -> XtreamSettingsPage { connected -> source = connected; page = "Início" }
                     page == "Início" -> HomeScreen(entries, source, loading, error, featuredMetadata, onOpen = { page = it }, onPlay = { playing = it })
                     page == "TV" -> CatalogScreen("Televisão", entries.filter { it.kind == "TV" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { playing = it })
                     page == "Filmes" -> CatalogScreen("Filmes", entries.filter { it.kind == "Filme" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { playing = it })
