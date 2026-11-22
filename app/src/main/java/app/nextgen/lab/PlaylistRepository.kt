@@ -77,7 +77,7 @@ object PlaylistRepository {
     fun remove(context: Context, id: String) {
         val array = JSONArray()
         saved(context).filterNot { it.id == id }.forEach { s -> array.put(JSONObject().put("id", s.id).put("name", s.name).put("serverUrl", s.serverUrl).put("username", s.username).put("password", s.password).put("epgUrl", s.epgUrl)) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+        securePrefs(context).edit().putString(KEY, array.toString()).apply()
     }
 
     suspend fun testConnection(source: XtreamSource): JSONObject = withContext(Dispatchers.IO) {
@@ -123,7 +123,7 @@ object PlaylistRepository {
                 val id = e.optString("id")
                 val ext = e.optString("container_extension", "mp4")
                 val streamUrl = streamPath(source, "series", id, ext)
-                seasonEpisodes.add(XtreamEpisode(id, e.optString("title", "Episódio"), streamUrl, seasonKey, e.optString("episode_num"), e.optString("info").let { runCatching { JSONObject(it).optString("plot") }.getOrDefault("") }, e.optJSONObject("info")?.optString("movie_image").orEmpty()))
+                seasonEpisodes.add(XtreamEpisode(id, e.optString("title", "Episódio"), streamUrl, seasonKey, e.optString("episode_num"), e.optJSONObject("info")?.optString("plot").orEmpty(), e.optJSONObject("info")?.optString("movie_image").orEmpty()))
             }
             val seasonName = json.optJSONArray("seasons")?.let { a -> (0 until a.length()).map { a.optJSONObject(it) }.firstOrNull { it?.optString("season_number") == seasonKey }?.optString("name") } ?: "Temporada $seasonKey"
             seasons.add(XtreamSeason(seasonKey, seasonName, seasonEpisodes.sortedBy { it.episodeNumber.toIntOrNull() ?: 0 }))
