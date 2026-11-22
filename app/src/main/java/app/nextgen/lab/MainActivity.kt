@@ -22,6 +22,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -117,7 +128,7 @@ private fun NextGenApp() {
                     Text(" LAB", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(24.dp))
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        NavOrder.forEach { item -> NavItem(item, page == item) { page = item; playing = null; seriesInfo = null } }
+                        NavOrder.forEach { item -> NavItem(item, navIcon(item), page == item) { page = item; playing = null; seriesInfo = null } }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
@@ -146,14 +157,30 @@ private fun NextGenApp() {
     }
 }
 
+private fun navIcon(label: String): ImageVector = when (label) {
+    "Início" -> Icons.Filled.Home
+    "Filmes" -> Icons.Filled.Movie
+    "Séries" -> Icons.Filled.PlaylistPlay
+    "TV" -> Icons.Filled.LiveTv
+    "EPG" -> Icons.Filled.EventNote
+    "Playlists" -> Icons.Filled.PlaylistPlay
+    "Downloads" -> Icons.Filled.Download
+    "Pesquisa" -> Icons.Filled.Search
+    "Atualizações" -> Icons.Filled.SystemUpdate
+    else -> Icons.Filled.Settings
+}
+
 @Composable
-private fun NavItem(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Box(Modifier.onFocusChanged { focused = it.isFocused }.focusable().clickable { onClick() }
         .background(if (selected || focused) Green else Color.Transparent, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 9.dp)
         .onKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter)) { onClick(); true } else false },
         contentAlignment = Alignment.Center) {
-        Text(label, color = if (selected || focused) Color.Black else White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            androidx.compose.material3.Icon(icon, contentDescription = label, tint = if (selected || focused) Color.Black else Muted, modifier = Modifier.size(16.dp))
+            Text(label, color = if (selected || focused) Color.Black else White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
