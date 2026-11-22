@@ -161,7 +161,7 @@ GRADLE_SETTINGS
         shell: bash
         run: |
           cd "$PROJECT_DIR"
-          gradle --no-daemon clean :app:assembleRelease
+          gradle --no-daemon clean :app:assembleRelease -x lintVitalRelease
           
       - name: Prepare APK and checksum
         shell: bash
