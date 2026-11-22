@@ -84,7 +84,7 @@ jobs:
           GRADLE_SETTINGS
 
           # Prefer maintained text sources in the repository over the legacy ZIP snapshot.
-          if [ -d "$GITHUB_WORKSPACE/app" ]; then
+          if [ -d "$GITHUB_WORKSPACE/app" ] && [ "$PROJECT_DIR" != "$GITHUB_WORKSPACE" ]; then
             cp -a "$GITHUB_WORKSPACE/app/." "$PROJECT_DIR/app/"
           fi
 
