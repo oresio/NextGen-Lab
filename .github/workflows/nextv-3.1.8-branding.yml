@@ -1,0 +1,59 @@
+name: NexTv 3.1.8 - branding and text repair
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Decode NexTv 3.1.8 safely
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Android tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool aapt zip unzip
+          apktool --version
+
+      - name: Download original APK from R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          R2_ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "s3://nextgen-lab/sources/nextv/3.1.8/NexTv_3.1.8_original.apk" \
+            "$RUNNER_TEMP/NexTv_3.1.8_original.apk" \
+            --endpoint-url "$R2_ENDPOINT" --region auto --only-show-errors
+          test -s "$RUNNER_TEMP/NexTv_3.1.8_original.apk"
+          unzip -t "$RUNNER_TEMP/NexTv_3.1.8_original.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.1.8_original.apk" | tee source.sha256
+
+      - name: Decode resources and inspect translations
+        run: |
+          set -euo pipefail
+          apktool d -f "$RUNNER_TEMP/NexTv_3.1.8_original.apk" -o decoded
+          mkdir -p inspection
+          find decoded/res -type f \( -name 'strings.xml' -o -name 'public.xml' \) -print
+          grep -RniE 'formação|informação|information|informacion|información' decoded/res \
+            > inspection/translation-candidates.txt || true
+          find decoded/res -type f \( -iname '*launcher*' -o -iname '*banner*' \) \
+            -exec file {} \; > inspection/branding-assets.txt
+          cp decoded/AndroidManifest.xml inspection/AndroidManifest.xml
+          cat source.sha256
+
+      - name: Upload decoded source for targeted edits
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextv-3.1.8-decoded-inspection
+          path: |
+            decoded/res/**
+            decoded/AndroidManifest.xml
+            inspection/**
+            source.sha256
+          if-no-files-found: error
+          retention-days: 14
