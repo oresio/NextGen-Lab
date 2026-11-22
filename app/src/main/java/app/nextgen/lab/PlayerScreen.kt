@@ -1,7 +1,5 @@
 package app.nextgen.lab
 
-import android.graphics.BitmapFactory
-import android.widget.ImageView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,10 +24,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.net.URL
 
 private val PlayerGreen = Color(0xFF39FF14)
 private val PlayerWhite = Color(0xFFFFFFFF)
@@ -63,9 +58,13 @@ fun PlayerScreen(item: MediaEntry, exoPlayer: ExoPlayer, onBack: () -> Unit) {
         Modifier.fillMaxSize().background(Color.Black).focusable()
             .onKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) {
-                    if (!controlsVisible) controlsVisible = true
-                    else if (event.key == Key.Back || event.key == Key.Escape) { onBack(); true }
-                    else false
+                    if (!controlsVisible) {
+                        controlsVisible = true
+                        true
+                    } else if (event.key == Key.Back || event.key == Key.Escape) {
+                        onBack()
+                        true
+                    } else false
                 } else false
             }
     ) {
