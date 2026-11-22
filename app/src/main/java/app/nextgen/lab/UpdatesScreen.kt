@@ -30,7 +30,7 @@ fun UpdatesScreen(initialUpdate: AppUpdate?, initialStatus: String, onUpdateFoun
             status = "A verificar a versão mais recente…"
             try {
                 val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+                @Suppress("DEPRECATION")\n                val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else info.versionCode
                 update = UpdateRepository.check(code)
                 onUpdateFound(update)
                 status = if (update == null) "A aplicação já está atualizada." else "Está disponível a versão ${update?.version}."
