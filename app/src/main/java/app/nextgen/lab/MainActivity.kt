@@ -122,7 +122,7 @@ private fun NextGenApp() {
                                 CatalogPage("Resultados", demos.filter { it.title.contains(query, true) || it.subtitle.contains(query, true) }, onPlay = { playing = it })
                             }
                         }
-                        else -> SettingsPage()
+                        else -> XtreamSettingsPage { page = "Início" }
                     }
                 }
             }
