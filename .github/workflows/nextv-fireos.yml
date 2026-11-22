@@ -23,17 +23,32 @@ jobs:
           test -n "$R2_SECRET_ACCESS_KEY"
 
       - name: Install analysis tools
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y awscli apktool unzip zip
+          sudo apt-get install -y awscli apktool unzip zip jq curl
           mkdir -p "$RUNNER_TEMP/tools"
-          JADX_VERSION="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r .tag_name)"
-          curl -fsSL "https://github.com/skylot/jadx/releases/download/${JADX_VERSION}/jadx-${JADX_VERSION#v}.zip" -o "$RUNNER_TEMP/tools/jadx.zip"
+          RELEASE_JSON="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/repos/skylot/jadx/releases/latest)"
+          JADX_URL="$(printf '%s' "$RELEASE_JSON" | jq -r '.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$")) | .browser_download_url' | head -n1)"
+          if [ -z "$JADX_URL" ] || [ "$JADX_URL" = "null" ]; then
+            echo "Could not locate the JADX ZIP asset in the latest GitHub release."
+            printf '%s' "$RELEASE_JSON" | jq -r '.assets[].name'
+            exit 1
+          fi
+          curl -fL --retry 3 "$JADX_URL" -o "$RUNNER_TEMP/tools/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
           unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
-          chmod +x "$RUNNER_TEMP/tools/jadx/bin/jadx"
-          echo "$RUNNER_TEMP/tools/jadx/bin" >> "$GITHUB_PATH"
-          jadx --version
+          JADX_BIN="$(find "$RUNNER_TEMP/tools/jadx" -type f -path '*/bin/jadx' -print -quit)"
+          if [ -z "$JADX_BIN" ]; then
+            echo "JADX executable was not found after extracting release archive."
+            find "$RUNNER_TEMP/tools/jadx" -maxdepth 4 -type f | head -n 60
+            exit 1
+          fi
+          chmod +x "$JADX_BIN"
+          echo "$(dirname "$JADX_BIN")" >> "$GITHUB_PATH"
+          "$JADX_BIN" --version
           apktool --version
 
       - name: Download original NexTv APK from R2
@@ -56,7 +71,7 @@ jobs:
           set -euo pipefail
           mkdir -p reports
           apktool d -f "$RUNNER_TEMP/NexTv-original.apk" -o "$RUNNER_TEMP/decoded" >/dev/null
-          jadx --no-res -d "$RUNNER_TEMP/decompiled" "$RUNNER_TEMP/NexTv-original.apk" >/dev/null 2>&1 || true
+          jadx --no-res -d "$RUNNER_TEMP/decompiled" "$RUNNER_TEMP/NexTv-original.apk" >/dev/null 2>&1
           cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" reports/AndroidManifest.xml
           cp "$RUNNER_TEMP/source.sha256" reports/source.sha256
           {
@@ -64,8 +79,8 @@ jobs:
             echo
             grep -E 'package=|uses-sdk|uses-permission|application|activity|service|provider|receiver' reports/AndroidManifest.xml | head -n 160 || true
             echo
-            echo "## Google / Firebase references (source classes)"
-            grep -RniE 'GoogleApiAvailability|isGooglePlayServicesAvailable|FirebaseApp|FirebaseAuth|FirebaseInstallations|FirebaseAnalytics|Crashlytics|BillingClient|IntegrityManager|Fido|Recaptcha|com\.google\.android\.gms|com\.google\.firebase|com\.android\.billingclient' "$RUNNER_TEMP/decompiled" | head -n 300 || true
+            echo "## Google / Firebase references (decompiled classes)"
+            grep -RniE 'GoogleApiAvailability|isGooglePlayServicesAvailable|FirebaseApp|FirebaseAuth|FirebaseInstallations|FirebaseAnalytics|Crashlytics|BillingClient|IntegrityManager|Fido|Recaptcha|com\\.google\\.android\\.gms|com\\.google\\.firebase|com\\.android\\.billingclient' "$RUNNER_TEMP/decompiled" | head -n 300 || true
           } > reports/summary.txt
           echo "----- ANALYSIS SUMMARY -----"
           cat reports/summary.txt
@@ -74,7 +89,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextv-fireos-compatibility-analysis
-          path: |
-            reports/**
+          path: reports/**
           if-no-files-found: error
           retention-days: 14
