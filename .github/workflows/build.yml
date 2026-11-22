@@ -34,7 +34,14 @@ jobs:
             PROJECT_DIR="$GITHUB_WORKSPACE"
           elif [ -f "NextGen_Lab.zip" ]; then
             mkdir -p "$RUNNER_TEMP/nextgen-source"
-            unzip -q "NextGen_Lab.zip" -d "$RUNNER_TEMP/nextgen-source"
+            SOURCE_ZIP="NextGen_Lab.zip"
+            if ! unzip -tq "$SOURCE_ZIP" >/dev/null 2>&1; then
+              echo "Source ZIP has a damaged central directory; attempting recovery."
+              zip -FF "$SOURCE_ZIP" --out "$RUNNER_TEMP/NextGen_Lab_recovered.zip" >/dev/null
+              SOURCE_ZIP="$RUNNER_TEMP/NextGen_Lab_recovered.zip"
+              unzip -tq "$SOURCE_ZIP"
+            fi
+            unzip -q "$SOURCE_ZIP" -d "$RUNNER_TEMP/nextgen-source"
 
             PROJECT_DIR="$(find "$RUNNER_TEMP/nextgen-source" \
               -type f -path "*/app/build.gradle.kts" \
