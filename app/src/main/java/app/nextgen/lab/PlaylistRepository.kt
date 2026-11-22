@@ -9,17 +9,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-enum class SourceType { M3U, XTREAM }
-
-data class PlaylistSource(
+data class XtreamSource(
     val id: String,
     val name: String,
-    val type: SourceType,
-    val address: String,
-    val username: String = "",
-    val password: String = "",
+    val serverUrl: String,
+    val username: String,
+    val password: String,
     val epgUrl: String = ""
 )
+
+data class XtreamCategory(val id: String, val name: String, val type: String)
 
 data class MediaEntry(
     val id: String,
@@ -29,133 +28,132 @@ data class MediaEntry(
     val kind: String,
     val logo: String = "",
     val epgId: String = "",
-    val plot: String = ""
+    val plot: String = "",
+    val categoryId: String = "",
+    val year: String = "",
+    val rating: String = ""
 )
 
+data class XtreamSeriesInfo(val name: String, val plot: String, val cover: String, val seasons: List<XtreamSeason>)
+data class XtreamSeason(val id: String, val name: String, val episodes: List<XtreamEpisode>)
+data class XtreamEpisode(val id: String, val title: String, val url: String, val season: String, val episodeNumber: String, val plot: String, val cover: String)
+
 object PlaylistRepository {
-    private const val PREFS = "nextgen_sources"
+    private const val PREFS = "nextgen_xtream"
     private const val KEY = "sources"
 
-    fun saved(context: Context): List<PlaylistSource> {
+    fun saved(context: Context): List<XtreamSource> {
         val array = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]"))
-        return (0 until array.length()).mapNotNull { i ->
-            runCatching {
-                val o = array.getJSONObject(i)
-                PlaylistSource(o.getString("id"), o.getString("name"),
-                    SourceType.valueOf(o.getString("type")), o.getString("address"),
-                    o.optString("username"), o.optString("password"), o.optString("epgUrl"))
-            }.getOrNull()
-        }
+        return (0 until array.length()).mapNotNull { i -> runCatching {
+            val o = array.getJSONObject(i)
+            XtreamSource(o.getString("id"), o.getString("name"), o.getString("serverUrl"), o.getString("username"), o.getString("password"), o.optString("epgUrl"))
+        }.getOrNull() }
     }
 
-    fun save(context: Context, source: PlaylistSource) {
+    fun save(context: Context, source: XtreamSource) {
         val all = saved(context).filterNot { it.id == source.id } + source
         val array = JSONArray()
-        all.forEach { s ->
-            array.put(JSONObject().put("id", s.id).put("name", s.name)
-                .put("type", s.type.name).put("address", s.address)
-                .put("username", s.username).put("password", s.password).put("epgUrl", s.epgUrl))
-        }
+        all.forEach { s -> array.put(JSONObject().put("id", s.id).put("name", s.name).put("serverUrl", s.serverUrl).put("username", s.username).put("password", s.password).put("epgUrl", s.epgUrl)) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 
     fun remove(context: Context, id: String) {
         val array = JSONArray()
-        saved(context).filterNot { it.id == id }.forEach { s ->
-            array.put(JSONObject().put("id", s.id).put("name", s.name)
-                .put("type", s.type.name).put("address", s.address)
-                .put("username", s.username).put("password", s.password).put("epgUrl", s.epgUrl))
-        }
+        saved(context).filterNot { it.id == id }.forEach { s -> array.put(JSONObject().put("id", s.id).put("name", s.name).put("serverUrl", s.serverUrl).put("username", s.username).put("password", s.password).put("epgUrl", s.epgUrl)) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
 
-    suspend fun load(source: PlaylistSource): List<MediaEntry> = withContext(Dispatchers.IO) {
-        when (source.type) {
-            SourceType.M3U -> parseM3u(read(source.address))
-            SourceType.XTREAM -> loadXtream(source)
+    suspend fun testConnection(source: XtreamSource): JSONObject = withContext(Dispatchers.IO) {
+        val account = JSONObject(read(apiUrl(source)))
+        val info = account.optJSONObject("user_info") ?: throw IllegalStateException("Resposta Xtream inválida")
+        if (info.optInt("auth", 0) != 1) throw IllegalStateException("Credenciais Xtream recusadas")
+        account
+    }
+
+    suspend fun loadCatalog(source: XtreamSource): List<MediaEntry> = withContext(Dispatchers.IO) {
+        testConnection(source)
+        val liveCategories = categoryMap(readJsonArray(apiUrl(source, "get_live_categories")))
+        val vodCategories = categoryMap(readJsonArray(apiUrl(source, "get_vod_categories")))
+        val seriesCategories = categoryMap(readJsonArray(apiUrl(source, "get_series_categories")))
+        val result = mutableListOf<MediaEntry>()
+        appendStreams(result, readJsonArray(apiUrl(source, "get_live_streams")), source, "TV", "live", "ts", liveCategories)
+        appendStreams(result, readJsonArray(apiUrl(source, "get_vod_streams")), source, "Filme", "movie", "mp4", vodCategories)
+        val series = readJsonArray(apiUrl(source, "get_series"))
+        for (i in 0 until series.length()) {
+            val o = series.optJSONObject(i) ?: continue
+            val id = o.optString("series_id")
+            if (id.isBlank()) continue
+            val catId = o.optString("category_id")
+            result.add(MediaEntry(id, o.optString("name", "Sem nome"), apiUrl(source, "get_series_info", "series_id" to id),
+                seriesCategories[catId] ?: "Séries", "Série", o.optString("cover"), plot = o.optString("plot"),
+                categoryId = catId, year = o.optString("releaseDate"), rating = o.optString("rating")))
+        }
+        result
+    }
+
+    suspend fun loadSeriesDetails(source: XtreamSource, seriesId: String): XtreamSeriesInfo = withContext(Dispatchers.IO) {
+        val json = JSONObject(read(apiUrl(source, "get_series_info", "series_id" to seriesId)))
+        val info = json.optJSONObject("info") ?: JSONObject()
+        val episodes = json.optJSONObject("episodes") ?: JSONObject()
+        val seasons = mutableListOf<XtreamSeason>()
+        val keys = episodes.keys()
+        while (keys.hasNext()) {
+            val seasonKey = keys.next()
+            val array = episodes.optJSONArray(seasonKey) ?: continue
+            val seasonEpisodes = mutableListOf<XtreamEpisode>()
+            for (i in 0 until array.length()) {
+                val e = array.optJSONObject(i) ?: continue
+                val id = e.optString("id")
+                val ext = e.optString("container_extension", "mp4")
+                val streamUrl = streamPath(source, "series", id, ext)
+                seasonEpisodes.add(XtreamEpisode(id, e.optString("title", "Episódio"), streamUrl, seasonKey, e.optString("episode_num"), e.optString("info").let { runCatching { JSONObject(it).optString("plot") }.getOrDefault("") }, e.optJSONObject("info")?.optString("movie_image").orEmpty()))
+            }
+            val seasonName = json.optJSONArray("seasons")?.let { a -> (0 until a.length()).map { a.optJSONObject(it) }.firstOrNull { it?.optString("season_number") == seasonKey }?.optString("name") } ?: "Temporada $seasonKey"
+            seasons.add(XtreamSeason(seasonKey, seasonName, seasonEpisodes.sortedBy { it.episodeNumber.toIntOrNull() ?: 0 }))
+        }
+        XtreamSeriesInfo(info.optString("name"), info.optString("plot"), info.optString("cover"), seasons.sortedBy { it.id.toIntOrNull() ?: 0 })
+    }
+
+    private fun appendStreams(target: MutableList<MediaEntry>, array: JSONArray, source: XtreamSource, kind: String, folder: String, defaultExt: String, categories: Map<String, String>) {
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            val id = o.optString("stream_id")
+            if (id.isBlank()) continue
+            val catId = o.optString("category_id")
+            val ext = o.optString("container_extension").ifBlank { defaultExt }
+            target.add(MediaEntry(id, o.optString("name", "Sem nome"), streamPath(source, folder, id, ext),
+                categories[catId] ?: "Sem categoria", kind, o.optString("stream_icon"), o.optString("epg_channel_id"),
+                o.optString("plot"), catId, o.optString("releaseDate"), o.optString("rating")))
         }
     }
+
+    private fun categoryMap(array: JSONArray): Map<String, String> = buildMap {
+        for (i in 0 until array.length()) { val o = array.optJSONObject(i) ?: continue; put(o.optString("category_id"), o.optString("category_name", "Sem categoria")) }
+    }
+
+    private fun readJsonArray(address: String) = JSONArray(read(address))
+
+    private fun apiUrl(source: XtreamSource, action: String? = null, vararg params: Pair<String, String>): String {
+        val query = mutableListOf("username=${enc(source.username)}", "password=${enc(source.password)}")
+        if (!action.isNullOrBlank()) query.add("action=${enc(action)}")
+        params.forEach { query.add("${enc(it.first)}=${enc(it.second)}") }
+        return source.serverUrl.trimEnd('/') + "/player_api.php?" + query.joinToString("&")
+    }
+
+    private fun streamPath(source: XtreamSource, folder: String, id: String, extension: String): String =
+        source.serverUrl.trimEnd('/') + "/$folder/${enc(source.username)}/${enc(source.password)}/$id.$extension"
+
+    private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
 
     private fun read(address: String): String {
         val c = URL(address).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
-        c.readTimeout = 30000
-        c.setRequestProperty("User-Agent", "NextGenLab")
+        c.readTimeout = 45000
+        c.setRequestProperty("User-Agent", "NextGenLab/1.0")
         return try {
             val status = c.responseCode
-            if (status !in 200..299) throw IllegalStateException("Erro HTTP " + status)
+            if (status !in 200..299) throw IllegalStateException("Erro Xtream HTTP $status")
             c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally { c.disconnect() }
-    }
-
-    fun parseM3u(text: String): List<MediaEntry> {
-        val result = mutableListOf<MediaEntry>()
-        var title = ""
-        var group = "Sem categoria"
-        var logo = ""
-        var epg = ""
-        text.lineSequence().forEach { raw ->
-            val line = raw.trim()
-            if (line.startsWith("#EXTINF", true)) {
-                title = line.substringAfterLast(',').trim().ifBlank { "Sem nome" }
-                group = attribute(line, "group-title").ifBlank { "Sem categoria" }
-                logo = attribute(line, "tvg-logo")
-                epg = attribute(line, "tvg-id")
-            } else if (line.isNotEmpty() && !line.startsWith("#")) {
-                val kind = when {
-                    group.contains("movie", true) || group.contains("filme", true) -> "Filme"
-                    group.contains("series", true) || group.contains("série", true) -> "Série"
-                    else -> "TV"
-                }
-                result.add(MediaEntry(line.hashCode().toString(), title.ifBlank { line.substringAfterLast('/') },
-                    line, group, kind, logo, epg))
-                title = ""; logo = ""; epg = ""
-            }
-        }
-        return result
-    }
-
-    private fun attribute(line: String, key: String): String {
-        val regex = Regex("(?:^|\\s)" + Regex.escape(key) + "\\s*=\\s*[\"']([^\"']*)[\"']", RegexOption.IGNORE_CASE)
-        return regex.find(line)?.groupValues?.getOrNull(1).orEmpty()
-    }
-
-    private fun loadXtream(source: PlaylistSource): List<MediaEntry> {
-        val base = source.address.trimEnd('/')
-        val user = URLEncoder.encode(source.username, "UTF-8")
-        val pass = URLEncoder.encode(source.password, "UTF-8")
-        val api = base + "/player_api.php?username=" + user + "&password=" + pass
-        val account = JSONObject(read(api))
-        if (account.optJSONObject("user_info")?.optString("auth") == "0")
-            throw IllegalStateException("Credenciais Xtream recusadas")
-        val result = mutableListOf<MediaEntry>()
-
-        fun streams(action: String, kind: String, folder: String, defaultExt: String) {
-            val array = JSONArray(read(api + "&action=" + action))
-            for (i in 0 until array.length()) {
-                val o = array.optJSONObject(i) ?: continue
-                val id = o.optString("stream_id")
-                val ext = o.optString("container_extension", defaultExt)
-                val name = o.optString("name").ifBlank { "Sem nome" }
-                val category = o.optString("category_name").ifBlank { "Sem categoria" }
-                val path = if (kind == "TV") "live" else folder
-                val streamUrl = base + "/" + path + "/" + user + "/" + pass + "/" + id + "." + ext
-                result.add(MediaEntry(id, name, streamUrl, category, kind,
-                    o.optString("stream_icon"), o.optString("epg_channel_id"), o.optString("plot")))
-            }
-        }
-        streams("get_live_streams", "TV", "live", "ts")
-        streams("get_vod_streams", "Filme", "movie", "mp4")
-
-        val series = JSONArray(read(api + "&action=get_series"))
-        for (i in 0 until series.length()) {
-            val o = series.optJSONObject(i) ?: continue
-            val id = o.optString("series_id")
-            val infoUrl = api + "&action=get_series_info&series_id=" + id
-            result.add(MediaEntry(id, o.optString("name"), infoUrl,
-                o.optString("category_name").ifBlank { "Séries" }, "Série",
-                o.optString("cover"), plot = o.optString("plot")))
-        }
-        return result
     }
 }
