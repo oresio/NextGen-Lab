@@ -41,7 +41,8 @@ data class XtreamSeason(val id: String, val name: String, val episodes: List<Xtr
 data class XtreamEpisode(val id: String, val title: String, val url: String, val season: String, val episodeNumber: String, val plot: String, val cover: String)
 
 object PlaylistRepository {
-    private const val PREFS = "nextgen_xtream"
+    private const val PREFS = "nextgen_xtream_secure"
+    private const val LEGACY_PREFS = "nextgen_xtream"
     private const val KEY = "sources"
 
     private fun securePrefs(context: Context) = EncryptedSharedPreferences.create(
@@ -51,11 +52,10 @@ object PlaylistRepository {
     )
 
     private fun migrateLegacy(context: Context) {
-        val legacy = context.getSharedPreferences("${PREFS}_legacy", Context.MODE_PRIVATE)
-        val plain = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val old = plain.getString(KEY, null) ?: return
-        runCatching { securePrefs(context).edit().putString(KEY, old).commit() }
-        plain.edit().remove(KEY).apply()
+        val legacy = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+        val old = legacy.getString(KEY, null) ?: return
+        val migrated = runCatching { securePrefs(context).edit().putString(KEY, old).commit() }.getOrDefault(false)
+        if (migrated) legacy.edit().remove(KEY).apply()
     }
 
     fun saved(context: Context): List<XtreamSource> {
