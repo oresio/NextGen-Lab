@@ -85,6 +85,16 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Inspect application source for next implementation
+        shell: bash
+        run: |
+          echo "===== APP GRADLE ====="
+          cat "$PROJECT_DIR/app/build.gradle.kts"
+          echo "===== MAIN ACTIVITY ====="
+          cat "$PROJECT_DIR/app/src/main/java/app/nextgen/lab/MainActivity.kt"
+          echo "===== STRINGS ====="
+          cat "$PROJECT_DIR/app/src/main/res/values/strings.xml"
+
       - name: Read application version
         shell: bash
         run: |
