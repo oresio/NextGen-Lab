@@ -1,7 +1,5 @@
 package app.nextgen.lab
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -24,31 +22,24 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.launch
 
 private val Bg = Color(0xFF080A08)
 private val Panel = Color(0xFF151915)
 private val Green = Color(0xFF39FF14)
 private val White = Color(0xFFF4F6F4)
 private val Muted = Color(0xFF9AA39A)
-
-private data class DemoItem(val title: String, val subtitle: String, val url: String, val kind: String)
-private val demos = listOf(
-    DemoItem("Big Buck Bunny", "Filme de demonstração • MP4 • 10 minutos", "https://storage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "Filme"),
-    DemoItem("Elephants Dream", "Curta de demonstração • MP4", "https://storage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "Filme"),
-    DemoItem("Sintel", "Curta de demonstração • MP4", "https://storage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4", "Filme"),
-    DemoItem("HLS Test Stream", "Teste de transmissão adaptativa • HLS", "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8", "Canal de teste"),
-    DemoItem("HLS Test 2", "Teste HLS alternativo", "https://test-streams.mux.dev/test_001/stream.m3u8", "Canal de teste")
-)
+private val NavOrder = listOf("Início", "Filmes", "Séries", "TV", "EPG", "Playlists", "Downloads", "Pesquisa", "Definições")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,18 +51,37 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NextGenApp() {
     val context = LocalContext.current
-    val tabs = listOf("Pesquisar", "Início", "TV em direto", "Gravações", "Filmes", "Séries", "Configurações")
+    val scope = rememberCoroutineScope()
     var page by remember { mutableStateOf("Início") }
-    var playing by remember { mutableStateOf<DemoItem?>(null) }
+    var source by remember { mutableStateOf(PlaylistRepository.saved(context).firstOrNull()) }
+    var entries by remember { mutableStateOf<List<MediaEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
-    var external by remember { mutableStateOf(false) }
+    var selectedCategory by remember { mutableStateOf("Todas") }
+    var playing by remember { mutableStateOf<MediaEntry?>(null) }
+    var seriesInfo by remember { mutableStateOf<XtreamSeriesInfo?>(null) }
+    var epg by remember { mutableStateOf<EpgData?>(null) }
+    var selectedEpgChannel by remember { mutableStateOf("") }
     val player = remember { ExoPlayer.Builder(context).build() }
-
     DisposableEffect(Unit) { onDispose { player.release() } }
 
-    LaunchedEffect(playing?.url, external) {
-        val item = playing
-        if (item != null && !external) {
+    LaunchedEffect(source?.id) {
+        val current = source
+        if (current != null) {
+            loading = true; error = ""
+            try { entries = PlaylistRepository.loadCatalog(current) }
+            catch (e: Exception) { error = e.message ?: "Erro ao carregar catálogo"; entries = emptyList() }
+            finally { loading = false }
+            if (current.epgUrl.isNotBlank()) {
+                try { epg = EpgRepository.load(current.epgUrl) } catch (e: Exception) { error = "Catálogo carregado; EPG: ${e.message}" }
+            }
+        } else entries = emptyList()
+    }
+
+    LaunchedEffect(playing?.url) {
+        playing?.let { item ->
+            player.stop()
             player.setMediaItem(MediaItem.fromUri(item.url))
             player.prepare()
             player.playWhenReady = true
@@ -80,49 +90,151 @@ private fun NextGenApp() {
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Bg) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 18.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 26.dp, vertical = 16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Next", color = White, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                    Text("Gen", color = Green, fontSize = 27.sp, fontWeight = FontWeight.Black)
-                    Spacer(Modifier.width(26.dp))
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        tabs.forEach { tab ->
-                            NavItem(tab, page == tab) { page = tab; playing = null }
-                        }
+                    Text("Next", color = White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                    Text("Gen", color = Green, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                    Text(" LAB", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(24.dp))
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        NavOrder.forEach { item -> NavItem(item, page == item) { page = item; playing = null; seriesInfo = null } }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
-                if (playing != null) {
-                    PlayerScreen(
-                        item = playing!!,
-                        player = player,
-                        onBack = { playing = null; external = false },
-                        onExternal = {
-                            try {
-                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(playing!!.url), if (playing!!.url.endsWith(".m3u8")) "application/vnd.apple.mpegurl" else "video/mp4").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            } catch (_: Exception) { }
-                        }
-                    )
-                } else {
-                    when (page) {
-                        "Início" -> HomePage(onPlay = { playing = it })
-                        "TV em direto" -> CatalogPage("Canais de demonstração", demos.filter { it.kind == "Canal de teste" }, onPlay = { playing = it })
-                        "Gravações" -> CatalogPage("Gravações de demonstração", demos.take(2), onPlay = { playing = it })
-                        "Filmes" -> CatalogPage("Filmes de demonstração", demos.filter { it.kind == "Filme" }, onPlay = { playing = it })
-                        "Séries" -> CatalogPage("Conteúdo episódico de demonstração", listOf(demos[0], demos[1]), onPlay = { playing = it })
-                        "Pesquisar" -> {
-                            Column {
-                                Text("Pesquisar conteúdo", color = White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(12.dp))
-                                BasicTextField(value = query, onValueChange = { query = it }, singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(8.dp)).padding(14.dp),
-                                    textStyle = androidx.compose.ui.text.TextStyle(color = White, fontSize = 17.sp),
-                                    decorationBox = { inner -> if (query.isEmpty()) Text("Nome do filme, série ou stream…", color = Muted); inner() })
-                                Spacer(Modifier.height(14.dp))
-                                CatalogPage("Resultados", demos.filter { it.title.contains(query, true) || it.subtitle.contains(query, true) }, onPlay = { playing = it })
-                            }
-                        }
-                        else -> XtreamSettingsPage { page = "Início" }
+                when {
+                    playing != null -> PlayerScreen(playing!!, player, { playing = null })
+                    seriesInfo != null -> SeriesDetailsScreen(seriesInfo!!, onPlay = { url, title -> playing = MediaEntry(title, title, url, "", "Episódio") }, onBack = { seriesInfo = null })
+                    page == "Playlists" || page == "Definições" -> XtreamSettingsPage { connected -> source = connected; page = "Início" }
+                    page == "Início" -> HomeScreen(entries, source, loading, error, onOpen = { page = it }, onPlay = { playing = it })
+                    page == "TV" -> CatalogScreen("Televisão", entries.filter { it.kind == "TV" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { playing = it })
+                    page == "Filmes" -> CatalogScreen("Filmes", entries.filter { it.kind == "Filme" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { playing = it })
+                    page == "Séries" -> CatalogScreen("Séries", entries.filter { it.kind == "Série" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { item ->
+                        val active = source
+                        if (active != null) scope.launch { loading = true; try { seriesInfo = PlaylistRepository.loadSeriesDetails(active, item.id) } catch (e: Exception) { error = e.message ?: "Erro ao abrir série" } finally { loading = false } }
+                    })
+                    page == "EPG" -> EpgScreen(epg, entries.filter { it.kind == "TV" }, selectedEpgChannel, { selectedEpgChannel = it }, loading, error)
+                    page == "Pesquisa" -> SearchScreen(query, { query = it }, entries.filter { it.title.contains(query, true) || it.group.contains(query, true) }, onPlay = { playing = it }, onSeries = { item ->
+                        val active = source
+                        if (active != null) scope.launch { try { seriesInfo = PlaylistRepository.loadSeriesDetails(active, item.id) } catch (e: Exception) { error = e.message ?: "Erro ao abrir série" } }
+                    })
+                    page == "Downloads" -> EmptyScreen("Downloads", "Ainda não existem downloads nesta instalação.")
+                    else -> EmptyScreen("NextGen Lab", "Escolhe uma secção no menu.")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Box(Modifier.onFocusChanged { focused = it.isFocused }.focusable().clickable { onClick() }
+        .background(if (selected || focused) Green else Color.Transparent, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 9.dp)
+        .onKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter)) { onClick(); true } else false },
+        contentAlignment = Alignment.Center) {
+        Text(label, color = if (selected || focused) Color.Black else White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun HomeScreen(entries: List<MediaEntry>, source: XtreamSource?, loading: Boolean, error: String, onOpen: (String) -> Unit, onPlay: (MediaEntry) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Text("Início", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(source?.name ?: "Configura a tua conta Xtream Codes para começar", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        if (source == null) ActionTile("Adicionar ligação Xtream Codes", "Introduz o servidor, utilizador e palavra-passe") { onOpen("Playlists") }
+        else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SummaryTile("TV", entries.count { it.kind == "TV" }.toString(), Modifier.weight(1f)) { onOpen("TV") }
+                SummaryTile("Filmes", entries.count { it.kind == "Filme" }.toString(), Modifier.weight(1f)) { onOpen("Filmes") }
+                SummaryTile("Séries", entries.count { it.kind == "Série" }.toString(), Modifier.weight(1f)) { onOpen("Séries") }
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("Adicionados recentemente", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries.take(12)) { item -> EntryRow(item, onClick = { onPlay(item) }) } }
+        }
+        if (loading) Text("A carregar dados do servidor…", color = Green, modifier = Modifier.padding(top = 10.dp))
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun SummaryTile(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.background(Panel, RoundedCornerShape(9.dp)).clickable { onClick() }.padding(16.dp)) {
+        Text(value, color = Green, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = White, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun ActionTile(title: String, subtitle: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).clickable { onClick() }.padding(20.dp)) {
+        Text(title, color = Green, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun CatalogScreen(title: String, all: List<MediaEntry>, loading: Boolean, error: String, category: String, onCategory: (String) -> Unit, onPlay: (MediaEntry) -> Unit) {
+    val categories = listOf("Todas") + all.map { it.group }.distinct().sorted()
+    val shown = if (category == "Todas") all else all.filter { it.group == category }
+    Column(Modifier.fillMaxSize()) {
+        Text(title, color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("${all.size} itens", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            categories.take(7).forEach { cat ->
+                Text(cat, color = if (category == cat) Green else Muted, modifier = Modifier.clickable { onCategory(cat) }.padding(7.dp), fontSize = 12.sp)
+            }
+        }
+        if (loading) Text("A carregar…", color = Green)
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80))
+        if (shown.isEmpty() && !loading) Text("Sem conteúdo. Verifica a ligação Xtream Codes.", color = Muted, modifier = Modifier.padding(top = 18.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) { items(shown) { item -> EntryRow(item, onClick = { onPlay(item) }) } }
+    }
+}
+
+@Composable
+private fun EntryRow(item: MediaEntry, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 66.dp).background(if (focused) Color(0xFF233020) else Panel, RoundedCornerShape(8.dp))
+        .border(if (focused) 2.dp else 1.dp, if (focused) Green else Color(0xFF303830), RoundedCornerShape(8.dp))
+        .onFocusChanged { focused = it.isFocused }.focusable().clickable { onClick() }
+        .onKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter)) { onClick(); true } else false }
+        .padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(item.title, color = White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.group + if (item.rating.isNotBlank()) "  •  ${item.rating}" else "", color = Muted, fontSize = 11.sp)
+        }
+        Text(if (item.kind == "Série") "DETALHES" else "ASSISTIR", color = Green, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SearchScreen(query: String, onQuery: (String) -> Unit, results: List<MediaEntry>, onPlay: (MediaEntry) -> Unit, onSeries: (MediaEntry) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Text("Pesquisa", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        BasicTextField(query, onQuery, modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(8.dp)).padding(13.dp), textStyle = TextStyle(color = White, fontSize = 16.sp), decorationBox = { inner -> Box { if (query.isEmpty()) Text("Pesquisar filmes, séries ou canais…", color = Muted); inner() } })
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) { items(results) { item -> EntryRow(item) { if (item.kind == "Série") onSeries(item) else onPlay(item) } } }
+    }
+}
+
+@Composable
+private fun SeriesDetailsScreen(info: XtreamSeriesInfo, onPlay: (String, String) -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Text("‹  VOLTAR", color = Green, modifier = Modifier.clickable { onBack() }.padding(8.dp))
+        Text(info.name, color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text(info.plot, color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(info.seasons) { season ->
+                Text(season.name, color = Green, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                season.episodes.forEach { episode ->
+                    Row(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(7.dp)).clickable { onPlay(episode.url, episode.title) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { Text("${episode.episodeNumber}. ${episode.title}", color = White); Text(episode.plot, color = Muted, fontSize = 11.sp, maxLines = 2) }
+                        Text("ASSISTIR", color = Green, fontSize = 11.sp)
                     }
                 }
             }
@@ -131,128 +243,37 @@ private fun NextGenApp() {
 }
 
 @Composable
-private fun NavItem(text: String, selected: Boolean, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(Modifier.padding(vertical = 4.dp).background(if (selected || focused) Green else Color.Transparent, RoundedCornerShape(7.dp))
-        .onFocusChanged { focused = it.isFocused }.focusable().clickable { onClick() }
-        .onKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter)) { onClick(); true } else false }
-        .padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = if (selected || focused) Color.Black else White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun HomePage(onPlay: (DemoItem) -> Unit) {
+private fun EpgScreen(epg: EpgData?, channels: List<MediaEntry>, selected: String, onSelected: (String) -> Unit, loading: Boolean, error: String) {
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().weight(1f).background(Panel, RoundedCornerShape(12.dp)).padding(28.dp)) {
-            Column(Modifier.align(Alignment.CenterStart).widthIn(max = 620.dp)) {
-                Text("CENTRO DE TESTES", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(10.dp))
-                Text("NextGen Lab", color = White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                Text("Catálogo e reprodução de vídeo para testar a experiência completa.", color = Muted, fontSize = 16.sp)
-                Spacer(Modifier.height(16.dp))
-                ActionButton("Testar leitor HLS", onClick = { onPlay(demos[3]) })
-                Spacer(Modifier.height(8.dp))
-                ActionButton("Reproduzir Big Buck Bunny", onClick = { onPlay(demos[0]) })
+        Text("EPG", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text("Guia de programação XMLTV associado à tua conta Xtream.", color = Muted, fontSize = 12.sp)
+        if (epg == null) Text(if (loading) "A carregar EPG…" else "Configura um URL XMLTV nas definições da lista.", color = Muted, modifier = Modifier.padding(top = 16.dp))
+        if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(channels) { channel ->
+                val id = channel.epgId.ifBlank { channel.id }
+                val pair = epg?.nowNext(id)
+                Column(Modifier.fillMaxWidth().background(if (selected == id) Color(0xFF233020) else Panel, RoundedCornerShape(7.dp)).clickable { onSelected(id) }.padding(12.dp)) {
+                    Text(channel.title, color = White, fontWeight = FontWeight.Bold)
+                    Text("Agora: ${pair?.first?.title ?: "Sem correspondência"}", color = Green, fontSize = 12.sp)
+                    Text("A seguir: ${pair?.second?.title ?: "—"}", color = Muted, fontSize = 11.sp)
+                }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text("Conteúdos disponíveis para teste", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            demos.take(4).forEach { DemoCard(it, Modifier.weight(1f)) { onPlay(it) } }
-        }
     }
 }
 
 @Composable
-private fun CatalogPage(title: String, items: List<DemoItem>, onPlay: (DemoItem) -> Unit) {
+private fun EmptyScreen(title: String, message: String) {
+    Column(Modifier.fillMaxSize().background(Panel, RoundedCornerShape(10.dp)).padding(22.dp)) { Text(title, color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold); Text(message, color = Muted, modifier = Modifier.padding(top = 8.dp)) }
+}
+
+@Composable
+private fun PlayerScreen(item: MediaEntry, player: ExoPlayer, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Text(title, color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Fontes públicas de demonstração. Não são canais comerciais.", color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(14.dp))
-        if (items.isEmpty()) Text("Não foram encontrados resultados.", color = Muted)
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(items) { item -> DemoCard(item, Modifier.fillMaxWidth()) { onPlay(item) } }
-        }
-    }
-}
-
-@Composable
-private fun DemoCard(item: DemoItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(modifier.heightIn(min = 76.dp).background(if (focused) Color(0xFF243020) else Panel, RoundedCornerShape(9.dp))
-        .border(if (focused) 2.dp else 1.dp, if (focused) Green else Color(0xFF303830), RoundedCornerShape(9.dp))
-        .onFocusChanged { focused = it.isFocused }.focusable().clickable { onClick() }
-        .onKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter)) { onClick(); true } else false }
-        .padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).background(Color(0xFF263126), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
-            Text(if (item.kind == "Canal de teste") "▶" else "▶", color = Green, fontSize = 22.sp)
-        }
-        Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f)) {
-            Text(item.title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(item.subtitle, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Text("ASSISTIR", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun ActionButton(label: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Box(Modifier.widthIn(min = 190.dp).background(if (focused) Green else Color(0xFF202820), RoundedCornerShape(8.dp))
-        .onFocusChanged { focused = it.isFocused }.focusable().clickable { onClick() }
-        .onKeyEvent { e -> if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.DirectionCenter)) { onClick(); true } else false }
-        .padding(horizontal = 16.dp, vertical = 11.dp)) {
-        Text(label, color = if (focused) Color.Black else White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun PlayerScreen(item: DemoItem, player: ExoPlayer, onBack: () -> Unit, onExternal: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹  VOLTAR", color = Green, modifier = Modifier.clickable { onBack() }.focusable().padding(8.dp))
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(item.title, color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(item.subtitle, color = Muted, fontSize = 12.sp)
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black),
-            factory = { ctx -> PlayerView(ctx).apply {
-                this.player = player
-                useController = true
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                controllerAutoShow = true
-                keepScreenOn = true
-            } },
-            update = { it.player = player }
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionButton("Reiniciar", onClick = { player.seekTo(0); player.play() })
-            ActionButton("Leitor externo", onClick = onExternal)
-            ActionButton("Voltar ao catálogo", onClick = onBack)
-        }
-    }
-}
-
-@Composable
-private fun SettingsPage() {
-    Column(Modifier.fillMaxSize().background(Panel, RoundedCornerShape(12.dp)).padding(24.dp)) {
-        Text("Configurações", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        Text("Versão 0.0.3 • Build de testes com assinatura release", color = Green, fontSize = 14.sp)
-        Spacer(Modifier.height(12.dp))
-        Text("Leitor interno: AndroidX Media3 / ExoPlayer", color = White, fontSize = 15.sp)
-        Text("Formatos preparados: MP4 e HLS (M3U8)", color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(10.dp))
-        Text("Fontes de demonstração públicas. A disponibilidade depende da ligação à Internet e do servidor de origem.", color = Muted, fontSize = 13.sp)
-        Spacer(Modifier.height(10.dp))
-        Text("Esta versão não inclui playlists privadas, EPG comercial, contas ou canais licenciados.", color = Muted, fontSize = 13.sp)
+        Text("‹  VOLTAR     ${item.title}", color = Green, modifier = Modifier.clickable { onBack() }.padding(8.dp), fontSize = 16.sp)
+        AndroidView(Modifier.fillMaxWidth().weight(1f).background(Color.Black), factory = { ctx -> PlayerView(ctx).apply {
+            this.player = player; useController = true; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; controllerAutoShow = true; keepScreenOn = true
+        } }, update = { it.player = player })
     }
 }
