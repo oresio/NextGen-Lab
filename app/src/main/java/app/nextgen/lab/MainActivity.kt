@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +65,7 @@ private fun NextGenApp() {
     var seriesInfo by remember { mutableStateOf<XtreamSeriesInfo?>(null) }
     var epg by remember { mutableStateOf<EpgData?>(null) }
     var selectedEpgChannel by remember { mutableStateOf("") }
+    var featuredMetadata by remember { mutableStateOf<TmdbMetadata?>(null) }
     val player = remember { ExoPlayer.Builder(context).build().apply { trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredTextLanguages("pt-PT", "pt-BR", "en").build() } }
     DisposableEffect(Unit) { onDispose { player.release() } }
 
@@ -77,6 +80,11 @@ private fun NextGenApp() {
                 try { epg = EpgRepository.load(current.epgUrl) } catch (e: Exception) { error = "Catálogo carregado; EPG: ${e.message}" }
             }
         } else entries = emptyList()
+    }
+
+    LaunchedEffect(entries) {
+        val featured = entries.firstOrNull { it.kind == "Filme" } ?: entries.firstOrNull { it.kind == "Série" }
+        featuredMetadata = if (featured != null) runCatching { TmdbRepository.find(featured.title, featured.kind) }.getOrNull() else null
     }
 
     LaunchedEffect(playing?.url) {
@@ -105,7 +113,7 @@ private fun NextGenApp() {
                     playing != null -> if (playing!!.kind == "TV") LiveTvPlayerScreen(playing!!, entries.filter { it.kind == "TV" }, player, epg, source?.name ?: "", onSelectChannel = { playing = it }, onBack = { playing = null }) else PlayerScreen(playing!!, player, { playing = null })
                     seriesInfo != null -> SeriesDetailsScreen(seriesInfo!!, onPlay = { url, title -> playing = MediaEntry(title, title, url, "", "Episódio") }, onBack = { seriesInfo = null })
                     page == "Playlists" || page == "Definições" -> XtreamSettingsPage { connected -> source = connected; page = "Início" }
-                    page == "Início" -> HomeScreen(entries, source, loading, error, onOpen = { page = it }, onPlay = { playing = it })
+                    page == "Início" -> HomeScreen(entries, source, loading, error, featuredMetadata, onOpen = { page = it }, onPlay = { playing = it })
                     page == "TV" -> CatalogScreen("Televisão", entries.filter { it.kind == "TV" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { playing = it })
                     page == "Filmes" -> CatalogScreen("Filmes", entries.filter { it.kind == "Filme" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { playing = it })
                     page == "Séries" -> CatalogScreen("Séries", entries.filter { it.kind == "Série" }, loading, error, selectedCategory, { selectedCategory = it }, onPlay = { item ->
@@ -137,7 +145,7 @@ private fun NavItem(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeScreen(entries: List<MediaEntry>, source: XtreamSource?, loading: Boolean, error: String, onOpen: (String) -> Unit, onPlay: (MediaEntry) -> Unit) {
+private fun HomeScreen(entries: List<MediaEntry>, source: XtreamSource?, loading: Boolean, error: String, featured: TmdbMetadata?, onOpen: (String) -> Unit, onPlay: (MediaEntry) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Text("Início", color = White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text(source?.name ?: "Configura a tua conta Xtream Codes para começar", color = Muted, fontSize = 13.sp)
@@ -150,6 +158,26 @@ private fun HomeScreen(entries: List<MediaEntry>, source: XtreamSource?, loading
                 SummaryTile("Séries", entries.count { it.kind == "Série" }.toString(), Modifier.weight(1f)) { onOpen("Séries") }
             }
             Spacer(Modifier.height(18.dp))
+            val hero = entries.firstOrNull { it.kind == "Filme" } ?: entries.firstOrNull { it.kind == "Série" }
+            if (hero != null) {
+                Box(Modifier.fillMaxWidth().height(220.dp).background(Panel, RoundedCornerShape(12.dp))) {
+                    if (!featured?.backdropUrl.isNullOrBlank()) {
+                        AsyncImage(model = featured?.backdropUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC050705)).padding(16.dp)) {
+                        if (!featured?.clearLogoUrl.isNullOrBlank()) {
+                            AsyncImage(model = featured?.clearLogoUrl, contentDescription = featured?.title, contentScale = ContentScale.Fit, modifier = Modifier.width(190.dp).height(58.dp))
+                        } else {
+                            Text(featured?.title ?: hero.title, color = White, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        }
+                        val synopsis = featured?.overview?.takeIf { it.isNotBlank() } ?: hero.plot
+                        if (synopsis.isNotBlank()) Text(synopsis, color = White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val details = listOfNotNull(featured?.year?.takeIf { it.isNotBlank() }, featured?.rating?.takeIf { it.isNotBlank() }?.let { "TMDB $it" }, hero.kind).joinToString("  •  ")
+                        if (details.isNotBlank()) Text(details, color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
             Text("Adicionados recentemente", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries.filter { it.kind != "Série" }.take(12)) { item -> EntryRow(item, onClick = { onPlay(item) }) } }
