@@ -32,7 +32,7 @@ jobs:
           export PATH="$RUNNER_TEMP/android-sdk/build-tools/35.0.0:$PATH"
           apktool --version
           apksigner version
-          zipalign -h >/dev/null
+          command -v zipalign
 
       - name: Download original APK from R2
         env:
