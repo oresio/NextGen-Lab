@@ -74,7 +74,7 @@ jobs:
           }
           rootProject.name = "NextGen Lab"
           include(":app")
-GRADLE_SETTINGS
+          GRADLE_SETTINGS
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
