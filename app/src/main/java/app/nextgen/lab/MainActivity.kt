@@ -268,12 +268,3 @@ private fun EmptyScreen(title: String, message: String) {
     Column(Modifier.fillMaxSize().background(Panel, RoundedCornerShape(10.dp)).padding(22.dp)) { Text(title, color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold); Text(message, color = Muted, modifier = Modifier.padding(top = 8.dp)) }
 }
 
-@Composable
-private fun PlayerScreen(item: MediaEntry, exoPlayer: ExoPlayer, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Text("‹  VOLTAR     ${item.title}", color = Green, modifier = Modifier.clickable { onBack() }.padding(8.dp), fontSize = 16.sp)
-        AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-            this.player = exoPlayer; useController = true; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; controllerAutoShow = true; keepScreenOn = true
-        } }, modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black), update = { it.player = exoPlayer })
-    }
-}
