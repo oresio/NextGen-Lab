@@ -6,6 +6,8 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:label="NextGen Lab"
+        android:icon="@drawable/ic_launcher"
+        android:banner="@drawable/tv_banner"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <provider
