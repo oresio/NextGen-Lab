@@ -1,0 +1,62 @@
+name: NexTv 3.5.1 - Fire OS adaptation
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "Direct HTTPS download URL of the original NexTv 3.5.1 APK"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout workspace
+        uses: actions/checkout@v4
+
+      - name: Install Android reverse-engineering tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool jadx imagemagick zipalign
+          mkdir -p "$RUNNER_TEMP/android-tools"
+          curl -fsSL https://github.com/JesusFreke/smali/releases/latest/download/smali-2.5.2.jar -o "$RUNNER_TEMP/android-tools/smali.jar"
+          curl -fsSL https://github.com/JesusFreke/smali/releases/latest/download/baksmali-2.5.2.jar -o "$RUNNER_TEMP/android-tools/baksmali.jar"
+          java -jar "$RUNNER_TEMP/android-tools/baksmali.jar" --version || true
+          apktool --version
+          jadx --version
+
+      - name: Download original APK
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          set -euo pipefail
+          case "$APK_URL" in https://*) ;; *) echo "Only HTTPS URLs are accepted"; exit 1;; esac
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/NexTv-original.apk" "$APK_URL"
+          test -s "$RUNNER_TEMP/NexTv-original.apk"
+          unzip -t "$RUNNER_TEMP/NexTv-original.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv-original.apk" | tee "$RUNNER_TEMP/source.sha256"
+
+      - name: Decode APK and inspect Google integrations
+        run: |
+          set -euo pipefail
+          apktool d -f "$RUNNER_TEMP/NexTv-original.apk" -o "$RUNNER_TEMP/nextv-decoded"
+          jadx --no-res -d "$RUNNER_TEMP/nextv-jadx" "$RUNNER_TEMP/NexTv-original.apk"
+          mkdir -p reports
+          grep -RniE 'com\\.google\\.android\\.gms|com\\.google\\.firebase|play\\.core|IntegrityManager|BillingClient|recaptcha|Google Play' "$RUNNER_TEMP/nextv-jadx" > reports/google-references.txt || true
+          cp "$RUNNER_TEMP/source.sha256" reports/source.sha256
+          tar -czf "$RUNNER_TEMP/nextv-analysis.tar.gz" reports "$RUNNER_TEMP/nextv-decoded/AndroidManifest.xml"
+
+      - name: Upload analysis for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextv-fireos-analysis
+          path: |
+            reports/**
+            ${{ runner.temp }}/nextv-analysis.tar.gz
+          if-no-files-found: error
+          retention-days: 14
