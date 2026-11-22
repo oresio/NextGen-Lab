@@ -15,7 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y awscli apktool python3-pil python3-numpy openjdk-17-jdk curl unzip
+          sudo apt-get install -y awscli python3-pil python3-numpy openjdk-17-jdk curl unzip
           sudo apt-get install -y openjdk-17-jdk
           mkdir -p "$RUNNER_TEMP/android-sdk"
           echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
@@ -30,7 +30,9 @@ jobs:
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platform-tools" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/android-sdk/build-tools/35.0.0:$PATH"
-          apktool --version
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          java -jar "$RUNNER_TEMP/apktool.jar" --version
+          aapt2 version
           apksigner version
           command -v zipalign
 
@@ -48,7 +50,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/original.apk" | tee original.sha256
 
       - name: Decode APK
-        run: apktool d -f "$RUNNER_TEMP/original.apk" -o decoded
+        run: java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o decoded
 
       - name: Enlarge original NexTv artwork and fix PT-PT string
         run: |
@@ -152,7 +154,7 @@ jobs:
       - name: Rebuild APK
         run: |
           set -euo pipefail
-          apktool b decoded -o "$RUNNER_TEMP/NexTv_3.1.8_unsigned.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" b --use-aapt2 decoded -o "$RUNNER_TEMP/NexTv_3.1.8_unsigned.apk"
           test -s "$RUNNER_TEMP/NexTv_3.1.8_unsigned.apk"
           zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.1.8_unsigned.apk" "$RUNNER_TEMP/NexTv_3.1.8_aligned.apk"
 
