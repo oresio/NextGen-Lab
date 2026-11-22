@@ -63,7 +63,7 @@ private fun NextGenApp() {
     var seriesInfo by remember { mutableStateOf<XtreamSeriesInfo?>(null) }
     var epg by remember { mutableStateOf<EpgData?>(null) }
     var selectedEpgChannel by remember { mutableStateOf("") }
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val player = remember { ExoPlayer.Builder(context).build().apply { trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredTextLanguages("pt-PT", "pt-BR", "en").build() } }
     DisposableEffect(Unit) { onDispose { player.release() } }
 
     LaunchedEffect(source?.id) {
@@ -152,7 +152,7 @@ private fun HomeScreen(entries: List<MediaEntry>, source: XtreamSource?, loading
             Spacer(Modifier.height(18.dp))
             Text("Adicionados recentemente", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries.take(12)) { item -> EntryRow(item, onClick = { onPlay(item) }) } }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(entries.filter { it.kind != "Série" }.take(12)) { item -> EntryRow(item, onClick = { onPlay(item) }) } }
         }
         if (loading) Text("A carregar dados do servidor…", color = Green, modifier = Modifier.padding(top = 10.dp))
         if (error.isNotBlank()) Text(error, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 8.dp))
