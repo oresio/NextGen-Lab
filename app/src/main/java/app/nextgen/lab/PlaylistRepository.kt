@@ -1,6 +1,8 @@
 package app.nextgen.lab
 
 import android.content.Context
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
@@ -42,8 +44,23 @@ object PlaylistRepository {
     private const val PREFS = "nextgen_xtream"
     private const val KEY = "sources"
 
+    private fun securePrefs(context: Context) = EncryptedSharedPreferences.create(
+        context, PREFS, MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+
+    private fun migrateLegacy(context: Context) {
+        val legacy = context.getSharedPreferences("${PREFS}_legacy", Context.MODE_PRIVATE)
+        val plain = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val old = plain.getString(KEY, null) ?: return
+        runCatching { securePrefs(context).edit().putString(KEY, old).commit() }
+        plain.edit().remove(KEY).apply()
+    }
+
     fun saved(context: Context): List<XtreamSource> {
-        val array = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]"))
+        migrateLegacy(context)
+        val array = JSONArray(securePrefs(context).getString(KEY, "[]"))
         return (0 until array.length()).mapNotNull { i -> runCatching {
             val o = array.getJSONObject(i)
             XtreamSource(o.getString("id"), o.getString("name"), o.getString("serverUrl"), o.getString("username"), o.getString("password"), o.optString("epgUrl"))
@@ -54,7 +71,7 @@ object PlaylistRepository {
         val all = saved(context).filterNot { it.id == source.id } + source
         val array = JSONArray()
         all.forEach { s -> array.put(JSONObject().put("id", s.id).put("name", s.name).put("serverUrl", s.serverUrl).put("username", s.username).put("password", s.password).put("epgUrl", s.epgUrl)) }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+        securePrefs(context).edit().putString(KEY, array.toString()).apply()
     }
 
     fun remove(context: Context, id: String) {
