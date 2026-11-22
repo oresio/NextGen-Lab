@@ -102,7 +102,7 @@ private fun NextGenApp() {
                 }
                 Spacer(Modifier.height(18.dp))
                 when {
-                    playing != null -> PlayerScreen(playing!!, player, { playing = null })
+                    playing != null -> if (playing!!.kind == "TV") LiveTvPlayerScreen(playing!!, entries.filter { it.kind == "TV" }, player, epg, source?.name ?: "", onSelectChannel = { playing = it }, onBack = { playing = null }) else PlayerScreen(playing!!, player, { playing = null })
                     seriesInfo != null -> SeriesDetailsScreen(seriesInfo!!, onPlay = { url, title -> playing = MediaEntry(title, title, url, "", "Episódio") }, onBack = { seriesInfo = null })
                     page == "Playlists" || page == "Definições" -> XtreamSettingsPage { connected -> source = connected; page = "Início" }
                     page == "Início" -> HomeScreen(entries, source, loading, error, onOpen = { page = it }, onPlay = { playing = it })
