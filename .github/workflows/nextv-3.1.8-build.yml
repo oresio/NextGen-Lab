@@ -15,7 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y awscli apktool python3-pil zipalign
+          sudo apt-get install -y awscli apktool python3-pil openjdk-17-jdk
           sudo apt-get install -y openjdk-17-jdk
           mkdir -p "$RUNNER_TEMP/android-sdk"
           echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
@@ -165,8 +165,15 @@ jobs:
           test -n "$KEY_ALIAS"
           test -n "$KEY_PASSWORD"
           printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release-keystore.p12"
-          apksigner sign --ks "$RUNNER_TEMP/release-keystore.p12" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD --out "$RUNNER_TEMP/TV_3.1.8_corrected.apk" "$RUNNER_TEMP/NexTv_3.1.8_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/release-keystore.p12" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD --out "$RUNNER_TEMP/TV_3.1.8_corrected.apk" "$RUNNER_TEMP/NexTv_3.1.8_aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/TV_3.1.8_corrected.apk"
+          ORIGINAL_CERT="$(apksigner verify --print-certs "$RUNNER_TEMP/original.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          NEW_CERT="$(apksigner verify --print-certs "$RUNNER_TEMP/TV_3.1.8_corrected.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          if [ -n "$ORIGINAL_CERT" ] && [ "$ORIGINAL_CERT" = "$NEW_CERT" ]; then
+            echo "Signature compatibility: SAME certificate; in-place update should be possible." > signature-compatibility.txt
+          else
+            echo "Signature compatibility: DIFFERENT certificate. Android will require uninstalling the currently installed NexTv before installing this rebuilt APK." > signature-compatibility.txt
+          fi
           sha256sum "$RUNNER_TEMP/TV_3.1.8_corrected.apk" | tee TV_3.1.8_corrected.apk.sha256
 
       - name: Upload corrected APK
@@ -176,5 +183,6 @@ jobs:
           path: |
             ${{ runner.temp }}/TV_3.1.8_corrected.apk
             TV_3.1.8_corrected.apk.sha256
+            signature-compatibility.txt
           if-no-files-found: error
           retention-days: 30
