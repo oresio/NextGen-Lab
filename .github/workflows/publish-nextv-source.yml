@@ -11,13 +11,22 @@ jobs:
     name: Download and publish NexTv 3.5.1 source APK
     runs-on: ubuntu-latest
     steps:
-      - name: Download APK from GitHub Release
+      - name: Download APK asset from GitHub Release API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          APK_URL="https://github.com/oresio/NextGen-Lab/releases/download/v0.0.7/NexTv.v3.5.1-rev1-google-tv.b403050101.Premium.by.%40ElaMods.apk"
           APK_FILE="NexTv_3.5.1_original.apk"
-          curl --fail --location --retry 3 --retry-all-errors "$APK_URL" --output "$APK_FILE"
+          ASSET_API="https://api.github.com/repos/oresio/NextGen-Lab/releases/assets/779188750"
+
+          # Fetch the release asset by its numeric asset ID, avoiding filename URL-encoding issues.
+          curl --fail --location --retry 3 --retry-all-errors \
+            --header "Accept: application/octet-stream" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "$ASSET_API" --output "$APK_FILE"
+
           test -s "$APK_FILE"
           ACTUAL_SHA256="$(sha256sum "$APK_FILE" | awk '{print $1}')"
           EXPECTED_SHA256="342e915191ce23f45bed3bf0959b097b7d5b42b5179565f1785ae1955bb771fa"
