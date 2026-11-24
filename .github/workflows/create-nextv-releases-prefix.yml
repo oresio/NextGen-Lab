@@ -1,0 +1,33 @@
+name: Create NexTv releases prefix in R2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-prefix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create and verify releases prefix marker
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$AWS_ACCESS_KEY_ID"
+          test -n "$AWS_SECRET_ACCESS_KEY"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3api put-object \
+            --bucket nextgen-lab \
+            --key sources/nextv/releases/.keep \
+            --body /dev/null \
+            --endpoint-url "$ENDPOINT"
+          aws s3api head-object \
+            --bucket nextgen-lab \
+            --key sources/nextv/releases/.keep \
+            --endpoint-url "$ENDPOINT"
