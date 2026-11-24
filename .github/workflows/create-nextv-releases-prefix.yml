@@ -22,10 +22,11 @@ jobs:
           test -n "$AWS_SECRET_ACCESS_KEY"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          : > /tmp/nextv-releases-marker
           aws s3api put-object \
             --bucket nextgen-lab \
             --key sources/nextv/releases/.keep \
-            --body /dev/null \
+            --body /tmp/nextv-releases-marker \
             --endpoint-url "$ENDPOINT"
           aws s3api head-object \
             --bucket nextgen-lab \
