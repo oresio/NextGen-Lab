@@ -52,8 +52,8 @@ jobs:
           EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
         run: |
           set -euo pipefail
-          endpoint="https://\${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp "s3://nextgen-lab/\${R2_KEY}" "$RUNNER_TEMP/NexTv_3.5.0_original.apk" \
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "s3://nextgen-lab/${R2_KEY}" "$RUNNER_TEMP/NexTv_3.5.0_original.apk" \
             --endpoint-url "$endpoint" --region auto --only-show-errors
           test -s "$RUNNER_TEMP/NexTv_3.5.0_original.apk"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_original.apk" >/dev/null
