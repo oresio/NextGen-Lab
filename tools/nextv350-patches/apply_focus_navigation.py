@@ -22,13 +22,13 @@ if len(matches) != 1:
 if "LFb/NexTvFocusNavigate;" in src:
     raise SystemExit("Focus callback already present; refusing to apply twice")
 
-injection = """    iget-object v24, v0, LFb/y$a;->g:Lkotlin/jvm/functions/Function0;
+injection = """    iget-object v8, v0, LFb/y$a;->g:Lkotlin/jvm/functions/Function0;
 
-    new-instance v25, LFb/NexTvFocusNavigate;
+    new-instance v9, LFb/NexTvFocusNavigate;
 
-    invoke-direct {v25, v24}, LFb/NexTvFocusNavigate;-><init>(Lkotlin/jvm/functions/Function0;)V
+    invoke-direct {v9, v8}, LFb/NexTvFocusNavigate;-><init>(Lkotlin/jvm/functions/Function0;)V
 
-    invoke-static {v1, v25}, Landroidx/compose/ui/focus/b;->a(Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/e;
+    invoke-static {v1, v9}, Landroidx/compose/ui/focus/b;->a(Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/e;
 
     move-result-object v1
 
