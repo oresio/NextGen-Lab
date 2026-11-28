@@ -1,0 +1,60 @@
+name: NexTv 3.5.0 - Build focus navigation patch
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/nextv350-patches/**'
+      - '.github/workflows/nextv-3.5.0-focus-patch.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android APK tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool zipalign apksigner python3 awscli
+      - name: Download and verify original NexTv 3.5.0
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk original.apk --endpoint-url "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  original.apk" | sha256sum -c -
+      - name: Decode and apply focus navigation patch
+        run: |
+          set -euo pipefail
+          apktool d -f original.apk -o decoded
+          python3 tools/nextv350-patches/apply_focus_navigation.py decoded
+      - name: Rebuild APK
+        run: |
+          set -euo pipefail
+          apktool b decoded -o NexTv_3.5.0_focus_unsigned.apk
+          zipalign -f 4 NexTv_3.5.0_focus_unsigned.apk NexTv_3.5.0_focus_aligned.apk
+      - name: Sign with existing project keystore
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > signing.keystore
+          apksigner sign --ks signing.keystore --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out NexTv_3.5.0_focus.apk NexTv_3.5.0_focus_aligned.apk
+          apksigner verify --verbose NexTv_3.5.0_focus.apk
+      - name: Upload patched APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-3.5.0-focus-navigation
+          path: NexTv_3.5.0_focus.apk
+          retention-days: 14
