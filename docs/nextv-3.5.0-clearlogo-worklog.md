@@ -44,6 +44,22 @@ Repositório: `oresio/NextGen-Lab`
 - O coroutine `wa/m$c$b` consome o resultado de `wa/s.a(currentItem)`, mas atualmente extrai apenas `md/f.getName()` e constrói `wa/v` com o título e os itens anterior/seguinte. O URL do logo ainda não é transportado para a UI.
 - `wa/v` contém atualmente dois campos String (`a`, `b`) e dois campos `LXc/m` (`c`, `d`). Existem sete chamadas ao construtor no fluxo `wa/s`; qualquer extensão do contrato exige atualizar todas as chamadas e os consumidores.
 
+
+## Verificação adicional do estado de transporte (2026-11-28)
+
+Foi inspecionado o código Smali local real em `/mnt/data/nextv-smali/_temp/decoded/smali/` (não apenas o resumo anterior).
+
+- `wa/v` tem quatro campos: `a:String`, `b:String`, `c:LXc/m`, `d:LXc/m`.
+- Getters reais: `wa/v.a()` devolve `b`; `wa/v.d()` devolve `a`; `wa/v.b()` devolve `c`; `wa/v.c()` devolve `d`.
+- O consumidor em `wa/m$c` faz `wa/f.H(wa/v.d())` e `wa/f.G(wa/v.a())`, depois atualiza os itens anterior/seguinte.
+- `wa/f.H(String)` e `wa/f.G(String)` são os setters existentes dos dois textos atualmente apresentados no estado.
+- O caminho de sucesso em `wa/s.c` (por volta das linhas Smali 2459–2502) recebe `md/f`, extrai apenas `getName()`, e cria `wa/v(null, title, null, null)`. O getter do logo não é chamado nesse caminho.
+- A interface `md/f` tem método `x():LXc/u`; `LXc/u.d()` é o URL do logo. O padrão completo de leitura está confirmado em `tc/j.smali` e `Ca/l.smali`.
+- Há vários outros construtores `wa/v` (sete no total); estes caminhos incluem estados de erro/sem detalhes e navegação. Uma extensão do construtor exigiria alterar todos os sete callsites ou, mais seguro, manter o construtor existente e introduzir um setter/estado de logo separado em `wa/f`.
+- A composição Compose da imagem existente foi identificada como `coil3.compose.AsyncImage` (em `f5/t` segundo a análise anterior), mas ainda não foi inspecionada a assinatura exata e o padrão de chamada dentro do overlay.
+
+**Implicação de implementação:** não alterar os quatro campos atuais de `wa/v` nem reordenar os argumentos. O caminho mais conservador é adicionar estado separado de URL de logo em `wa/f`, preenchê-lo apenas no ramo de sucesso VOD de `wa/s.c` usando `md/f.x().d()`, e limpar esse estado nos ramos sem detalhes/troca de item para não mostrar logo antigo. Depois ligar o estado ao overlay VOD com a mesma condição de visibilidade já existente. Isto ainda é um plano técnico; não foi aplicado nem compilado.
+
 ## Estado real
 
 ### Confirmado
