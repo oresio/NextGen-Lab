@@ -1,6 +1,9 @@
 name: NexTv 3.5.0 - Smali preparation
 
 on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-smali-preparation.yml'
   workflow_dispatch:
     inputs:
       r2_key:
