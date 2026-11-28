@@ -51,8 +51,8 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
-          R2_KEY: ${{ inputs.r2_key }}
-          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+          R2_KEY: ${{ inputs.r2_key || 'sources/nextv/3.5.0/NexTv_3.5.0_original.apk' }}
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 || '9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6' }}
         run: |
           set -euo pipefail
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
@@ -87,19 +87,21 @@ jobs:
             echo "XML files: $(wc -l < reports/xml-files.txt)"
           } | tee reports/summary.txt
 
-      - name: Search Home logo, Coil, VOD engines and focus handlers
+      - name: Trace clearlogo data from Home and database into each VOD engine
         shell: bash
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/decoded"
           mkdir -p reports/searches
-          grep -RniE 'ic_logo|Visual;->getLogo|->getLogo\(\)|AsyncImage|coil3|ImageRequest|ContentScale|onFocusChanged|FocusRequester' "$root"/smali* "$root"/res 2>/dev/null \
-            > reports/searches/logo-focus-image.txt || true
-          grep -RniE 'mpv|exoplayer|exo_player|libvlc|vlc|media3|PlayerScreen|PlayerOverlay' "$root"/smali* "$root"/res 2>/dev/null \
+          grep -RniE 'mv-logo|sr-logo|Visual;->getLogo|->getLogo\(\)|getLogos\(|TmdbImages|clearlogo|logo_path|backdrop_path|poster_path|Loaded|PlayerScreen|PlayerOverlay|PlayerBox|mpv|exoplayer|libvlc|media3' "$root"/smali* "$root"/res 2>/dev/null \
+            > reports/searches/clearlogo-vod-dataflow.txt || true
+          grep -RniE 'AsyncImage|coil3|ImageRequest|ContentScale|ImageView|setImageURI|setImageDrawable|setImageBitmap' "$root"/smali* "$root"/res 2>/dev/null \
+            > reports/searches/image-loading-and-view-binding.txt || true
+          grep -RniE 'mv-logo|sr-logo' "$root"/smali* "$root"/res 2>/dev/null \
+            > reports/searches/database-logo-fields.txt || true
+          grep -RniE 'mpv|exoplayer|exo_player|libvlc|vlc|media3|PlayerScreen|PlayerOverlay|PlayerBox' "$root"/smali* "$root"/res 2>/dev/null \
             > reports/searches/player-engines.txt || true
-          grep -RniE 'nextv\.fr|cloud/(user|toggle|update|updates)|Authorization|X-Device-Info' "$root"/smali* 2>/dev/null \
-            > reports/searches/cloud-endpoints.txt || true
-          echo "Search reports generated."
+          echo "Clearlogo/VOD data-flow reports generated."
 
       - name: Upload decoded source and reports
         if: always()
