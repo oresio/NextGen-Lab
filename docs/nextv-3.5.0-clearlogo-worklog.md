@@ -34,6 +34,16 @@ Repositório: `oresio/NextGen-Lab`
 - A base de dados tem colunas `mv-logo` e `sr-logo`, confirmadas no schema Room.
 - `Db.c` não recebe um `Ca/l`; logo, inserir diretamente `Ca/l.T()` nesta composição seria inválido sem introduzir/obter esse objeto.
 
+## Nova descoberta — fluxo VOD até ao estado de apresentação (2026-11-28)
+
+- `LXc/m$b$b` é inequivocamente o item de série: contém `seriesId` e `episodeId`.
+- `LXc/m$b$d` é inequivocamente o item de filme: contém `movieId`.
+- `wa/s` trata explicitamente os dois tipos e consulta `LCd/a.t(id, scope, continuation)` com os IDs corretos.
+- A resposta bem-sucedida para filmes/séries é convertida em `md/f`.
+- `md/f.x()` devolve `LXc/u`; o método `d()` desse objeto é a cadeia/URL de logo já identificada.
+- O coroutine `wa/m$c$b` consome o resultado de `wa/s.a(currentItem)`, mas atualmente extrai apenas `md/f.getName()` e constrói `wa/v` com o título e os itens anterior/seguinte. O URL do logo ainda não é transportado para a UI.
+- `wa/v` contém atualmente dois campos String (`a`, `b`) e dois campos `LXc/m` (`c`, `d`). Existem sete chamadas ao construtor no fluxo `wa/s`; qualquer extensão do contrato exige atualizar todas as chamadas e os consumidores.
+
 ## Estado real
 
 ### Confirmado
@@ -73,7 +83,7 @@ Secrets já configurados; não pedir novamente:
 |---|---|---|
 | 2026-11-28 | Criado diário técnico | Concluído |
 | 2026-11-28 | Verificado o contrato real de `Db.c`, overlay `Eb.f`, estado `wa/f` e item `LXc/m` | Concluído |
-| 2026-11-28 | Corrigida a hipótese anterior: `Ca/l.T()` não é chamado no player e não pode ser invocado diretamente em `Db.c` | Concluído |
+| 2026-11-28 | Corrigida a hipótese anterior: `Ca/l.T()` não é chamado no player e não pode ser invocado diretamente em `Db.c` | Concluído |\n| 2026-11-28 | Identificados os IDs tipados de filme/série, a consulta Room já existente e o resultado `md/f`; confirmado que o coroutine só encaminha atualmente o título para `wa/v` | Concluído |
 | — | Resolver associação do item VOD ao registo Room que contém `mv-logo`/`sr-logo` | Pendente |
 | — | Inserir clearlogo no overlay VOD | Por fazer |
 | — | Build `NexTv_3.5.0_teste_02.apk` | Por fazer |
