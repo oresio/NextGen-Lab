@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply NexTv 3.5.0 focus-navigation patch to apktool-decoded Smali."""
+"""Patch NexTv 3.5.0 so focusing a top navigation item runs its existing navigation action."""
 from pathlib import Path
 import re
 import sys
@@ -10,37 +10,37 @@ if not target.is_file():
     raise SystemExit(f"Missing target Smali file: {target}")
 
 src = target.read_text(encoding="utf-8")
+# The clickable modifier is the focus target. Compose's onFocusChanged must be
+# placed BEFORE it in the modifier chain, not after it.
 pattern = re.compile(
-    r'(    invoke-static \{v1, v6, v3, v7, v5\}, '
-    r'Landroidx/compose/foundation/d;->c\(Landroidx/compose/ui/e;ZLD/l;ILjava/lang/Object;\)Landroidx/compose/ui/e;\s*'
-    r'(?:\.line \d+\s*)*'
-    r'    move-result-object v1\s*'
-    r'(?:\.line \d+\s*)*)',
-    re.MULTILINE,
+    r'(?m)^    invoke-static \{v1, v6, v3, v7, v5\}, '
+    r'Landroidx/compose/foundation/d;->c\(Landroidx/compose/ui/e;ZLD/l;ILjava/lang/Object;\)Landroidx/compose/ui/e;'
 )
 matches = list(pattern.finditer(src))
 if len(matches) != 1:
-    raise SystemExit(f"Expected one focusable() result block, found {len(matches)}")
+    raise SystemExit(f"Expected exactly one top-nav clickable modifier, found {len(matches)}")
+if "LFb/NexTvFocusNavigate;" in src:
+    raise SystemExit("Focus callback already present; refusing to apply twice")
 
-injection = """    iget-object v3, v0, LFb/y$a;->g:Lkotlin/jvm/functions/Function0;
+injection = """    iget-object v24, v0, LFb/y$a;->g:Lkotlin/jvm/functions/Function0;
 
-    new-instance v5, LFb/NexTvFocusNavigate;
+    new-instance v25, LFb/NexTvFocusNavigate;
 
-    invoke-direct {v5, v3}, LFb/NexTvFocusNavigate;-><init>(Lkotlin/jvm/functions/Function0;)V
+    invoke-direct {v25, v24}, LFb/NexTvFocusNavigate;-><init>(Lkotlin/jvm/functions/Function0;)V
 
-    invoke-static {v1, v5}, Landroidx/compose/ui/focus/b;->a(Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/e;
+    invoke-static {v1, v25}, Landroidx/compose/ui/focus/b;->a(Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/e;
 
     move-result-object v1
 
 """
 m = matches[0]
-src = src[:m.end()] + injection + src[m.end():]
+src = src[:m.start()] + injection + src[m.start():]
 target.write_text(src, encoding="utf-8")
 
-lambda_file = root / "smali/Fb/NexTvFocusNavigate.smali"
-if lambda_file.exists():
-    raise SystemExit(f"Refusing to overwrite existing file: {lambda_file}")
-lambda_file.write_text(""".class public final synthetic LFb/NexTvFocusNavigate;
+callback = root / "smali/Fb/NexTvFocusNavigate.smali"
+if callback.exists():
+    raise SystemExit(f"Refusing to overwrite existing callback: {callback}")
+callback.write_text(""".class public final synthetic LFb/NexTvFocusNavigate;
 .super Ljava/lang/Object;
 .source "SourceFile"
 
@@ -72,4 +72,4 @@ lambda_file.write_text(""".class public final synthetic LFb/NexTvFocusNavigate;
     return-object v1
 .end method
 """, encoding="utf-8")
-print("Applied focus navigation callback after the existing focusable modifier.")
+print("Inserted onFocusChanged before the top navigation clickable focus target.")
