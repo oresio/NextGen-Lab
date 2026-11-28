@@ -21,9 +21,9 @@ after = needle + """    move-result-object v1
 
     iget-object v3, v0, LFb/y$a;->g:Lkotlin/jvm/functions/Function0;
 
-    new-instance v5, LFb/x;
+    new-instance v5, LFb/NexTvFocusNavigate;
 
-    invoke-direct {v5, v3}, LFb/x;-><init>(Lkotlin/jvm/functions/Function0;)V
+    invoke-direct {v5, v3}, LFb/NexTvFocusNavigate;-><init>(Lkotlin/jvm/functions/Function0;)V
 
     invoke-static {v1, v5}, Landroidx/compose/ui/focus/b;->a(Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/e;
 
@@ -40,9 +40,9 @@ if old not in src:
     replacement = needle2 + """    
     iget-object v3, v0, LFb/y$a;->g:Lkotlin/jvm/functions/Function0;
 
-    new-instance v5, LFb/x;
+    new-instance v5, LFb/NexTvFocusNavigate;
 
-    invoke-direct {v5, v3}, LFb/x;-><init>(Lkotlin/jvm/functions/Function0;)V
+    invoke-direct {v5, v3}, LFb/NexTvFocusNavigate;-><init>(Lkotlin/jvm/functions/Function0;)V
 
     invoke-static {v1, v5}, Landroidx/compose/ui/focus/b;->a(Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;)Landroidx/compose/ui/e;
 
@@ -54,10 +54,10 @@ else:
 
 target.write_text(src, encoding="utf-8")
 
-lambda_file = root / "smali/Fb/x.smali"
+lambda_file = root / "smali/Fb/NexTvFocusNavigate.smali"
 if lambda_file.exists():
     raise SystemExit(f"Refusing to overwrite existing file: {lambda_file}")
-lambda_file.write_text(""".class public final synthetic LFb/x;
+lambda_file.write_text(""".class public final synthetic LFb/NexTvFocusNavigate;
 .super Ljava/lang/Object;
 .source "SourceFile"
 
@@ -75,7 +75,7 @@ lambda_file.write_text(""".class public final synthetic LFb/x;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
-    iput-object p1, p0, LFb/x;->a:Lkotlin/jvm/functions/Function0;
+    iput-object p1, p0, LFb/NexTvFocusNavigate;->a:Lkotlin/jvm/functions/Function0;
 
     return-void
 .end method
@@ -93,7 +93,7 @@ lambda_file.write_text(""".class public final synthetic LFb/x;
 
     if-eqz v0, :cond_0
 
-    iget-object v0, p0, LFb/x;->a:Lkotlin/jvm/functions/Function0;
+    iget-object v0, p0, LFb/NexTvFocusNavigate;->a:Lkotlin/jvm/functions/Function0;
 
     invoke-interface {v0}, Lkotlin/jvm/functions/Function0;->invoke()Ljava/lang/Object;
 
