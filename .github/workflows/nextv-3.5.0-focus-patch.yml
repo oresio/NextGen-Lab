@@ -19,7 +19,7 @@ jobs:
       - name: Install Android APK tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y apktool zipalign apksigner python3 awscli
+          sudo apt-get install -y zipalign apksigner python3 awscli default-jre-headless\n          curl -fsSL https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
       - name: Download and verify original NexTv 3.5.0
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -33,12 +33,12 @@ jobs:
       - name: Decode and apply focus navigation patch
         run: |
           set -euo pipefail
-          apktool d -f original.apk -o decoded
+          java -jar apktool.jar d -f original.apk -o decoded
           python3 tools/nextv350-patches/apply_focus_navigation.py decoded
       - name: Rebuild APK
         run: |
           set -euo pipefail
-          apktool b decoded -o NexTv_3.5.0_focus_unsigned.apk
+          java -jar apktool.jar b decoded -o NexTv_3.5.0_focus_unsigned.apk
           zipalign -f 4 NexTv_3.5.0_focus_unsigned.apk NexTv_3.5.0_focus_aligned.apk
       - name: Sign with existing project keystore
         env:
