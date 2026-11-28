@@ -25,9 +25,9 @@ jobs:
     steps:
       - name: Validate R2 credentials
         env:
-          ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          ACCESS_KEY: \${{ secrets.R2_ACCESS_KEY_ID }}
-          SECRET_KEY: \${{ secrets.R2_SECRET_ACCESS_KEY }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           set -euo pipefail
           test -n "$ACCOUNT_ID"
@@ -38,18 +38,18 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y apktool unzip zip jq curl
+          sudo apt-get install -y awscli apktool unzip zip jq curl
           apktool --version
           java -version
 
       - name: Download original APK from R2 and verify identity
         env:
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: \${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: \${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
-          R2_KEY: \${{ inputs.r2_key }}
-          EXPECTED_SHA256: \${{ inputs.expected_sha256 }}
+          R2_KEY: ${{ inputs.r2_key }}
+          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
         run: |
           set -euo pipefail
           endpoint="https://\${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
@@ -104,9 +104,9 @@ jobs:
         with:
           name: nextv-3.5.0-smali-source
           path: |
-            \${{ runner.temp }}/decoded/smali*
-            \${{ runner.temp }}/decoded/res
-            \${{ runner.temp }}/decoded/AndroidManifest.xml
+            ${{ runner.temp }}/decoded/smali*
+            ${{ runner.temp }}/decoded/res
+            ${{ runner.temp }}/decoded/AndroidManifest.xml
             reports/**
           if-no-files-found: warn
           compression-level: 6
