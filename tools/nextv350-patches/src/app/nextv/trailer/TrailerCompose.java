@@ -6,7 +6,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-/** Runtime bridge for Compose AndroidView and the VOD details LazyColumn. */
+/** Compose bridge replacing only the existing backdrop image layout node. */
 public final class TrailerCompose {
     private TrailerCompose() {}
 
@@ -18,61 +18,51 @@ public final class TrailerCompose {
             Object trailer = detail.getClass().getMethod("Q").invoke(detail);
             if (trailer == null || !"md.k$c".equals(trailer.getClass().getName())) return null;
             Object value = trailer.getClass().getMethod("getValue").invoke(trailer);
-            return value instanceof String ? (String)value : null;
+            return value instanceof String ? (String) value : null;
         } catch (Throwable ignored) {
             return null;
         }
     }
 
-    /** Function3 used by LazyColumn; invoked only when the trailer row is composed. */
-    public static Object lazyItem(final Object state) {
+    /**
+     * Replaces the original Coil backdrop call with AndroidView using the exact
+     * original Compose modifier, so the native FrameLayout occupies the same
+     * measured slot as the image it replaces.
+     */
+    public static void backdrop(final Object state, Object imageModel, Object modifier, Object composer) {
+        final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
+        final String id = videoId(state);
         try {
-            final Class<?> fn3 = Class.forName("kotlin.jvm.functions.Function3");
-            return Proxy.newProxyInstance(fn3.getClassLoader(), new Class<?>[]{fn3},
-                    new InvocationHandler() {
-                        @Override public Object invoke(Object proxy, Method method, Object[] args) {
-                            if (method.getDeclaringClass() == Object.class) {
-                                if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
-                                if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
-                                if ("toString".equals(method.getName())) return "NexTvTrailerLazyItem";
-                            }
-                            if (!"invoke".equals(method.getName())) return unit();
-                            try {
-                                String id = videoId(state);
-                                Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
-                                Object modifier = modifierClass.getField("a").get(null);
-                                Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
-                                Class<?> composer = Class.forName("h0.l");
-                                Class<?> androidView = Class.forName("u1.e");
-                                Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
-                                        composer, int.class, int.class);
-                                render.invoke(null, factory(id), modifier, updater(id), args[1],
-                                        Integer.valueOf(0x1b6), Integer.valueOf(0));
-                            } catch (Throwable error) {
-                                Log.e("NexTvTrailer", "Could not compose trailer row", error);
-                            }
-                            return unit();
-                        }
-                    });
-        } catch (Exception e) {
-            throw new IllegalStateException("Kotlin Function3 unavailable", e);
+            Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
+            Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
+            Class<?> composerClass = Class.forName("h0.l");
+            Class<?> androidView = Class.forName("u1.e");
+            Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
+                    composerClass, int.class, int.class);
+            render.invoke(null, factory(imageUrl, id), modifier, updater(imageUrl, id),
+                    composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
+        } catch (Throwable error) {
+            Log.e("NexTvTrailer", "Could not compose layered backdrop", error);
         }
     }
 
-    public static Object factory(final String id) {
+    private static Object factory(final String imageUrl, final String id) {
         return function(new Call() {
             @Override public Object run(Object[] args) {
-                TrailerBannerView view = new TrailerBannerView((Context)args[0]);
-                view.setVideoId(id);
+                TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, id);
                 return view;
             }
         });
     }
 
-    public static Object updater(final String id) {
+    private static Object updater(final String imageUrl, final String id) {
         return function(new Call() {
             @Override public Object run(Object[] args) {
-                if (args[0] instanceof TrailerBannerView) ((TrailerBannerView)args[0]).setVideoId(id);
+                if (args[0] instanceof TrailerBannerView) {
+                    TrailerBannerView view = (TrailerBannerView) args[0];
+                    view.setBackdrop(imageUrl);
+                    view.setVideoId(id);
+                }
                 return unit();
             }
         });
@@ -80,7 +70,7 @@ public final class TrailerCompose {
 
     private static Object unit() {
         try { return Class.forName("kotlin.Unit").getField("INSTANCE").get(null); }
-        catch (Exception e) { return null; }
+        catch (Exception error) { return null; }
     }
 
     private interface Call { Object run(Object[] args) throws Throwable; }
@@ -88,19 +78,20 @@ public final class TrailerCompose {
     private static Object function(final Call call) {
         try {
             final Class<?> fn = Class.forName("kotlin.jvm.functions.Function1");
-            return Proxy.newProxyInstance(fn.getClassLoader(), new Class<?>[]{fn}, new InvocationHandler() {
-                @Override public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
-                    if (method.getDeclaringClass() == Object.class) {
-                        if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
-                        if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
-                        if ("toString".equals(method.getName())) return "NexTvTrailerComposeLambda";
-                    }
-                    if ("invoke".equals(method.getName())) return call.run(args);
-                    return null;
-                }
-            });
-        } catch (Exception e) {
-            throw new IllegalStateException("Kotlin Function1 unavailable", e);
+            return Proxy.newProxyInstance(fn.getClassLoader(), new Class<?>[] { fn },
+                    new InvocationHandler() {
+                        @Override public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+                            if (method.getDeclaringClass() == Object.class) {
+                                if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
+                                if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
+                                if ("toString".equals(method.getName())) return "NexTvTrailerComposeLambda";
+                            }
+                            if ("invoke".equals(method.getName())) return call.run(args);
+                            return null;
+                        }
+                    });
+        } catch (Exception error) {
+            throw new IllegalStateException("Kotlin Function1 unavailable", error);
         }
     }
 }
