@@ -386,3 +386,17 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - A APK de teste foi descarregada para o ambiente e verificada como ZIP/APK íntegro; contém `classes.dex` até `classes6.dex`. Ainda não foi instalada num Fire TV nesta sessão.
 - Importante: a chave de teste permite atualizar por cima de builds anteriores assinados com a chave do projeto; não permite atualizar por cima da APK oficial intacta, cujo certificado é diferente. Se o dispositivo estiver a executar a versão de teste anterior, deve aceitar a atualização.
 - Estado da funcionalidade: a primeira integração visual e de player está empacotada no `teste_01`; falta validar a extração real do YouTube e a reprodução no Fire TV. O extractor inicial não descodifica `signatureCipher` nem sincroniza streams adaptativos separados, e a opção para desativar trailers nas Definições ainda não foi acrescentada. Não declarar funcionalidade concluída antes do teste de dispositivo e da correção dessas limitações, se forem observadas.
+
+
+
+## Correção da posição do trailer — 2026-11-29
+- O utilizador reportou que o `teste_01` abre, mas fecha ao entrar nos detalhes de filmes/séries. Não foi possível recolher logcat no Fire TV.
+- Foi confirmado que a integração anterior estava no local errado: `patch_detail_trailer.py` injetava o AndroidView imediatamente após a primeira imagem Coil do composable `Kb/k`, antes da conclusão do cabeçalho com clearlogo, banner, sinopse e metadados. Esta sobreposição não respeitava a ordem visual pedida e é uma causa plausível de conflito na composição.
+- A nova integração deixa de modificar `Kb/k.smali`. O patch passa a inserir um item independente chamado `TrailerInline` na LazyColumn do detalhe, imediatamente depois do item `VodDetailsHeader`, que chama `Nb/m.f(...)` para renderizar o cabeçalho completo. Assim, o trailer é composto depois do logótipo, banner, sinopse e metadados, e não entre as imagens do cabeçalho.
+- `TrailerCompose.lazyItem(state)` fornece o callback `Function3` da LazyColumn e chama `AndroidView` apenas quando o novo item é composto. A view recebeu altura inicial de 240 dp.
+- Alterações commitadas:
+  - patch Smali: `6ac0fc18ca8a6c3a1c09967a471fb57e2dd965e3`
+  - ponte Compose: `6a4906199a61f25871e40eabb7ab371e606c58a9`
+  - dimensão da view: `411184eb9abf7324f897ffe92ec5c026429060ff`
+  - workflow com nomenclatura `teste_02`: `f9923ad0d094214414e69e726f19225e3d6971be`
+- Workflow de build em execução na revisão `411184eb9abf7324f897ffe92ec5c026429060ff` (run `46256522469`). A validação Smali/DEX e a APK final ainda estão pendentes. Não entregar como funcional até build bem-sucedida e novo teste no Fire TV.
