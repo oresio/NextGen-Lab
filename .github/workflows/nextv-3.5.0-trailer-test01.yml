@@ -35,7 +35,6 @@ jobs:
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
-          curl -fsSL https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
 
       - name: Download and verify original NexTv 3.5.0
         env:
@@ -65,11 +64,9 @@ jobs:
             tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java
           d8 --min-api 28 --lib "$ANDROID_JAR" --output "$RUNNER_TEMP/dex" "$RUNNER_TEMP"/classes/app/nextv/trailer/*.class
-          java -jar "$RUNNER_TEMP/baksmali.jar" disassemble "$RUNNER_TEMP/dex/classes.dex" -o "$RUNNER_TEMP/trailer-smali"
-          mkdir -p "$RUNNER_TEMP/decoded/smali_classes6"
-          cp -R "$RUNNER_TEMP/trailer-smali/app" "$RUNNER_TEMP/decoded/smali_classes6/"
-          test -s "$RUNNER_TEMP/decoded/smali_classes6/app/nextv/trailer/TrailerBannerView.smali"
-          test -s "$RUNNER_TEMP/decoded/smali_classes6/app/nextv/trailer/TrailerCompose.smali"
+          test -s "$RUNNER_TEMP/dex/classes.dex"
+          cp "$RUNNER_TEMP/dex/classes.dex" "$RUNNER_TEMP/classes6.dex"
+          echo "Trailer helper DEX ready: $(stat -c%s "$RUNNER_TEMP/classes6.dex") bytes"
 
       - name: Rebuild, align and sign test APK
         env:
@@ -82,6 +79,8 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_01_unsigned.apk"
+          (cd "$RUNNER_TEMP" && zip -q NexTv_3.5.0_teste_01_unsigned.apk classes6.dex)
+          unzip -Z1 "$RUNNER_TEMP/NexTv_3.5.0_teste_01_unsigned.apk" | grep -qx classes6.dex
           zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_01_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_01_aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_01_aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk"
