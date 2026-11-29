@@ -181,3 +181,14 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - A análise do workflow de dependências terminou com sucesso (run `46207354265`; artifact `15288103595`), mas o resultado não é um fecho mínimo utilizável: reporta 13.890 classes ausentes, 13.891 examinadas, e 0 já fornecidas pela NexTv. O `REF_RE` atual segue todas as referências de tipos de forma demasiado abrangente, incluindo classes obfuscadas e dependências não necessárias ao caminho de reprodução. **Não importar este conjunto nem alterar a APK com base neste artefacto.**
 - A auditoria serve apenas para provar que a estratégia de cópia integral de dependências Sidstuga não é segura. A integração deve preferir reutilizar o Media3 já presente na NexTv e implementar/portar apenas o resolvedor mínimo necessário, depois de separar dependências reais de referências Kotlin/AndroidX e classes internas da Sidstuga.
 - Próximo passo: seguir a navegação a partir de `xb/g` e identificar o composable do hero da Home; em paralelo, reduzir a análise do extractor a dependências diretas por método/bytecode e não ao fecho global do pacote.
+
+
+### Localização do Home — continuação 2026-11-29
+- Reaberta a descodificação local já existente (/tmp/nextv350/_temp/decoded); não foi repetida a descarga/descompilação da APK.
+- xb/g.g(...) confirma o marcador HomeScreen.kt:16, mas a sua função é criar o navigator Circuit (vc/f) e encaminhar os estados de navegação. Não desenha diretamente um hero/banner.
+- tc/i.e(...) é o content host do navigator; ya/j fornece os mapas de presenters/decorators e a backstack. Portanto, xb/g não é um alvo seguro para sobrepor o player.
+- Ab/g.g(...) é o VodScreen.kt:16, o ecrã VOD dentro da área Home. A sua composição encaminha para presenter md/j e conteúdo de catálogo; não contém diretamente o banner hero.
+- A pesquisa das chamadas Coil (Lf5/t.a) encontrou Kb/k para VodDetailsScreen.LoadedContent, oc/c$a para RegularCard, mc/d$c para PendingCard e outros cards/listas. Não apareceu um composable de hero de Home com ligação direta ao modelo youtubeTrailer.
+- O acesso ao trailer no modelo (md/f.Q()) continua confirmado apenas no estado de detalhe (Ca/l) e num adapter de detalhe (Rc/d$b). Logo, não é seguro reaproveitar esse getter no Home sem primeiro identificar como o conteúdo em destaque é selecionado/representado.
+- Decisão: ainda não injetar o player. O próximo alvo de investigação é o presenter/modelo do HomeScreen e a fonte de dados do conteúdo destacado. A integração deve acrescentar o banner ao content host da Home sem substituir o navigator, e resolver o trailer do item selecionado via modelo TMDB/VOD apropriado.
+- Nenhuma APK foi modificada ou compilada nesta etapa.
