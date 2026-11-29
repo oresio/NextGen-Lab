@@ -22,19 +22,19 @@ inject = end + """
     
     # Inline trailer AndroidView: v7 is the same full-backdrop modifier and v15 is this composition.
     invoke-static {v0}, Lapp/nextv/trailer/TrailerCompose;->videoId(Ljava/lang/Object;)Ljava/lang/String;
-    move-result-object v3
+    move-result-object v10
 
-    invoke-static {v3}, Lapp/nextv/trailer/TrailerCompose;->factory(Ljava/lang/String;)Ljava/lang/Object;
+    invoke-static {v10}, Lapp/nextv/trailer/TrailerCompose;->factory(Ljava/lang/String;)Ljava/lang/Object;
     move-result-object v8
     check-cast v8, Lkotlin/jvm/functions/Function1;
 
-    invoke-static {v3}, Lapp/nextv/trailer/TrailerCompose;->updater(Ljava/lang/String;)Ljava/lang/Object;
+    invoke-static {v10}, Lapp/nextv/trailer/TrailerCompose;->updater(Ljava/lang/String;)Ljava/lang/Object;
     move-result-object v9
     check-cast v9, Lkotlin/jvm/functions/Function1;
 
-    const/16 v6, 0x36
-    const/4 v10, 0x0
-    invoke-static {v8, v7, v9, v15, v6, v10}, Lu1/e;->a(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lh0/l;II)V
+    const/16 v11, 0x36
+    const/4 v12, 0x0
+    invoke-static {v8, v7, v9, v15, v11, v12}, Lu1/e;->a(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lh0/l;II)V
 """
 text = text.replace(end, inject, 1)
 target.write_text(text, encoding="utf-8")
