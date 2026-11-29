@@ -400,3 +400,14 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
   - dimensão da view: `411184eb9abf7324f897ffe92ec5c026429060ff`
   - workflow com nomenclatura `teste_02`: `f9923ad0d094214414e69e726f19225e3d6971be`
 - Workflow de build em execução na revisão `411184eb9abf7324f897ffe92ec5c026429060ff` (run `46256522469`). A validação Smali/DEX e a APK final ainda estão pendentes. Não entregar como funcional até build bem-sucedida e novo teste no Fire TV.
+
+
+
+## Requisito visual corrigido — trailer dentro do banner (2026-11-29)
+- O utilizador esclareceu explicitamente: o trailer deve abrir dentro do banner/backdrop original, não como uma secção abaixo do cabeçalho.
+- Comportamento visual pretendido: manter a composição atual do banner (imagem/backdrop, clearlogo, sinopse e metadados) no mesmo local e nas mesmas posições; o vídeo ocupa apenas a área de imagem/backdrop, como camada de fundo, ficando os elementos informativos existentes por cima. Manter a imagem até à primeira frame válida e depois fazer crossfade.
+- A proposta anterior de inserir `TrailerInline` como novo item da LazyColumn depois de `VodDetailsHeader` está incorreta para este requisito e NÃO deve ser usada nem entregue. O build associado a essa abordagem não deve ser considerado candidato de teste.
+- Auditoria do Smali confirma que `Kb/k$b.c(LCa/q;LH/w;)` constrói a LazyColumn e insere `VodDetailsHeader` seguido por filas de episódios/atores/recomendações. Inserir um item depois do header colocaria o vídeo abaixo do banner, exatamente o que o utilizador não pretende.
+- `Kb/k.k(...)` é o composable `VodDetailsScreen.LoadedContent`; contém a chamada Coil do backdrop (primeira chamada `Lf5/t.a`, alimentada por `LCa/q.f()`) e a chamada Coil do poster (segunda chamada). A composição utiliza uma coluna vertical (`LH/B.b` configura orientação Vertical), pelo que simplesmente colocar outro `AndroidView` após a primeira imagem não garante sobreposição e não deve ser repetido.
+- Próximo passo técnico: reconstruir o bloco de backdrop como uma única camada composta (imagem original + SurfaceView do trailer) ou envolver explicitamente a imagem e o vídeo num Box overlay, mantendo o mesmo bounds/modifier do backdrop e a ordem z correta. O clearlogo/sinopse/metadados permanecem fora dessa camada e acima dela. Só depois desta alteração correta criar uma nova APK numerada `NexTv_3.5.0_teste_02`.
+- Não entregar a APK produzida pela abordagem LazyColumn. Não declarar concluído sem compilar e testar no Fire TV.
