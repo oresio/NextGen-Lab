@@ -1,0 +1,102 @@
+name: NexTv 3.5.0 - Build trailer test 01
+
+on:
+  push:
+    paths:
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
+      - 'tools/nextv350-patches/patch_detail_trailer.py'
+      - '.github/workflows/nextv-3.5.0-trailer-test01.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android and APK tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk awscli curl unzip zip python3
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
+          echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fsSL https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
+
+      - name: Download and verify original NexTv 3.5.0
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/original.apk" | sha256sum -c -
+
+      - name: Decode original and inject detail banner layer
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/patch_detail_trailer.py "$RUNNER_TEMP/decoded"
+
+      - name: Compile trailer helpers and add DEX to APK
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/classes" "$RUNNER_TEMP/dex"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d "$RUNNER_TEMP/classes" \
+            tools/nextv350-patches/src/app/nextv/trailer/YouTubeTrailerExtractor.java \
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java
+          d8 --min-api 28 --lib "$ANDROID_JAR" --output "$RUNNER_TEMP/dex" "$RUNNER_TEMP"/classes/app/nextv/trailer/*.class
+          java -jar "$RUNNER_TEMP/baksmali.jar" disassemble "$RUNNER_TEMP/dex/classes.dex" -o "$RUNNER_TEMP/trailer-smali"
+          mkdir -p "$RUNNER_TEMP/decoded/smali_classes6"
+          cp -R "$RUNNER_TEMP/trailer-smali/app" "$RUNNER_TEMP/decoded/smali_classes6/"
+          test -s "$RUNNER_TEMP/decoded/smali_classes6/app/nextv/trailer/TrailerBannerView.smali"
+          test -s "$RUNNER_TEMP/decoded/smali_classes6/app/nextv/trailer/TrailerCompose.smali"
+
+      - name: Rebuild, align and sign test APK
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_01_unsigned.apk"
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_01_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_01_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_01_aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk"
+          original_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/original.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          echo "Original certificate: $original_cert"
+          echo "Test certificate: $test_cert"
+          test -n "$original_cert" && test "$original_cert" = "$test_cert"
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk.sha256"
+
+      - name: Upload NexTv trailer test 01
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv_3.5.0_teste_01
+          path: |
+            ${{ runner.temp }}/NexTv_3.5.0_teste_01.apk
+            ${{ runner.temp }}/NexTv_3.5.0_teste_01.apk.sha256
+          retention-days: 14
