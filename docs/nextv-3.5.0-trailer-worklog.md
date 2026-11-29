@@ -247,3 +247,12 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Corrigido no commit `49633ae80ab351636a7bb8a9d22517542b31386b`: expressões regulares agora usam escapes corretos e o scanner reporta a contagem de classes indexadas e exemplos de descritores se voltar a não encontrar o pacote.
 - Workflow acionado novamente: run `46209347015` (commit `49633ae...`) e run redundante `46209359420` (commit `65a19b0...`, atualização de trigger). No momento deste registo, ambos ainda estavam em execução; o run `46209347015` já tinha concluído instalação de ferramentas e estava a descarregar as APKs da R2.
 - Não houve alterações à APK; não existe ainda artefacto de dependências validado nem build `teste_01`.
+
+
+### Resultado da auditoria corrigida — 2026-11-29
+- Workflow run `46209383213` concluiu com sucesso (job `dependency-audit`); o artefacto `NexTv-3.5.0-Sidstuga-trailer-dependency-audit` foi gerado.
+- O scanner reconheceu 14.338 classes Sidstuga e 51 classes em `sidstuga.app.vod.trailer`. Porém, a closure por classe ainda é demasiado ampla: 13.682 classes examinadas e 13.681 ausentes na NexTv. O manifesto inclui referências de métodos não chamados no percurso público e não deve ser importado.
+- Confirmação adicional no Java JADX: `extractPlaybackSource(...)` é o ponto público de entrada e cria a coroutine `AnonymousClass2`, que chama `extractPlaybackSourceInternal(...)`; a implementação deste último foi omitida pelo JADX como `Method not decompiled`. O fluxo também usa `ensureWatchConfig`, `performRequest` e continuations geradas pelo Kotlin.
+- Conclusão: auditoria de classes corrigida tecnicamente, mas resultado não utilizável para transplante. Não copiar os 13.681 ficheiros e não alterar a APK.
+- Próxima etapa: fazer análise por método (call graph iniciado em `extractPlaybackSource`, seguindo apenas métodos efetivamente invocados e continuations/coroutines correspondentes), e comparar as dependências resultantes com as bibliotecas já incluídas na NexTv. Se o percurso continuar a puxar grande parte da aplicação Sidstuga, abandonar o transplante binário e portar apenas o protocolo/extrator mínimo com dependências já disponíveis.
+- Estado da integração: nenhuma alteração à APK; nenhum `NexTv_3.5.0_teste_01` criado.
