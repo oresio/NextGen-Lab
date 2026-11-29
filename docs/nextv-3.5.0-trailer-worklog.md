@@ -1,6 +1,6 @@
 # NexTv 3.5.0 — Diário técnico: trailers no banner
 
-Última atualização: 2026-11-29
+Última atualização: 2026-11-29 (revisão de continuidade)
 
 ## Objetivo
 Transportar para o banner principal da NexTv 3.5.0 o comportamento de trailers do Sidstuga, mantendo o layout e a navegação próprios da NexTv. O código Sidstuga fornecido pelo utilizador é a referência funcional.
@@ -58,6 +58,10 @@ Os nomes de classes, métodos, preferências e recursos foram extraídos diretam
 - a lógica exata do cross-dissolve e da primeira frame;
 - os critérios de fallback entre fontes/formatos e a cache.
 
+## NexTv 3.5.0 — análise existente (NÃO REPETIR)
+
+A investigação da APK NexTv 3.5.0 já foi realizada em trabalho anterior. Este diário é a fonte de continuidade: não voltar a pesquisar/descompilar a NexTv 3.5.0 nem repetir a identificação do banner sem uma razão concreta ou uma nova evidência. Reutilizar os pontos de integração abaixo e avançar para a análise Sidstuga e para o patch.
+
 ## NexTv 3.5.0 — ponto de integração já identificado em análise anterior
 - A imagem de banner existente é criada no fluxo de `Kb/k`.
 - `Ca/q.f()` fornece a imagem do banner.
@@ -84,13 +88,26 @@ Os nomes de classes, métodos, preferências e recursos foram extraídos diretam
 - Manter o layout e a navegação da NexTv 3.5.0.
 - A implementação Sidstuga é referência de comportamento; não copiar o layout Sidstuga.
 
-## Estado
+## Estado e controlo de continuidade
 - [x] Receber e inspecionar o ZIP Sidstuga.
 - [x] Identificar classes e preferências relacionadas com trailers.
 - [x] Extrair os requisitos de comportamento presentes nos recursos/textos da APK.
-- [ ] Descompilar os DEX e reconstruir o fluxo real de reprodução.
-- [ ] Mapear integração com o banner NexTv.
-- [ ] Implementar.
+- [x] Investigar a NexTv 3.5.0 e registar o ponto de integração do banner (não repetir esta investigação).
+- [x] Criar workflow GitHub Actions para descompilar a Sidstuga: `.github/workflows/sidstuga-trailer-analysis.yml`.
+- [x] Corrigir a localização do ZIP na R2; objeto confirmado em `sources/nextv/3.5.0/sidstuga-firetv.zip`.
+- [ ] Descompilar os DEX da Sidstuga e reconstruir o fluxo real de reprodução.
+- [ ] Analisar os métodos descompilados e atualizar este diário com classes/métodos e conclusões concretas.
+- [ ] Implementar no banner NexTv usando a análise NexTv já existente.
 - [ ] Compilar e assinar APK de teste.
 - [ ] Testar no Fire TV.
+
+### Última execução de análise
+- Workflow: `Sidstuga - trailer reverse engineering`.
+- Run ID: `46206213024`.
+- URL: https://github.com/oresio/NextGen-Lab/actions/runs/46206213024
+- Job `inspect` (ID `141169389390`): a validação das credenciais R2, instalação de ferramentas e localização/extração do ZIP terminaram com sucesso; a etapa `Decompile Sidstuga DEX files` estava em execução na última verificação; upload do artefacto ainda pendente.
+- Próxima ação: retomar este run e obter o artefacto `sidstuga-trailer-analysis`. Não iniciar nova análise da APK NexTv 3.5.0.
+
+### Regra de manutenção deste diário
+Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, classes e métodos descobertos, decisões de implementação, alterações efetuadas, versão de teste, erros e resultados de testes no Fire TV. Antes de qualquer pesquisa, consultar este diário e pesquisar apenas o ponto ainda em falta. Não marcar como concluído algo que não tenha sido efetivamente verificado.
 
