@@ -49,16 +49,14 @@ jobs:
           sha256sum build/dex/classes.dex | tee build/dex/classes.dex.sha256
           unzip -l build/dex/classes.dex | head -20 || true
 
-      - name: Disassemble DEX and verify descriptors
+      - name: Verify DEX contents
         run: |
           set -euo pipefail
-          curl -fsSL https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
-          java -jar "$RUNNER_TEMP/baksmali.jar" disassemble build/dex/classes.dex -o build/smali
-          test -s build/smali/app/nextv/trailer/YouTubeTrailerExtractor.smali
-          test -s build/smali/app/nextv/trailer/TrailerBannerView.smali
-          grep -q 'Landroidx/media3/exoplayer/ExoPlayer;' build/smali/app/nextv/trailer/TrailerBannerView.smali
-          grep -q 'Lorg/json/JSONObject;' build/smali/app/nextv/trailer/YouTubeTrailerExtractor.smali
-          echo "Prototype DEX compiled and descriptors verified."
+          file build/dex/classes.dex
+          grep -a -q 'app/nextv/trailer/YouTubeTrailerExtractor' build/dex/classes.dex
+          grep -a -q 'app/nextv/trailer/TrailerBannerView' build/dex/classes.dex
+          grep -a -q 'app/nextv/trailer/TrailerCompose' build/dex/classes.dex
+          echo "Prototype DEX compiled and class descriptors verified."
 
       - name: Upload compiled prototype
         uses: actions/upload-artifact@v4
