@@ -240,3 +240,10 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Novo scanner commit `40a874ec7d6793d9b9eb2450e938554946e812c5`. Workflow acionado: run `46208943456` (https://github.com/oresio/NextGen-Lab/actions/runs/46208943456); em execução no momento do registo. O workflow de focus patch também foi acionado pelo push, run `46208943370`; não confundir esse artefacto com a integração do trailer.
 - Ponto de UI preparado: `Kb/k.k(...)` contém o backdrop Coil; Compose `AndroidView` está disponível (`u1/e.a(...)`); `PlayerView` da Media3 UI não está empacotado. A opção técnica viável é uma view Android própria com `SurfaceView`, hospedada por AndroidView e ligada a uma instância ExoPlayer isolada. A camada de imagem mantém-se visível até à primeira frame.
 - Nenhuma APK alterada/compilada nesta etapa. Não iniciar transplante até ler o resultado da auditoria refinada e rever conflitos.
+
+
+### Correção da auditoria Smali — 2026-11-29
+- O run `46208943456` falhou no passo de análise porque o scanner não encontrou classes Sidstuga; a causa foi identificada no código: regex raw-string com escapes duplicados (`\\\\.`/`\\\\s`) impedia o reconhecimento de linhas `.class` e `\n` estava a ser escrito literalmente.
+- Corrigido no commit `49633ae80ab351636a7bb8a9d22517542b31386b`: expressões regulares agora usam escapes corretos e o scanner reporta a contagem de classes indexadas e exemplos de descritores se voltar a não encontrar o pacote.
+- Workflow acionado novamente: run `46209347015` (commit `49633ae...`) e run redundante `46209359420` (commit `65a19b0...`, atualização de trigger). No momento deste registo, ambos ainda estavam em execução; o run `46209347015` já tinha concluído instalação de ferramentas e estava a descarregar as APKs da R2.
+- Não houve alterações à APK; não existe ainda artefacto de dependências validado nem build `teste_01`.
