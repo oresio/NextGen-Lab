@@ -173,3 +173,11 @@ A investigação da APK NexTv 3.5.0 já foi realizada em trabalho anterior. Este
 ### Regra de manutenção deste diário
 Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, classes e métodos descobertos, decisões de implementação, alterações efetuadas, versão de teste, erros e resultados de testes no Fire TV. Antes de qualquer pesquisa, consultar este diário e pesquisar apenas o ponto ainda em falta. Não marcar como concluído algo que não tenha sido efetivamente verificado.
 
+
+
+### Decisão de âmbito — 2026-11-29
+- O utilizador confirmou que a primeira integração deve ser no **Home** (destaque da página inicial), e não na ficha de detalhes VOD.
+- `xb/g.g(...)` contém o marcador `HomeScreen.kt:16`, mas é o composable de raiz/encaminhamento do Home; ainda não foi identificado o composable visual que desenha o destaque. Não injetar o player em `Kb/k` (detalhes VOD) nem em `Ob/g` (VodPreviewScreen).
+- A análise do workflow de dependências terminou com sucesso (run `46207354265`; artifact `15288103595`), mas o resultado não é um fecho mínimo utilizável: reporta 13.890 classes ausentes, 13.891 examinadas, e 0 já fornecidas pela NexTv. O `REF_RE` atual segue todas as referências de tipos de forma demasiado abrangente, incluindo classes obfuscadas e dependências não necessárias ao caminho de reprodução. **Não importar este conjunto nem alterar a APK com base neste artefacto.**
+- A auditoria serve apenas para provar que a estratégia de cópia integral de dependências Sidstuga não é segura. A integração deve preferir reutilizar o Media3 já presente na NexTv e implementar/portar apenas o resolvedor mínimo necessário, depois de separar dependências reais de referências Kotlin/AndroidX e classes internas da Sidstuga.
+- Próximo passo: seguir a navegação a partir de `xb/g` e identificar o composable do hero da Home; em paralelo, reduzir a análise do extractor a dependências diretas por método/bytecode e não ao fecho global do pacote.
