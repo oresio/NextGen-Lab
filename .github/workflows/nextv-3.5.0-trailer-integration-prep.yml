@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/nextv-3.5.0-trailer-integration-prep.yml'
       - 'tools/nextv350-patches/analyze_sidstuga_dependencies.py'
+      - 'docs/nextv-3.5.0-trailer-worklog.md'
   workflow_dispatch:
 
 permissions:
