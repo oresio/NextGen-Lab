@@ -53,6 +53,7 @@ jobs:
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_detail_trailer.py "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/apply_focus_navigation.py "$RUNNER_TEMP/decoded"
 
       - name: Compile trailer helpers and add DEX to APK
         run: |
