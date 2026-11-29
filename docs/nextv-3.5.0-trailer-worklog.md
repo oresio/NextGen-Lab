@@ -263,3 +263,10 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Atualizado o workflow para usar o scanner por método (commit `7268d7c6`). A execução falhou antes de criar jobs porque a lista `paths` recebeu um literal `\\n`; corrigido em `44a0473a` e workflow voltou a ser acionado.
 - Run atual: `46209724216` (https://github.com/oresio/NextGen-Lab/actions/runs/46209724216), em execução no momento do registo; passo de instalação das ferramentas em curso. Ainda sem resultado da closure por método.
 - Nenhuma APK alterada ou compilada. Não importar ainda classes nem criar `teste_01`; aguardar o relatório, validar o parser e rever dependências/compatibilidade.
+
+
+### Resultado da análise por método — 2026-11-29
+- Workflow run `46209724216` concluiu com sucesso; artefacto `NexTv-3.5.0-Sidstuga-trailer-dependency-audit` (ID `15289086306`). Logs: 14.338 classes Sidstuga indexadas, 31.670 classes NexTv, 180 métodos alcançados, 130 classes Sidstuga alcançadas/ausentes e 319 arestas invoke.
+- A redução de 13.681 para 130 classes confirma que o scanner por método é mais seletivo, mas o relatório ainda não é uma closure completa e validada: a extração é suspend/coroutine e o fluxo continua através de `InAppYouTubeExtractor$extractPlaybackSource$2`/continuations. O relatório lista só o construtor desta classe interna, não o corpo real da coroutine e das chamadas suspend subsequentes. Não se pode importar automaticamente as 130 classes.
+- Próxima etapa técnica: analisar os corpos `invokeSuspend`/estados das continuations e o método interno omitido pelo JADX, distinguir classes de runtime Kotlin/coroutines que a NexTv já tem (o scanner está a contar classes de nomes ofuscados que podem mapear a bibliotecas já empacotadas) e confirmar o percurso HTTP real. Só depois decidir entre transplantar subset mínimo ou implementar extractor independente compatível com dependências já presentes.
+- Nenhuma alteração/compilação da APK. Nenhum `teste_01` criado.
