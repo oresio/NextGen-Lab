@@ -370,3 +370,11 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - O workflow de teste foi alterado para adicionar `classes6.dex` diretamente ao APK reconstruído, sem depender de um jar baksmali standalone; o DEX é armazenado sem compressão e depois alinhado com zipalign.
 - Mapeamento de Media3 corrigido para os nomes reais obfuscados da NexTv: builder `ExoPlayer$b.h()`, Surface `C2.B.p(SurfaceView)`, media list `C2.B.u(List,int,long)`, prepare `C2.B.a()`, playWhenReady `C2.B.w(boolean)`, MediaItem `C2.t.b(String)`, analytics listener `L2.b`/`ExoPlayer.L(...)` e callback de primeira frame `N(...)`.
 - Run atual com a invocação `invoke-static/range` corrigida: `46245970957`. Ainda falta reconstruir/assinar e obter o artefacto `NexTv_3.5.0_teste_01.apk`; depois disso é necessário instalar e testar no Fire TV. Não marcar concluído com base apenas na compilação DEX.
+
+
+## Assinatura dos testes — esclarecimento (2026-11-29)
+- O primeiro APK de integração (`46245970957`) foi reconstruído, zipalign e assinado com sucesso; a etapa final falhou apenas porque o workflow comparava o certificado de teste com o certificado oficial da APK original.
+- Certificado da APK original R2: `97b94044b324ade7809745a2acb1bfa73c14304db472e13fb98cc36c5cc9b1ec`.
+- Certificado da chave de testes do projeto (mesma secret `SIGNING_KEYSTORE` usada nas compilações anteriores): `61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473`.
+- Esta diferença é esperada: a APK oficial original não foi assinada pela chave privada de teste do projeto. Para manter a capacidade de atualizar por cima das APKs de teste anteriores, o teste deve continuar a ser assinado pela chave do projeto e a validação passa a comparar com o fingerprint estável dessa chave, não com o certificado oficial. Isto não permite atualizar por cima da APK oficial intacta; essa limitação é inerente à assinatura Android.
+- Workflow ajustado no commit `4e1497350bdaac5bd65a81dcaa95cbce38680f57`; nova execução `46246180555`. O APK anterior foi produzido mas não publicado como artefacto porque a validação de certificado terminou com erro.
