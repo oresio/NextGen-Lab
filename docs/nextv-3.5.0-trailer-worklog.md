@@ -202,3 +202,12 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - `HomeScreen` (`xb/g`) não é um banner isolado: cria um `vc/f` a partir do estado de navegação `ya/j` e entrega-o ao content host `tc/i.e` (TvScaffold). O `tc/i.e` é o host/estrutura de navegação e foco, não deve receber uma camada de vídeo global sem controlar a rota ativa.
 - O root dispatcher já distingue explicitamente a rota Home da rota VOD. O ponto visual do destaque continua por identificar dentro do conteúdo apresentado pela rota Home; não é correto substituir o host nem sobrepor vídeo no root.
 - Nenhuma alteração à APK. Próximo passo: seguir o presenter de `HomeScreen` (`ya/j`/`vc/f`) e a configuração de `Lla/b$d` para identificar o conteúdo efetivamente carregado no estado inicial; depois ligar trailer apenas enquanto a rota Home estiver ativa.
+
+
+### Alteração de alvo confirmada pelo utilizador — 2026-11-29
+- O utilizador alterou explicitamente o destino da primeira integração: o trailer deve aparecer no ecrã de detalhes VOD, aberto ao selecionar/clicar num filme ou série, e não no Home.
+- Alvo visual já identificado e confirmado na análise NexTv: `Kb/k` (`VodDetailsScreen.LoadedContent`, `VodDetailsScreen.kt:66`). Não confundir com HomeScreen nem com `VodPreviewScreen`.
+- Estado/modelo do detalhe: `Ca/l` implementa `Ca/q`; `Ca/l.f()` fornece a imagem/backdrop do hero; `Ca/l.P()` fornece o item selecionado (`Lmd/f`); `Lmd/f.Q()` fornece `youtubeTrailer` (`Lmd/k`); `Lmd/k$c.getValue()` devolve o ID do YouTube.
+- A implementação deve usar o backdrop atual como camada inferior, sobrepor Media3 PlayerView sem controlos, extrair a fonte com o resolvedor Sidstuga ou equivalente mínimo, reproduzir com som após 5 s no Fire TV, sem autoplay em telemóvel, e fazer stop/clear/release e cancelar extração ao trocar de item ou sair do detalhe.
+- Manter layout e navegação originais da NexTv 3.5.0; não alterar a Home nem copiar o layout Sidstuga. A auditoria de dependências global (13.890 classes) não pode ser importada. Reutilizar Media3 já incluído e portar apenas dependências justificadas.
+- Próxima etapa: inspecionar em detalhe `Kb/k.smali`, `Ca/l.smali`, modelos `md/f`, `md/k$c` e recursos/layout do detalhe para desenhar patch mínimo; depois implementar e compilar `NexTv_3.5.0_teste_01` preservando assinatura de atualização. Ainda não há patch nem APK criada.
