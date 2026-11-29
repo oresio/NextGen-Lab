@@ -411,3 +411,14 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - `Kb/k.k(...)` é o composable `VodDetailsScreen.LoadedContent`; contém a chamada Coil do backdrop (primeira chamada `Lf5/t.a`, alimentada por `LCa/q.f()`) e a chamada Coil do poster (segunda chamada). A composição utiliza uma coluna vertical (`LH/B.b` configura orientação Vertical), pelo que simplesmente colocar outro `AndroidView` após a primeira imagem não garante sobreposição e não deve ser repetido.
 - Próximo passo técnico: reconstruir o bloco de backdrop como uma única camada composta (imagem original + SurfaceView do trailer) ou envolver explicitamente a imagem e o vídeo num Box overlay, mantendo o mesmo bounds/modifier do backdrop e a ordem z correta. O clearlogo/sinopse/metadados permanecem fora dessa camada e acima dela. Só depois desta alteração correta criar uma nova APK numerada `NexTv_3.5.0_teste_02`.
 - Não entregar a APK produzida pela abordagem LazyColumn. Não declarar concluído sem compilar e testar no Fire TV.
+
+
+### Integração do trailer dentro do backdrop — 2026-11-29
+- Descartada definitivamente a inserção como item da LazyColumn. O patch novo atua em `Kb/k`, substituindo a chamada Coil do backdrop original por um único `AndroidView` com o mesmo modifier Compose.
+- O novo `TrailerBannerView` é um `FrameLayout` com duas camadas: `ImageView` para o backdrop original e `SurfaceView` para o trailer. A superfície de vídeo começa transparente e só aparece após o callback da primeira frame, com fade de 300 ms.
+- A altura do componente é calculada a partir da proporção real da imagem descarregada (fallback 16:9), respeitando constraints de altura exatas do Compose. O vídeo não cria uma nova linha nem uma nova secção.
+- A extração do trailer e a descarga do backdrop correm em workers separados. A troca de conteúdo cancela a extração anterior, invalida callbacks antigos e liberta o ExoPlayer anterior.
+- Ficheiros alterados: `patch_detail_trailer.py`, `TrailerBannerView.java`, `TrailerCompose.java`. O patch conserva a segunda chamada Coil existente e substitui apenas a primeira chamada do backdrop.
+- Commit de integração: `f9152fca34093def626c5c56ad942086ed2af133`.
+- Build de validação iniciado: run `46257396106` — [GitHub Actions](https://github.com/oresio/NextGen-Lab/actions/runs/46257396106). O build isolado dos helpers também foi iniciado no run `46257396087`.
+- Estado: implementação em validação de compilação/patch. Ainda não existe APK teste_02 validada nem teste em Fire TV. Não marcar como concluído. A preferência de ativar/desativar trailers continua pendente.
