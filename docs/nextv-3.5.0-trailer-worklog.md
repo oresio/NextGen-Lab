@@ -74,6 +74,8 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 - O player recebe a fonte e o callback em `c43.g(...)`. A imagem/backdrop permanece como camada inferior e a superfície do vídeo é sobreposta por alpha.
 - `d55.l` usa `trailerCrossDissolveAlpha` com animação de 480 ms para a transição da imagem para vídeo.
 - `c43.g` usa `trailerFirstFrameAlpha` com animação de 300 ms para só revelar o vídeo quando a primeira frame está pronta; também instala listeners/callbacks no ExoPlayer.
+- A `PlayerView` é criada sem controlos (`setUseController(false)`), sem foco e sem clique, com `setKeepContentOnPlayerReset(true)` e `setKeepScreenOn(true)`. O `PlayerView` é apenas a camada de vídeo; a UI e o backdrop continuam na composição externa.
+- A implementação chama `c43.g(exoPlayer, trailerPlaybackSource, ...)` com callbacks separados para estado de primeira frame e estado de reprodução.
 - `an3` inicia a reprodução com `playWhenReady` quando o estado de carregamento termina e a preferência/condição de autoplay permite; callbacks atualizam o estado e limpam em falha.
 - `zm3` gere espera/adiamento e pausa: se autoplay não deve ocorrer, pausa o player, repõe o estado visual e notifica o callback. O atraso pode vir do parâmetro `Long` fornecido pelo chamador; defaults observados neste coroutine são 3000/3500 ms, não confundir com o requisito NexTv de 5 s.
 - `d55.l` recria/atualiza coroutines com as chaves do item e mantém o ExoPlayer no estado Compose; falta confirmar todos os eventos de dispose/foco com a leitura das lambdas auxiliares.
@@ -86,7 +88,7 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 
 ### Limites que permanecem
 - JADX terminou com 600 erros; `extractPlaybackSourceInternal(...)` e algumas coroutines são parcialmente reconstruídas.
-- Ainda falta rastrear integralmente as lambdas auxiliares de pause/dispose/foco e o ponto exato que associa o `VodDetail.trailerKey` ao item de destaque.
+- Ainda falta rastrear integralmente as lambdas auxiliares de pause/dispose/foco (uma das funções auxiliares `q40.invokeSuspend` não foi reconstruída pelo JADX) e o ponto exato que associa o `VodDetail.trailerKey` ao item de destaque.
 - A integração NexTv não foi iniciada nem a APK original foi alterada. A investigação NexTv já existente continua a ser a referência; não repetir.
 
 
