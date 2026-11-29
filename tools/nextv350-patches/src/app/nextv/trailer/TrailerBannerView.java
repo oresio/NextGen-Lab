@@ -149,7 +149,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                             return null;
                         }
                     });
-            playerClass.getMethod("addAnalyticsListener", analytics).invoke(player, listener);
+            playerClass.getMethod("L", analytics).invoke(player, listener);
         } catch (Exception e) {
             android.util.Log.w("NexTvTrailer", "Could not attach first-frame listener", e);
         }
