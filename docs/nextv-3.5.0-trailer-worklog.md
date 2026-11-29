@@ -69,6 +69,8 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 - `extractVideoId(...)` aceita ID ou URL YouTube e normaliza o identificador.
 - Cache de fontes resolvidas: máximo 64 entradas, TTL 3 horas (`RESOLVED_SOURCE_CACHE_MAX=64`, `RESOLVED_SOURCE_CACHE_TTL_MS=10800000`). Configuração do extractor também tem TTL 3 horas.
 - `TrailerPlaybackSource` contém `videoUrl` obrigatório e `audioUrl` opcional: Sidstuga suporta streams separados de vídeo e áudio.
+- `extractPlaybackSource(...)` corre no dispatcher IO e tem dois caminhos sequenciais, cada um com timeout de 30 s: primeira tentativa `extractPlaybackSourceInternal(..., false, ...)`; se não devolver fonte, segunda tentativa com `true`. `CancellationException` é propagada, não convertida em falha comum.
+- O cache do extractor é indexado por URL/ID, altura máxima, flags de prioridade de resolução e H.264 (`url|height|priorizarResolucao|soH264`), com até 64 fontes e TTL 3 h. A normalização aceita ID puro, `youtu.be`, `?v=` e URLs YouTube com caminho.
 - O extractor filtra candidatos por capacidade de descodificação do hardware quando aplicável, classifica por cliente/qualidade/codec e inclui resolução de URLs alcançáveis. O corpo de `extractPlaybackSourceInternal` não foi reconstruído pelo JADX (3.247 unidades); não assumir ainda os detalhes internos dos formatos/clientes.
 - A classe `YoutubeChunkedDataSourceFactory` existe e é usada para acesso aos streams segmentados; a implementação completa precisa de revisão própria.
 
@@ -83,6 +85,7 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 - `PlayerView` usa `resizeMode=4` (no layout de hero) e fundo transparente. O `ExoPlayer` é guardado como estado de composição, configurado com `playWhenReady` inicialmente falso (`U(false)`), e recebe listener via `kf6.j(...)`.
 - A troca da fonte é observada por `kf6.o(trailerPlaybackSource, exoPlayer, ...)`; a instalação/atualização da view é feita por `kf6.n(...)` e `o25.b(...)`. A implementação de `q40.invokeSuspend` está omitida pelo JADX, por isso não declarar ainda que `kf6.n` liberta o player ou qual a ação exata de dispose.
 - O `ExoPlayer` tem `LoadControl` com `bufferForPlaybackMs=1000`, `bufferForPlaybackAfterRebufferMs=1000`, `minBufferMs=30000` e `maxBufferMs=120000`. `playWhenReady` é ativado após a fonte ficar pronta e o gate de autoplay permitir.
+- No chamador do hero `yv5`, o atraso é lido de `SidstugaApp.C().g1`, com default 5 s e conversão para milissegundos; a preferência de autoplay vem de `C().f1`. O chamador passa esses valores ao `d55.l`. Isto confirma 5 s como configuração de origem, sem substituir o requisito NexTv de 5 s fixos/default.
 - A implementação chama `c43.g(exoPlayer, trailerPlaybackSource, ...)` com callbacks separados para estado de primeira frame e estado de reprodução.
 - `an3` inicia a reprodução com `playWhenReady` quando o estado de carregamento termina e a preferência/condição de autoplay permite; callbacks atualizam o estado e limpam em falha.
 - `zm3` gere espera/adiamento e pausa: se autoplay não deve ocorrer, pausa o player, repõe o estado visual e notifica o callback. O atraso pode vir do parâmetro `Long` fornecido pelo chamador; defaults observados neste coroutine são 3000/3500 ms, não confundir com o requisito NexTv de 5 s.
