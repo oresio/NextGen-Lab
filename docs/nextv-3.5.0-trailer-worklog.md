@@ -428,7 +428,7 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Workflow concluído com sucesso: run `46257396106` — [GitHub Actions](https://github.com/oresio/NextGen-Lab/actions/runs/46257396106).
 - Patch do backdrop aplicado com sucesso; helpers Java compilados; APK reconstruída, alinhada, assinada e verificada pelo `apksigner`.
 - Artefacto: `NexTv_3.5.0_teste_02`, ID `15308596897`.
-- APK: `NexTv_3.5.0_teste_02.apk`, 30.028.993 bytes.
+- APK: `NexTv_3.5.0_teste_02.apk`, 30.038.261 bytes.
 - SHA-256: `f66ecb4fe5387ae84154986787658d60aa15bb51db9ee6d7317032659da9b85f`.
 - ZIP do artefacto validado sem erros; DEX adicionais presentes até `classes6.dex`; os helpers `TrailerBannerView` e `TrailerCompose` estão incluídos. Não foi encontrada a antiga etiqueta `TrailerInline` no DEX.
 - Estado: build concluída, mas ainda **não instalada nem testada num Fire TV**. A validação visual do alinhamento e da sobreposição continua pendente.
