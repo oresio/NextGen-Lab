@@ -55,7 +55,20 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     }
 
     public void setVideoId(final String id) {
-        if (id == null || id.equals(videoId) || released) return;
+        if (released) return;
+        if (id == null || id.length() == 0) {
+            if (videoId != null) {
+                videoId = null;
+                generation++;
+                if (extraction != null) extraction.cancel(true);
+                extraction = null;
+                resolvedUrl = null;
+                releasePlayer();
+                surfaceView.setAlpha(0f);
+            }
+            return;
+        }
+        if (id.equals(videoId)) return;
         videoId = id;
         final int token = ++generation;
         if (extraction != null) extraction.cancel(true);
