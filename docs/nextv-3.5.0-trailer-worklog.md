@@ -270,3 +270,10 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - A redução de 13.681 para 130 classes confirma que o scanner por método é mais seletivo, mas o relatório ainda não é uma closure completa e validada: a extração é suspend/coroutine e o fluxo continua através de `InAppYouTubeExtractor$extractPlaybackSource$2`/continuations. O relatório lista só o construtor desta classe interna, não o corpo real da coroutine e das chamadas suspend subsequentes. Não se pode importar automaticamente as 130 classes.
 - Próxima etapa técnica: analisar os corpos `invokeSuspend`/estados das continuations e o método interno omitido pelo JADX, distinguir classes de runtime Kotlin/coroutines que a NexTv já tem (o scanner está a contar classes de nomes ofuscados que podem mapear a bibliotecas já empacotadas) e confirmar o percurso HTTP real. Só depois decidir entre transplantar subset mínimo ou implementar extractor independente compatível com dependências já presentes.
 - Nenhuma alteração/compilação da APK. Nenhum `teste_01` criado.
+
+
+### Expansão da closure para coroutines Kotlin — 2026-11-29
+- Inspecionado diretamente o Smali gerado para `InAppYouTubeExtractor$extractPlaybackSource$2`: a chamada pública cria uma coroutine suspend; a lógica de extração está no método `invokeSuspend`, que não era alcançado pelo call graph estático porque o runtime Kotlin entra nele por dispatch de função/coroutine.
+- O relatório anterior de 180 métodos/130 classes estava incompleto e não deve ser usado para transplante.
+- Atualizado o scanner no commit `3f09b08a` para, ao encontrar uma classe criada por `new-instance`, também percorrer os métodos gerados `invokeSuspend`, `invoke` e `create` dessa classe. Isto deverá expor as chamadas reais da coroutine e das lambdas aninhadas. A auditoria foi acionada novamente: run `46209864026` (https://github.com/oresio/NextGen-Lab/actions/runs/46209864026), em fila no momento do registo; outro run `46209849587` foi acionado pelo commit de atualização do diário e é redundante.
+- Ainda não integrar classes nem compilar APK; aguardar nova contagem e verificar a closure com as continuations aninhadas.
