@@ -36,6 +36,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     private int generation;
     private boolean surfaceReady;
     private boolean released;
+    private long autoplayAt;
 
     public TrailerBannerView(Context context) {
         super(context);
@@ -64,6 +65,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         if (extraction != null) extraction.cancel(true);
         releasePlayer();
         resolvedUrl = null;
+        autoplayAt = System.currentTimeMillis() + 5000L;
         surfaceView.setAlpha(0f);
         if (!isTelevision()) return; // Mobile intentionally does not autoplay.
         extraction = worker.submit(() -> {
@@ -106,12 +108,13 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
             addFirstFrameListener(playerClass);
             playerClass.getMethod("prepare").invoke(player);
             // Fire TV banner/detail autoplay gate.
+            long delay=Math.max(0L, autoplayAt-System.currentTimeMillis());
             main.postDelayed(() -> {
                 if (!released && token==generation && player!=null) {
                     try { playerClass.getMethod("setPlayWhenReady", boolean.class).invoke(player, true); }
                     catch (Exception e) { android.util.Log.w("NexTvTrailer", "Could not start trailer", e); }
                 }
-            }, 5000L);
+            }, delay);
         } catch (Exception e) {
             android.util.Log.w("NexTvTrailer", "Could not create inline player", e);
             releasePlayer();
@@ -123,6 +126,11 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
             Class<?> analytics=Class.forName("androidx.media3.exoplayer.analytics.AnalyticsListener");
             Object listener=Proxy.newProxyInstance(analytics.getClassLoader(), new Class<?>[]{analytics},
                     (proxy, method, args) -> {
+                        if (method.getDeclaringClass()==Object.class) {
+                            if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+                            if ("equals".equals(method.getName())) return proxy==args[0];
+                            if ("toString".equals(method.getName())) return "NexTvTrailerAnalyticsListener";
+                        }
                         if ("onRenderedFirstFrame".equals(method.getName())) {
                             main.post(() -> {
                                 if (!released) surfaceView.animate().alpha(1f).setDuration(300L).start();
@@ -137,6 +145,11 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                 Class<?> listenerClass=Class.forName("androidx.media3.common.Player$Listener");
                 Object listener=Proxy.newProxyInstance(listenerClass.getClassLoader(), new Class<?>[]{listenerClass},
                         (proxy, method, args) -> {
+                            if (method.getDeclaringClass()==Object.class) {
+                                if ("hashCode".equals(method.getName())) return System.identityHashCode(proxy);
+                                if ("equals".equals(method.getName())) return proxy==args[0];
+                                if ("toString".equals(method.getName())) return "NexTvTrailerPlayerListener";
+                            }
                             if ("onPlaybackStateChanged".equals(method.getName()) && args!=null &&
                                     args.length==1 && ((Integer)args[0])==3) {
                                 main.post(() -> { if (!released) surfaceView.animate().alpha(1f).setDuration(300L).start(); });
