@@ -94,26 +94,26 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     private void startPlayback(final int token) {
         if (released || token != generation || !surfaceReady || resolvedUrl == null || player != null) return;
         try {
-            Class<?> builderClass = Class.forName("androidx.media3.exoplayer.ExoPlayer$Builder");
+            Class<?> builderClass = Class.forName("androidx.media3.exoplayer.ExoPlayer$b");
             Constructor<?> ctor = builderClass.getConstructor(Context.class);
             Object builder = ctor.newInstance(getContext());
-            player = builderClass.getMethod("build").invoke(builder);
+            player = builderClass.getMethod("h").invoke(builder);
             final Class<?> playerClass = Class.forName("androidx.media3.exoplayer.ExoPlayer");
-            playerClass.getMethod("setVideoSurface", Surface.class).invoke(player, surfaceView.getHolder().getSurface());
-            Class<?> mediaItem = Class.forName("androidx.media3.common.MediaItem");
-            Object item = mediaItem.getMethod("fromUri", String.class).invoke(null, resolvedUrl);
-            playerClass.getMethod("setMediaItem", mediaItem).invoke(player, item);
-            playerClass.getMethod("setVolume", float.class).invoke(player, 1.0f);
-            playerClass.getMethod("setRepeatMode", int.class).invoke(player, 1);
+            final Class<?> playerApi = Class.forName("C2.B");
+            playerApi.getMethod("p", SurfaceView.class).invoke(player, surfaceView);
+            Class<?> mediaItem = Class.forName("C2.t");
+            Object item = mediaItem.getMethod("b", String.class).invoke(null, resolvedUrl);
+            java.util.List<Object> items = java.util.Collections.singletonList(item);
+            playerApi.getMethod("u", java.util.List.class, int.class, long.class).invoke(player, items, 0, 0L);
             addFirstFrameListener(playerClass);
-            playerClass.getMethod("prepare").invoke(player);
+            playerApi.getMethod("a").invoke(player);
             long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
             main.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (!released && token == generation && player != null) {
                         try {
-                            Class<?> pc = Class.forName("androidx.media3.exoplayer.ExoPlayer");
-                            pc.getMethod("setPlayWhenReady", boolean.class).invoke(player, true);
+                            Class<?> pc = Class.forName("C2.B");
+                            pc.getMethod("w", boolean.class).invoke(player, true);
                         } catch (Exception e) {
                             android.util.Log.w("NexTvTrailer", "Could not start trailer", e);
                         }
@@ -136,7 +136,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
 
     private void addFirstFrameListener(Class<?> playerClass) {
         try {
-            final Class<?> analytics = Class.forName("androidx.media3.exoplayer.analytics.AnalyticsListener");
+            final Class<?> analytics = Class.forName("L2.b");
             Object listener = Proxy.newProxyInstance(analytics.getClassLoader(), new Class<?>[]{analytics},
                     new InvocationHandler() {
                         @Override public Object invoke(Object proxy, Method method, Object[] args) {
@@ -145,29 +145,13 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                                 if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
                                 if ("toString".equals(method.getName())) return "NexTvTrailerAnalyticsListener";
                             }
-                            if ("onRenderedFirstFrame".equals(method.getName())) fadeFirstFrame();
+                            if ("N".equals(method.getName())) fadeFirstFrame();
                             return null;
                         }
                     });
             playerClass.getMethod("addAnalyticsListener", analytics).invoke(player, listener);
         } catch (Exception e) {
-            try {
-                final Class<?> listenerClass = Class.forName("androidx.media3.common.Player$Listener");
-                Object listener = Proxy.newProxyInstance(listenerClass.getClassLoader(), new Class<?>[]{listenerClass},
-                        new InvocationHandler() {
-                            @Override public Object invoke(Object proxy, Method method, Object[] args) {
-                                if (method.getDeclaringClass() == Object.class) {
-                                    if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
-                                    if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
-                                    if ("toString".equals(method.getName())) return "NexTvTrailerPlayerListener";
-                                }
-                                if ("onPlaybackStateChanged".equals(method.getName()) && args != null &&
-                                        args.length == 1 && ((Integer)args[0]).intValue() == 3) fadeFirstFrame();
-                                return null;
-                            }
-                        });
-                playerClass.getMethod("addListener", listenerClass).invoke(player, listener);
-            } catch (Exception ignored) {}
+            android.util.Log.w("NexTvTrailer", "Could not attach first-frame listener", e);
         }
     }
 
@@ -177,9 +161,8 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         if (old == null) return;
         try {
             Class<?> p = Class.forName("androidx.media3.exoplayer.ExoPlayer");
-            try { p.getMethod("setVideoSurface", Surface.class).invoke(old, new Object[]{null}); } catch (Exception ignored) {}
-            try { p.getMethod("stop").invoke(old); } catch (Exception ignored) {}
-            try { p.getMethod("clearMediaItems").invoke(old); } catch (Exception ignored) {}
+            Class<?> playerApi = Class.forName("C2.B");
+            try { playerApi.getMethod("stop").invoke(old); } catch (Exception ignored) {}
             try { p.getMethod("release").invoke(old); } catch (Exception ignored) {}
         } catch (Exception e) {
             android.util.Log.w("NexTvTrailer", "Player release failed", e);
