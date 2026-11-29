@@ -231,3 +231,12 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - `md/f` confirma `Q():Lmd/k`; `md/k$c` contém o campo `a:String` e getter `getValue()`. O estado `Ca/l.P()` devolve `md/f`. Assim, o ID pode ser lido do item atualmente selecionado e deve ser usado como chave do efeito/cancelamento para impedir que um trailer antigo apareça sobre outro título.
 - Não foi ainda implementado o extractor. O import global das dependências Sidstuga permanece rejeitado. Próxima etapa: identificar o menor caminho de extração YouTube que possa ser portado sem dependências desnecessárias; em seguida criar a classe de controlo do hero e integrar a chamada AndroidView no bloco de backdrop. Não declarar como feito até compilar, assinar e instalar.
 - Nenhuma APK alterada nesta etapa.
+
+
+### Auditoria refinada do extractor — 2026-11-29
+- Leitura dos Java descompilados Sidstuga confirma que `InAppYouTubeExtractor.extractPlaybackSourceInternal(...)` foi omitido pelo JADX (`Method not decompiled`); não é possível reconstruir a lógica apenas a partir do Java gerado.
+- A classe tem construtor público sem argumentos, mas o construtor injeta internamente um cliente HTTP (`dl6`), Gson e sincronização (`ff6`); a API pública `extractPlaybackSource(...)` é suspend e usa uma cadeia de dependências obfuscadas (`defpackage.*`). Não é seguro copiar só a classe principal nem reimplementar a partir do pseudocódigo parcial.
+- O scanner anterior seguia todas as referências de tipos/metadata e resultou em 13.890 classes, claramente excessivo. Foi alterado para seguir apenas referências em instruções Smali executáveis (`invoke`, `new-instance`, `check-cast`, `sget/iget`, etc.), excluindo anotações e metadados.
+- Novo scanner commit `40a874ec7d6793d9b9eb2450e938554946e812c5`. Workflow acionado: run `46208943456` (https://github.com/oresio/NextGen-Lab/actions/runs/46208943456); em execução no momento do registo. O workflow de focus patch também foi acionado pelo push, run `46208943370`; não confundir esse artefacto com a integração do trailer.
+- Ponto de UI preparado: `Kb/k.k(...)` contém o backdrop Coil; Compose `AndroidView` está disponível (`u1/e.a(...)`); `PlayerView` da Media3 UI não está empacotado. A opção técnica viável é uma view Android própria com `SurfaceView`, hospedada por AndroidView e ligada a uma instância ExoPlayer isolada. A camada de imagem mantém-se visível até à primeira frame.
+- Nenhuma APK alterada/compilada nesta etapa. Não iniciar transplante até ler o resultado da auditoria refinada e rever conflitos.
