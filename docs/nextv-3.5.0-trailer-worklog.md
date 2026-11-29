@@ -256,3 +256,10 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Conclusão: auditoria de classes corrigida tecnicamente, mas resultado não utilizável para transplante. Não copiar os 13.681 ficheiros e não alterar a APK.
 - Próxima etapa: fazer análise por método (call graph iniciado em `extractPlaybackSource`, seguindo apenas métodos efetivamente invocados e continuations/coroutines correspondentes), e comparar as dependências resultantes com as bibliotecas já incluídas na NexTv. Se o percurso continuar a puxar grande parte da aplicação Sidstuga, abandonar o transplante binário e portar apenas o protocolo/extrator mínimo com dependências já disponíveis.
 - Estado da integração: nenhuma alteração à APK; nenhum `NexTv_3.5.0_teste_01` criado.
+
+
+### Auditoria por método do extractor — 2026-11-29
+- Criado `tools/nextv350-patches/analyze_sidstuga_method_closure.py` (commit inicial `6ba50234`, correção de escapes `c9a91c51`). O novo scanner começa no método público `InAppYouTubeExtractor.extractPlaybackSource(String,int,boolean,String,boolean,Continuation)`, percorre os métodos efetivamente invocados e inclui referências de tipo/campo encontradas nas instruções desses métodos. A intenção é evitar a closure por classe que puxou 13.681 classes.
+- Atualizado o workflow para usar o scanner por método (commit `7268d7c6`). A execução falhou antes de criar jobs porque a lista `paths` recebeu um literal `\\n`; corrigido em `44a0473a` e workflow voltou a ser acionado.
+- Run atual: `46209724216` (https://github.com/oresio/NextGen-Lab/actions/runs/46209724216), em execução no momento do registo; passo de instalação das ferramentas em curso. Ainda sem resultado da closure por método.
+- Nenhuma APK alterada ou compilada. Não importar ainda classes nem criar `teste_01`; aguardar o relatório, validar o parser e rever dependências/compatibilidade.
