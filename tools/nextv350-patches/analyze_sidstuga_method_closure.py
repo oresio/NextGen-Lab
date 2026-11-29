@@ -53,7 +53,18 @@ while queue:
     body = item[1].get((name, proto))
     if body is None: continue
     lines = "\n".join(INSTRUCTION_RE.findall(body))
-    for ref in TYPE_RE.findall(lines) + FIELD_RE.findall(lines):
+    # Kotlin suspend lambdas are entered by the coroutine runtime, not by a
+    # statically visible invoke edge. When a reachable method allocates one,
+    # enqueue its generated invoke/invokeSuspend/create entry points.
+    for ref in TYPE_RE.findall(lines):
+        if ref in sid:
+            newly_seen = ref not in reachable_classes
+            reachable_classes.add(ref)
+            if newly_seen:
+                for (lambda_name, lambda_proto) in sid[ref][1]:
+                    if lambda_name in ("invokeSuspend", "invoke", "create"):
+                        queue.append((ref, lambda_name, lambda_proto))
+    for ref in FIELD_RE.findall(lines):
         if ref in sid: reachable_classes.add(ref)
     for inv in INVOKE_RE.finditer(lines):
         target, target_name, target_proto = inv.groups()
