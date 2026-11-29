@@ -294,3 +294,10 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Os elementos próprios da NexTv (clearlogo, sinopse, classificação e restantes metadados) mantêm a posição e composição atuais; o trailer substitui apenas a imagem de fundo.
 - O backdrop original fica visível até à primeira frame de vídeo válida e a transição deve ser suave, sem flash preto ou área vazia.
 - Requisito visual é obrigatório para o detalhe de filmes e séries; não basta esconder os controlos de uma PlayerView se a superfície continuar a parecer um player separado. Preferir superfície transparente/sem UI, sem foco e sem clique, alinhada ao backdrop.
+
+
+## Referência visual confirmada — Sidstuga (2026-11-29)
+- O utilizador confirmou que a apresentação do trailer na Sidstuga corresponde exatamente ao resultado visual pretendido. A Sidstuga passa a ser a referência visual e funcional direta para o trailer integrado, não apenas uma referência genérica de extração.
+- Na NexTv 3.5.0, reproduzir o mesmo efeito visual observado na Sidstuga: vídeo sem interface própria, sem controlos nem branding/elementos YouTube, integrado no banner/backdrop como se fosse o próprio fundo animado.
+- Preservar a composição original da NexTv (clearlogo, sinopse, ratings e metadados); transportar apenas o comportamento de reprodução/apresentação do trailer, sem importar o layout completo Sidstuga.
+- Validar a correspondência visual lado a lado com a Sidstuga antes de aprovar o teste. A referência técnica já identificada é o composable `d55.l(...)` e a camada de vídeo `c43.g(...)`, incluindo a lógica de primeira frame/transição; continuar a investigar o ciclo de vida e as condições de reprodução dessas funções.
