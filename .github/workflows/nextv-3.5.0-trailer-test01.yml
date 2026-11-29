@@ -5,7 +5,7 @@ on:
     paths:
       - 'tools/nextv350-patches/src/app/nextv/trailer/**'
       - 'tools/nextv350-patches/patch_detail_trailer.py'
-      - '.github/workflows/nextv-3.5.0-trailer-test02.yml'
+      - '.github/workflows/nextv-3.5.0-trailer-test01.yml'
   workflow_dispatch:
 
 permissions:
