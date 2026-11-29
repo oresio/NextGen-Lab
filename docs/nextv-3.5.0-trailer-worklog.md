@@ -362,3 +362,11 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - O MediaItem de reprodução é `C2.t`; `C2.t.b(String)` constrói o item a partir do URL. `C2.I` é metadata de playlist e não deve ser usado como MediaItem.
 - AnalyticsListener ofuscado é `L2.b`; o callback `N(LL2/b$a,Object,long)` corresponde ao evento com objeto/frame renderizado e é usado para revelar o vídeo. A camada Java foi atualizada para usar estes nomes binários reais; não utilizar `setVideoSurface`, `setMediaItem`, `prepare`, `setPlayWhenReady` ou `addAnalyticsListener` por nome público, porque não existem assim na APK.
 - Esta descoberta corrige a implementação inicial que refletia nomes públicos de Media3. O run atual com o mapeamento corrigido é `46245916047`.
+
+
+## Compilação DEX e primeiro rebuild da APK — 2026-11-29
+- Workflow `nextv-3.5.0-trailer-prototype.yml` concluiu com sucesso (run `46245916029`): os três helpers compilam em Java 8, D8 produz DEX e a verificação de strings/descriptors passa. Artefacto `NexTv-3.5.0-trailer-prototype-dex` foi publicado.
+- O primeiro rebuild de integração (`46245677290`) passou a descodificação da APK original, patch do composable e compilação do helper DEX; falhou na assembleia Smali porque a invocação Compose usava seis registos numa instrução `invoke-static` limitada a cinco. A chamada foi convertida para `invoke-static/range` com registos contíguos, preservando o estado `v3` e o estado de scroll `v4`.
+- O workflow de teste foi alterado para adicionar `classes6.dex` diretamente ao APK reconstruído, sem depender de um jar baksmali standalone; o DEX é armazenado sem compressão e depois alinhado com zipalign.
+- Mapeamento de Media3 corrigido para os nomes reais obfuscados da NexTv: builder `ExoPlayer$b.h()`, Surface `C2.B.p(SurfaceView)`, media list `C2.B.u(List,int,long)`, prepare `C2.B.a()`, playWhenReady `C2.B.w(boolean)`, MediaItem `C2.t.b(String)`, analytics listener `L2.b`/`ExoPlayer.L(...)` e callback de primeira frame `N(...)`.
+- Run atual com a invocação `invoke-static/range` corrigida: `46245970957`. Ainda falta reconstruir/assinar e obter o artefacto `NexTv_3.5.0_teste_01.apk`; depois disso é necessário instalar e testar no Fire TV. Não marcar concluído com base apenas na compilação DEX.
