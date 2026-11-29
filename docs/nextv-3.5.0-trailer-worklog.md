@@ -154,6 +154,13 @@ A investigação da APK NexTv 3.5.0 já foi realizada em trabalho anterior. Este
 - [ ] Compilar e assinar APK de teste.
 - [ ] Testar no Fire TV.
 
+### Início da integração — 2026-11-29
+- Confirmação adicional: o ID de trailer já existe no modelo VOD (`md/f.Q()` → `md/k$c.getValue()`); não é necessário inventar uma nova chamada TMDB para o primeiro teste.
+- Criado `tools/nextv350-patches/analyze_sidstuga_dependencies.py`, que calcula o fecho de dependências das classes `sidstuga.app.vod.trailer` em relação ao que já existe na NexTv. O script não modifica APKs.
+- Criado workflow `.github/workflows/nextv-3.5.0-trailer-integration-prep.yml` para descodificar as duas APKs, verificar SHA-256 da NexTv original e preparar apenas as classes Sidstuga em falta para auditoria.
+- Execução atual: run `46207354265`, URL https://github.com/oresio/NextGen-Lab/actions/runs/46207354265; estado `in_progress` na última verificação.
+- Primeira etapa de integração será portar o extractor de forma isolada e ligar o ID já presente no modelo ao hero `LoadedContent`; só depois ligar o Media3 inline. Não tocar na navegação nem no layout estrutural.
+
 ### Última execução de análise
 - Workflow: `Sidstuga - trailer reverse engineering`.
 - Run ID: `46206213024`.
