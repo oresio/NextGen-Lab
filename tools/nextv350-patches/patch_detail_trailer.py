@@ -32,7 +32,7 @@ inject = end + """
     move-result-object v9
     check-cast v9, Lkotlin/jvm/functions/Function1;
 
-    const/16 v11, 0x36
+    const/16 v11, 0x1b6
     const/4 v12, 0x0
     invoke-static {v8, v7, v9, v15, v11, v12}, Lu1/e;->a(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lh0/l;II)V
 """
