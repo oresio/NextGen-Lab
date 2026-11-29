@@ -59,6 +59,11 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 - Idioma da consulta: idioma TMDB atual, com fallback/inclusão de `en` (`idioma, en`). A resposta de vídeos é ordenada por `IdiomaRecuoKt.ordenarChavesDeTrailer(...)`.
 - `l31.invokeSuspend(...)` obtém a chave para `VodKind.MOVIE` ou `SERIES` e só grava o resultado no `VodDetail` se o pedido ainda corresponder ao item atualmente selecionado (`request id == ChannelViewModel.X0`). Isto evita aplicar a chave de um item antigo ao destaque atual.
 
+### Ligação do trailer ao conteúdo selecionado
+- `l31.invokeSuspend(...)` confirma o fluxo assíncrono: recebe o ID TMDB, determina `VodKind.SERIES` ou `MOVIE`, chama `TmdbRepository.trailerKey(...)` com o idioma TMDB atual e só atualiza o `VodDetail` se o token de pedido ainda for o atual (`this.h == ChannelViewModel.X0`). Remove também o ID da fila `c1` no fim.
+- `j83` constrói o modelo visual do conteúdo selecionado: lê `VodDetail.getTrailerKey()`, gera a thumbnail com `ArtworkResolverKt.trailerThumbUrl(...)`, resolve o backdrop com `ArtworkSources.resolveMovieHero()` e passa a `trailerKey` para o modelo de apresentação `ol0`. Assim, o trailer e a imagem de fundo derivam do mesmo detalhe TMDB.
+- `d55.l(id, videoId, ...)` é o composable reutilizável do player. O chamador de destaque observado em `yv5` obtém o atraso da preferência `C().g1` (default 5 s, convertido para ms) e chama `d55.l`; a página de detalhe também chama `d55.l` a partir de `vfa`/`cu7`, portanto não confundir os dois contextos.
+
 ### Extractor YouTube
 - `InAppYouTubeExtractor.extractPlaybackSource(url, maxHeight, ..., clientTag, ..., Continuation)` executa o trabalho em dispatcher IO (`vw.V(vx1.h, ...)`).
 - `extractVideoId(...)` aceita ID ou URL YouTube e normaliza o identificador.
@@ -88,6 +93,11 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 - `trailer_auto_start_delay` usa a preferência `pref_trailer_auto_start_delay_sec`; o valor inicial observado na definição é 5 segundos.
 - `SettingsSnapshot.getAutoPlayHeroTrailer()` expõe o valor da preferência.
 - O identificador `auto_play_trailer` aparece também no armazenamento/migração de preferências; não assumir que é a mesma chave sem rastrear o mapper.
+
+### Ciclo de vida — evidência adicional
+- O composable recebe `videoId` e a chave do item como chaves do efeito. Quando `videoId == null`, sai sem criar player; quando a app está em estado de bloqueio ou sem rede, também não inicia a extração.
+- Ao fechar o gate de reprodução, o coroutine `zm3` chama `ExoPlayer.pause()` (`U(false)`), repõe o estado visual e chama o callback com `false`. Quando o gate permite, aguarda o atraso e muda para o estado de reprodução; `an3` confirma `playWhenReady` (`U(true)`) e chama o callback com `true`.
+- A composição liga e atualiza `PlayerView` com o player atual; a extração é keyed por `videoId`. Não foi possível confirmar `release()` no dispose, pois a lambda `q40.invokeSuspend` está omitida no output do JADX. Portanto, a implementação NexTv deve implementar explicitamente `stop + clearMediaItems + release` no fim de vida e cancelar a extração anterior ao trocar o item.
 
 ### Limites que permanecem
 - JADX terminou com 600 erros; `extractPlaybackSourceInternal(...)` e algumas coroutines são parcialmente reconstruídas.
