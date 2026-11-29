@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build a minimal Smali dependency closure for Sidstuga's in-app YouTube extractor.
+"""Audit only executable Smali references for the Sidstuga trailer code.
 
-The script does not modify either APK. It copies only Sidstuga classes needed by
-its trailer package that are not already present in the NexTv decode, and emits
-an audit report before any transplant is attempted.
+This intentionally excludes annotation/metadata/signature references, which
+made the previous package-wide scan explode into unrelated classes. No APK is
+modified; staged classes are for review only.
 """
 from pathlib import Path
 import re
@@ -15,16 +15,22 @@ if len(sys.argv) != 4:
 
 sid_root, next_root, out_root = map(Path, sys.argv[1:])
 out_root.mkdir(parents=True, exist_ok=True)
-CLASS_RE = re.compile(r"^\.class\s+.*?\s+(L[^;]+;)", re.M)
+CLASS_RE = re.compile(r"^\\.class\\s+.*?\\s+(L[^;]+;)", re.M)
 REF_RE = re.compile(r"L[0-9A-Za-z_$/-]+;")
+EXEC_RE = re.compile(
+    r"^\\s*(?:invoke-[^\\s]+|new-instance|new-array|check-cast|instance-of|"
+    r"const-class|sget(?:-[^\\s]+)?|sput(?:-[^\\s]+)?|iget(?:-[^\\s]+)?|"
+    r"iput(?:-[^\\s]+)?|throw|return-object)\\b.*$",
+    re.M,
+)
 
 def index_classes(root):
     found = {}
     for path in root.glob("smali*/**/*.smali"):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        match = CLASS_RE.search(text)
+        source = path.read_text(encoding="utf-8", errors="replace")
+        match = CLASS_RE.search(source)
         if match:
-            found[match.group(1)] = (path, text)
+            found[match.group(1)] = (path, source)
     return found
 
 sid = index_classes(sid_root)
@@ -35,8 +41,7 @@ if not targets:
     raise SystemExit("No sidstuga.app.vod.trailer classes found in decoded APK")
 
 queue = list(targets)
-seen = set()
-missing = set()
+seen, missing = set(), set()
 while queue:
     name = queue.pop()
     if name in seen:
@@ -45,7 +50,8 @@ while queue:
     if name not in sid:
         continue
     _, source = sid[name]
-    for ref in REF_RE.findall(source):
+    executable = "\\n".join(EXEC_RE.findall(source))
+    for ref in REF_RE.findall(executable):
         if ref in sid and ref not in nex and ref not in seen:
             missing.add(ref)
             queue.append(ref)
@@ -59,19 +65,20 @@ for descriptor in sorted(missing):
     shutil.copy2(src, dest)
     copied.append((descriptor, str(src.relative_to(sid_root)), str(dest.relative_to(out_root))))
 
-(out_root / "trailer-target-classes.txt").write_text("\n".join(targets) + "\n")
-(out_root / "missing-dependency-classes.txt").write_text("\n".join(sorted(missing)) + "\n")
+(out_root / "trailer-target-classes.txt").write_text("\\n".join(targets) + "\\n")
+(out_root / "missing-dependency-classes.txt").write_text("\\n".join(sorted(missing)) + "\\n")
 (out_root / "copy-manifest.tsv").write_text(
-    "descriptor\tsidstuga_source\toutput\n" +
-    "".join("\t".join(row) + "\n" for row in copied)
+    "descriptor\\tsidstuga_source\\toutput\\n" +
+    "".join("\\t".join(row) + "\\n" for row in copied)
 )
-(out_root / "dependency-summary.txt").write_text(
-    "Sidstuga trailer dependency scan\n"
-    f"Trailer package classes: {len(targets)}\n"
-    f"Sidstuga classes examined in closure: {len(seen)}\n"
-    f"Classes absent from NexTv and staged for review: {len(copied)}\n"
-    f"Classes already supplied by NexTv: {len(seen.intersection(nex))}\n"
-    "No APK files were modified. Staged Smali must be reviewed for API/library "
-    "version compatibility before being copied into a build.\n"
+summary = (
+    "Sidstuga trailer executable-reference audit\\n"
+    f"Trailer package classes: {len(targets)}\\n"
+    f"Sidstuga classes examined in executable closure: {len(seen)}\\n"
+    f"Classes absent from NexTv and staged for review: {len(copied)}\\n"
+    f"Classes already supplied by NexTv: {len(seen.intersection(nex))}\\n"
+    "This scan follows executable instructions, not annotations or generic metadata.\\n"
+    "No APK files were modified; staged classes still require API and license review.\\n"
 )
-print((out_root / "dependency-summary.txt").read_text())
+(out_root / "dependency-summary.txt").write_text(summary)
+print(summary)
