@@ -194,3 +194,11 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Nenhuma APK foi modificada ou compilada nesta etapa.
 
 - Continuação da inspeção do modelo de dados: ge/t é uma implementação do repositório TMDB NexTv e contém chamadas para api.themoviedb.org; no fluxo de detalhe de filme usa append_to_response images,videos. md/d mantém os campos tmdbId e youtubeTrailer. Isto confirma que a NexTv já tem infraestrutura TMDB capaz de obter vídeos, mas ainda não prova que o Home tenha um item destacado nem que o seu presenter carregue esses metadados.
+
+
+### Mapeamento de rotas Home — 2026-11-29
+- Confirmado no dispatcher `Fb/t$b` (RootScreen.kt:86) que o estado `Lla/b$d` encaminha para `xb/g` (`HomeScreen`), `Lla/b$a` para `vb/g` (`ChannelsScreen`), `Lla/b$f` para `Ab/g` (`VodScreen`, Movie/Series) e os restantes estados para outros ecrãs.
+- `Fb/c` mantém o mapa de focus keys para seis destinos: Home, Channels, EPG/preview, Search e VOD Movie/Series. `ya/a` inicializa o estado de navegação em `Lla/b$d`, pelo que Home é de facto a rota inicial.
+- `HomeScreen` (`xb/g`) não é um banner isolado: cria um `vc/f` a partir do estado de navegação `ya/j` e entrega-o ao content host `tc/i.e` (TvScaffold). O `tc/i.e` é o host/estrutura de navegação e foco, não deve receber uma camada de vídeo global sem controlar a rota ativa.
+- O root dispatcher já distingue explicitamente a rota Home da rota VOD. O ponto visual do destaque continua por identificar dentro do conteúdo apresentado pela rota Home; não é correto substituir o host nem sobrepor vídeo no root.
+- Nenhuma alteração à APK. Próximo passo: seguir o presenter de `HomeScreen` (`ya/j`/`vc/f`) e a configuração de `Lla/b$d` para identificar o conteúdo efetivamente carregado no estado inicial; depois ligar trailer apenas enquanto a rota Home estiver ativa.
