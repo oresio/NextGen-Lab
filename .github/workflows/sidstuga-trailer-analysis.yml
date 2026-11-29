@@ -56,7 +56,7 @@ jobs:
           mkdir -p reports
           aws s3 ls "s3://nextgen-lab/sources/nextv/3.5.0/" --recursive --endpoint-url "$endpoint" --region auto > reports/r2-listing.txt
           cat reports/r2-listing.txt
-          key="$(awk '$4 ~ /sidstuga-firetv\\.zip$/ {print $4; exit}' reports/r2-listing.txt)"
+          key="$(awk 'index($4, "sidstuga-firetv.zip") > 0 {print $4; exit}' reports/r2-listing.txt)"
           if [ -z "$key" ]; then
             echo "::error::sidstuga-firetv.zip was not found in sources/nextv/3.5.0/. Full listing is in the artifact."
             exit 1
