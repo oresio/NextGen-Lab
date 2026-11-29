@@ -42,7 +42,8 @@ jobs:
           javac -source 7 -target 7 -Xlint:deprecation -bootclasspath "$ANDROID_JAR" \
             -d build/classes \
             tools/nextv350-patches/src/app/nextv/trailer/YouTubeTrailerExtractor.java \
-            tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \\\n            tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java
           d8 --min-api 28 --lib "$ANDROID_JAR" --output build/dex build/classes/app/nextv/trailer/*.class
           test -s build/dex/classes.dex
           sha256sum build/dex/classes.dex | tee build/dex/classes.dex.sha256
