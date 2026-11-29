@@ -28,7 +28,6 @@ public final class TrailerCompose {
         final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
         final String id = videoId(state);
         try {
-            TrailerDiagnostics.install((Context) null);
             Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
             Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
             Class<?> composerClass = Class.forName("h0.l");
