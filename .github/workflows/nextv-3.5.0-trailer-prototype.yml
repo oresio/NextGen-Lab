@@ -1,0 +1,70 @@
+name: NexTv 3.5.0 - Compile trailer prototype
+
+on:
+  push:
+    paths:
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
+      - '.github/workflows/nextv-3.5.0-trailer-prototype.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android build tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk curl unzip zip
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
+          echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Compile isolated trailer components
+        run: |
+          set -euo pipefail
+          mkdir -p build/classes build/dex
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -source 8 -target 8 -Xlint:deprecation -bootclasspath "$ANDROID_JAR" \
+            -d build/classes \
+            tools/nextv350-patches/src/app/nextv/trailer/YouTubeTrailerExtractor.java \
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
+          d8 --min-api 28 --lib "$ANDROID_JAR" --output build/dex build/classes/app/nextv/trailer/*.class
+          test -s build/dex/classes.dex
+          sha256sum build/dex/classes.dex | tee build/dex/classes.dex.sha256
+          unzip -l build/dex/classes.dex | head -20 || true
+
+      - name: Disassemble DEX and verify descriptors
+        run: |
+          set -euo pipefail
+          curl -fsSL https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
+          java -jar "$RUNNER_TEMP/baksmali.jar" disassemble build/dex/classes.dex -o build/smali
+          test -s build/smali/app/nextv/trailer/YouTubeTrailerExtractor.smali
+          test -s build/smali/app/nextv/trailer/TrailerBannerView.smali
+          grep -q 'Landroidx/media3/exoplayer/ExoPlayer;' build/smali/app/nextv/trailer/TrailerBannerView.smali
+          grep -q 'Lorg/json/JSONObject;' build/smali/app/nextv/trailer/YouTubeTrailerExtractor.smali
+          echo "Prototype DEX compiled and descriptors verified."
+
+      - name: Upload compiled prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-3.5.0-trailer-prototype-dex
+          path: |
+            build/dex/classes.dex
+            build/dex/classes.dex.sha256
+            build/smali/app/nextv/trailer/**
+          retention-days: 14
