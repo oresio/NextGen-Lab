@@ -1,6 +1,5 @@
 package app.nextv.trailer;
 
-import android.util.Log;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -14,7 +13,6 @@ import java.util.Map;
 
 /** Minimal InnerTube extractor for the NexTv banner. Call only from a worker thread. */
 public final class YouTubeTrailerExtractor {
-    private static final String TAG = "NexTvTrailer";
     private static final String UA = "com.google.android.youtube/20.10.35 (Linux; U; Android 15; en_US) gzip";
     private static final long CACHE_MS = 3 * 60 * 60 * 1000L;
     private static final Map<String, CacheEntry> CACHE = new LinkedHashMap<String, CacheEntry>(32, .75f, true) {
@@ -64,7 +62,6 @@ public final class YouTubeTrailerExtractor {
         JSONObject streaming = root.optJSONObject("streamingData");
         if (streaming == null) throw new IllegalStateException("YouTube returned no streamingData");
         String best = choose(streaming.optJSONArray("formats"));
-        if (best == null) best = choose(streaming.optJSONArray("adaptiveFormats"));
         if (best == null) best = streaming.optString("hlsManifestUrl", null);
         if (best == null || best.isEmpty()) throw new IllegalStateException("No direct playable trailer stream");
         synchronized (CACHE) { CACHE.put(videoId, new CacheEntry(best)); }
