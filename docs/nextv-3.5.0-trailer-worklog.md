@@ -433,3 +433,12 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - ZIP do artefacto validado sem erros; DEX adicionais presentes até `classes6.dex`; os helpers `TrailerBannerView` e `TrailerCompose` estão incluídos. Não foi encontrada a antiga etiqueta `TrailerInline` no DEX.
 - Estado: build concluída, mas ainda **não instalada nem testada num Fire TV**. A validação visual do alinhamento e da sobreposição continua pendente.
 - Instalação: assinada com a chave de teste do projeto. Pode atualizar uma build de teste assinada com a mesma chave; não pode atualizar diretamente a APK oficial original assinada com certificado diferente.
+
+
+### Regressão reportada na teste_02 e correção em teste_03 — 2026-11-29
+- O utilizador reportou dois problemas na `teste_02`: a navegação deixou de mudar de ecrã ao mover o foco sem carregar OK; e a app fecha ao abrir detalhes de filmes/séries.
+- Causa confirmada da regressão de navegação: o workflow da `teste_02` reconstruía sempre a APK original e só aplicava `patch_detail_trailer.py`; não reaplicava o patch de navegação on-focus já existente em `apply_focus_navigation.py`. Assim, o comportamento acordado de abrir o separador quando recebe foco ficou ausente na APK de teste. A workflow `teste_03` passa agora a aplicar ambos os patches à mesma APK original.
+- Salvaguardas acrescentadas à camada do banner: bloquear foco e acessibilidade nos descendentes (incluindo SurfaceView), impedir a vista de reter foco, downsample do backdrop para reduzir pressão de memória, e ciclo de vida seguro se Compose destacar/reatar a vista (não encerrar os executores em detach).
+- Criada classe `TrailerDiagnostics`, que grava eventos e stack traces de exceções fatais em `NexTv_trailer_debug.log` na pasta externa privada da aplicação (fallback para filesDir), preservando o handler de exceções anterior.
+- Workflow `nextv-3.5.0-trailer-test01.yml` atualizado para produzir `NexTv_3.5.0_teste_03`, aplicar os dois patches e compilar `TrailerDiagnostics.java`.
+- Estado: build `teste_03` em validação. A causa exata do fecho ao abrir detalhes ainda não está confirmada sem stack trace; não declarar resolvido até a APK compilar e o utilizador validar no Fire TV.
