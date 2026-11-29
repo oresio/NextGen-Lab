@@ -6,7 +6,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-/** Compose bridge replacing only the existing backdrop image layout node. */
+/** Compose bridge replacing only the original backdrop image layout node. */
 public final class TrailerCompose {
     private TrailerCompose() {}
 
@@ -19,20 +19,16 @@ public final class TrailerCompose {
             if (trailer == null || !"md.k$c".equals(trailer.getClass().getName())) return null;
             Object value = trailer.getClass().getMethod("getValue").invoke(trailer);
             return value instanceof String ? (String) value : null;
-        } catch (Throwable ignored) {
+        } catch (Throwable error) {
             return null;
         }
     }
 
-    /**
-     * Replaces the original Coil backdrop call with AndroidView using the exact
-     * original Compose modifier, so the native FrameLayout occupies the same
-     * measured slot as the image it replaces.
-     */
     public static void backdrop(final Object state, Object imageModel, Object modifier, Object composer) {
         final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
         final String id = videoId(state);
         try {
+            TrailerDiagnostics.install((Context) null);
             Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
             Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
             Class<?> composerClass = Class.forName("h0.l");
@@ -49,8 +45,13 @@ public final class TrailerCompose {
     private static Object factory(final String imageUrl, final String id) {
         return function(new Call() {
             @Override public Object run(Object[] args) {
-                TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, id);
-                return view;
+                try {
+                    TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, id);
+                    return view;
+                } catch (Throwable error) {
+                    Log.e("NexTvTrailer", "Backdrop factory failed", error);
+                    throw error;
+                }
             }
         });
     }
