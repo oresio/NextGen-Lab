@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Insert the trailer as a LazyColumn item after the complete VOD details header."""
+"""Replace the VOD backdrop image node with a single image+video overlay view."""
 from pathlib import Path
 import sys
 
@@ -7,38 +7,42 @@ if len(sys.argv) != 2:
     raise SystemExit("usage: patch_detail_trailer.py DECODED_APK_DIR")
 
 root = Path(sys.argv[1])
-target = root / "smali" / "Kb" / "k$b.smali"
+target = root / "smali" / "Kb" / "k.smali"
 if not target.exists():
-    raise SystemExit(f"VOD details LazyColumn content not found: {target}")
+    raise SystemExit(f"VOD details composable not found: {target}")
 
 text = target.read_text(encoding="utf-8")
-header_call = (
-    "    invoke-interface {p1, v1, v1, v0}, "
-    "LH/w;->a(Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;)V"
-)
-if text.count(header_call) != 1:
+method_start = text.find(".method public static final k(")
+if method_start < 0:
+    raise SystemExit("LoadedContent composable method Kb.k not found")
+method_end = text.find(".end method", method_start)
+if method_end < 0:
+    raise SystemExit("LoadedContent composable method end not found")
+method = text[method_start:method_end]
+
+coil_call = "    invoke-static/range {v5 .. v19}, Lf5/t;->a(Ljava/lang/Object;Ljava/lang/String;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lu0/e;LR0/h;FLB0/u0;IZLh0/l;III)V"
+if method.count(coil_call) != 2:
     raise SystemExit(
-        "expected exactly one VodDetailsHeader LazyColumn item; "
-        f"found {text.count(header_call)}"
+        "expected the two existing backdrop image calls in LoadedContent; "
+        f"found {method.count(coil_call)}"
     )
-if "TrailerInline" in text or "TrailerCompose;->lazyItem" in text:
-    raise SystemExit("trailer LazyColumn item already present; refusing duplicate patch")
+if "TrailerCompose;->backdrop" in method or "TrailerInline" in method:
+    raise SystemExit("trailer backdrop patch already present; refusing duplicate patch")
 
-inject = header_call + """
-    
-    # Trailer is a separate LazyColumn item, after VodDetailsHeader has rendered
-    # the clearlogo, backdrop/banner, synopsis and metadata.
-    invoke-static {p0}, Lapp/nextv/trailer/TrailerCompose;->lazyItem(Ljava/lang/Object;)Ljava/lang/Object;
-    move-result-object v0
-    check-cast v0, Lkotlin/jvm/functions/Function3;
+locals_line = "    .locals 27"
+if method.count(locals_line) != 1:
+    raise SystemExit("unexpected LoadedContent local-register layout")
+method = method.replace(locals_line, "    .locals 31", 1)
 
-    const v1, 0x2a5c1f
-    const/4 v2, 0x1
-    invoke-static {v1, v2, v0}, Lp0/d;->c(IZLjava/lang/Object;)Lp0/b;
-    move-result-object v0
-    const-string v1, "TrailerInline"
-    invoke-interface {p1, v1, v1, v0}, LH/w;->a(Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;)V
-"""
-text = text.replace(header_call, inject, 1)
+# The first Coil image call is the actual backdrop image. Replace that exact
+# layout node with AndroidView, keeping its original Compose modifier and thus
+# its measured position/size. The Android view itself contains both layers.
+overlay_call = """    move-object/from16 v27, p1
+    move-object/from16 v28, v5
+    move-object/from16 v29, v7
+    move-object/from16 v30, v16
+    invoke-static/range {v27 .. v30}, Lapp/nextv/trailer/TrailerCompose;->backdrop(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Lh0/l;)V"""
+method = method.replace(coil_call, overlay_call, 1)
+text = text[:method_start] + method + text[method_end:]
 target.write_text(text, encoding="utf-8")
-print("Inserted TrailerInline after the complete VodDetailsHeader LazyColumn item.")
+print("Replaced the original backdrop image node with a layered image+trailer AndroidView.")
