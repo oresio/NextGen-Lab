@@ -192,3 +192,5 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - O acesso ao trailer no modelo (md/f.Q()) continua confirmado apenas no estado de detalhe (Ca/l) e num adapter de detalhe (Rc/d$b). Logo, não é seguro reaproveitar esse getter no Home sem primeiro identificar como o conteúdo em destaque é selecionado/representado.
 - Decisão: ainda não injetar o player. O próximo alvo de investigação é o presenter/modelo do HomeScreen e a fonte de dados do conteúdo destacado. A integração deve acrescentar o banner ao content host da Home sem substituir o navigator, e resolver o trailer do item selecionado via modelo TMDB/VOD apropriado.
 - Nenhuma APK foi modificada ou compilada nesta etapa.
+
+- Continuação da inspeção do modelo de dados: ge/t é uma implementação do repositório TMDB NexTv e contém chamadas para api.themoviedb.org; no fluxo de detalhe de filme usa append_to_response images,videos. md/d mantém os campos tmdbId e youtubeTrailer. Isto confirma que a NexTv já tem infraestrutura TMDB capaz de obter vídeos, mas ainda não prova que o Home tenha um item destacado nem que o seu presenter carregue esses metadados.
