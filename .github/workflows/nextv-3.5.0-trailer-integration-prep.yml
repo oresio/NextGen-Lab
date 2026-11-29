@@ -4,7 +4,8 @@ on:
   push:
     paths:
       - '.github/workflows/nextv-3.5.0-trailer-integration-prep.yml'
-      - 'tools/nextv350-patches/analyze_sidstuga_dependencies.py'\n      - 'tools/nextv350-patches/analyze_sidstuga_method_closure.py'
+      - 'tools/nextv350-patches/analyze_sidstuga_dependencies.py'
+      - 'tools/nextv350-patches/analyze_sidstuga_method_closure.py'
       - 'docs/nextv-3.5.0-trailer-worklog.md'
   workflow_dispatch:
 
