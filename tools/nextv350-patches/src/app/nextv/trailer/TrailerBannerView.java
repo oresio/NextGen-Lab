@@ -356,7 +356,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         surfaceView.clearFocus();
         backdropView.clearFocus();
         TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
-        if (videoId != null && isTelevision()) {
+        if (videoId != null && extraction == null && resolvedUrl == null && isTelevision()) {
             final String currentId = videoId;
             videoId = null;
             setVideoId(currentId);
