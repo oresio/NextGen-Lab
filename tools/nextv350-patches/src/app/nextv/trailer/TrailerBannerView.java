@@ -13,6 +13,7 @@ import android.os.Looper;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import java.io.InputStream;
@@ -26,7 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Native backdrop layer: the original artwork stays below the inline trailer. */
+/** Native backdrop layer: original artwork remains visible below the inline trailer. */
 public final class TrailerBannerView extends FrameLayout implements SurfaceHolder.Callback {
     private final ImageView backdropView;
     private final SurfaceView surfaceView;
@@ -48,16 +49,21 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
 
     public TrailerBannerView(Context context, String imageUrl, String id) {
         super(context);
+        TrailerDiagnostics.install(context);
         setClipChildren(true);
         setClipToPadding(true);
         setBackgroundColor(Color.BLACK);
         setFocusable(false);
+        setFocusableInTouchMode(false);
         setClickable(false);
+        setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         backdropView = new ImageView(context);
         backdropView.setScaleType(ImageView.ScaleType.CENTER_CROP);
         backdropView.setBackgroundColor(Color.BLACK);
+        backdropView.setFocusable(false);
+        backdropView.setClickable(false);
         addView(backdropView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -65,18 +71,28 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         surfaceView.setBackgroundColor(Color.TRANSPARENT);
         surfaceView.setZOrderMediaOverlay(true);
         surfaceView.setAlpha(0f);
-        surfaceView.setScaleX(1f);
-        surfaceView.setScaleY(1f);
+        surfaceView.setFocusable(false);
+        surfaceView.setFocusableInTouchMode(false);
+        surfaceView.setClickable(false);
+        surfaceView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         surfaceView.getHolder().setFormat(PixelFormat.TRANSLUCENT);
         surfaceView.getHolder().addCallback(this);
         addView(surfaceView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
+        TrailerDiagnostics.log(context, "Backdrop view created; videoId=" + safe(id)
+                + "; image=" + (imageUrl == null ? "null" : "present"));
         setBackdrop(imageUrl);
         setVideoId(id);
+        clearFocus();
+        surfaceView.clearFocus();
+        backdropView.clearFocus();
     }
 
-    /** Preserve the image's intrinsic landscape ratio when Compose supplies width only. */
+    private static String safe(String value) {
+        return value == null ? "null" : value;
+    }
+
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int widthSize = MeasureSpec.getSize(widthMeasureSpec);
@@ -106,6 +122,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         if (url == null || url.length() == 0) {
             imageAspectRatio = 16f / 9f;
             requestLayout();
+            TrailerDiagnostics.log(getContext(), "Backdrop URL empty; using neutral fallback");
             return;
         }
         imageLoad = imageWorker.submit(new Runnable() {
@@ -114,15 +131,37 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                 HttpURLConnection connection = null;
                 try {
                     connection = (HttpURLConnection) new URL(url).openConnection();
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(18000);
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(15000);
                     connection.setInstanceFollowRedirects(true);
                     connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12; Android TV)");
+                    BitmapFactory.Options bounds = new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
                     try (InputStream input = connection.getInputStream()) {
-                        bitmap = BitmapFactory.decodeStream(input);
+                        BitmapFactory.decodeStream(input, null, bounds);
                     }
-                } catch (Exception error) {
-                    android.util.Log.w("NexTvTrailer", "Backdrop image load failed", error);
+                    connection.disconnect();
+                    connection = null;
+
+                    int targetW = Math.max(640, getResources().getDisplayMetrics().widthPixels * 2);
+                    int targetH = Math.max(360, getResources().getDisplayMetrics().heightPixels * 2);
+                    int sample = 1;
+                    while (bounds.outWidth / (sample * 2) >= targetW
+                            && bounds.outHeight / (sample * 2) >= targetH) sample *= 2;
+
+                    connection = (HttpURLConnection) new URL(url).openConnection();
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(15000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12; Android TV)");
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = sample;
+                    options.inPreferredConfig = Bitmap.Config.RGB_565;
+                    try (InputStream input = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(input, null, options);
+                    }
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Backdrop image load failed", error);
                 } finally {
                     if (connection != null) connection.disconnect();
                 }
@@ -138,6 +177,8 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                                     : (float) result.getWidth() / (float) result.getHeight();
                             backdropView.setImageBitmap(result);
                             requestLayout();
+                            TrailerDiagnostics.log(getContext(), "Backdrop image loaded "
+                                    + result.getWidth() + "x" + result.getHeight());
                         }
                     });
                 }
@@ -167,29 +208,41 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         resolvedUrl = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
         surfaceView.setAlpha(0f);
-        if (!isTelevision()) return;
+        if (!isTelevision()) {
+            TrailerDiagnostics.log(getContext(), "Mobile device: trailer autoplay disabled");
+            return;
+        }
+        TrailerDiagnostics.log(getContext(), "Starting trailer extraction for " + id);
         extraction = extractorWorker.submit(new Runnable() {
             @Override public void run() {
                 try {
                     final String url = YouTubeTrailerExtractor.extract(id);
-                    if (url == null || Thread.currentThread().isInterrupted()) return;
+                    if (url == null || Thread.currentThread().isInterrupted()) {
+                        TrailerDiagnostics.log(getContext(), "Trailer extractor returned no playable URL");
+                        return;
+                    }
                     main.post(new Runnable() {
                         @Override public void run() {
                             if (released || token != generation || !id.equals(videoId)) return;
                             resolvedUrl = url;
+                            TrailerDiagnostics.log(getContext(), "Trailer URL resolved");
                             if (surfaceReady) startPlayback(token);
                         }
                     });
-                } catch (Exception error) {
-                    android.util.Log.w("NexTvTrailer", "Trailer extraction failed", error);
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Trailer extraction failed", error);
                 }
             }
         });
     }
 
     private boolean isTelevision() {
-        UiModeManager manager = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
-        if (manager != null && manager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        try {
+            UiModeManager manager = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
+            if (manager != null && manager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "TV mode detection failed", error);
+        }
         String model = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
         String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(java.util.Locale.ROOT);
         return model.contains("fire") || brand.contains("amazon");
@@ -213,6 +266,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                     .invoke(player, items, 0, 0L);
             addFirstFrameListener(playerClass, token);
             playerApi.getMethod("a").invoke(player);
+            TrailerDiagnostics.log(getContext(), "Trailer player prepared");
 
             long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
             main.postDelayed(new Runnable() {
@@ -221,14 +275,15 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                         try {
                             Class<?> api = Class.forName("C2.B");
                             api.getMethod("w", boolean.class).invoke(player, true);
-                        } catch (Exception error) {
-                            android.util.Log.w("NexTvTrailer", "Could not start trailer", error);
+                            TrailerDiagnostics.log(getContext(), "Trailer playback started");
+                        } catch (Throwable error) {
+                            TrailerDiagnostics.error(getContext(), "Could not start trailer", error);
                         }
                     }
                 }
             }, delay);
-        } catch (Exception error) {
-            android.util.Log.w("NexTvTrailer", "Could not create inline player", error);
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not create inline player", error);
             releasePlayer();
         }
     }
@@ -249,8 +304,8 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                         }
                     });
             playerClass.getMethod("L", analytics).invoke(player, listener);
-        } catch (Exception error) {
-            android.util.Log.w("NexTvTrailer", "Could not attach first-frame listener", error);
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not attach first-frame listener", error);
         }
     }
 
@@ -259,6 +314,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
             @Override public void run() {
                 if (!released && token == generation) {
                     surfaceView.animate().alpha(1f).setDuration(300L).start();
+                    TrailerDiagnostics.log(getContext(), "First trailer frame rendered");
                 }
             }
         });
@@ -271,15 +327,16 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         try {
             Class<?> playerClass = Class.forName("androidx.media3.exoplayer.ExoPlayer");
             Class<?> playerApi = Class.forName("C2.B");
-            try { playerApi.getMethod("stop").invoke(old); } catch (Exception ignored) {}
-            try { playerClass.getMethod("release").invoke(old); } catch (Exception ignored) {}
-        } catch (Exception error) {
-            android.util.Log.w("NexTvTrailer", "Player release failed", error);
+            try { playerApi.getMethod("stop").invoke(old); } catch (Throwable ignored) {}
+            try { playerClass.getMethod("release").invoke(old); } catch (Throwable ignored) {}
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Player release failed", error);
         }
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder) {
         surfaceReady = true;
+        TrailerDiagnostics.log(getContext(), "Trailer surface created");
         if (resolvedUrl != null) startPlayback(generation);
     }
 
@@ -289,6 +346,15 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         surfaceReady = false;
         releasePlayer();
         surfaceView.setAlpha(0f);
+        TrailerDiagnostics.log(getContext(), "Trailer surface destroyed");
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        clearFocus();
+        surfaceView.clearFocus();
+        backdropView.clearFocus();
+        TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -300,6 +366,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         releasePlayer();
         extractorWorker.shutdownNow();
         imageWorker.shutdownNow();
+        TrailerDiagnostics.log(getContext(), "Backdrop detached from window");
         super.onDetachedFromWindow();
     }
 }
