@@ -422,3 +422,14 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Commit de integração: `f9152fca34093def626c5c56ad942086ed2af133`.
 - Build de validação iniciado: run `46257396106` — [GitHub Actions](https://github.com/oresio/NextGen-Lab/actions/runs/46257396106). O build isolado dos helpers também foi iniciado no run `46257396087`.
 - Estado: implementação em validação de compilação/patch. Ainda não existe APK teste_02 validada nem teste em Fire TV. Não marcar como concluído. A preferência de ativar/desativar trailers continua pendente.
+
+
+### Build NexTv_3.5.0_teste_02 — 2026-11-29
+- Workflow concluído com sucesso: run `46257396106` — [GitHub Actions](https://github.com/oresio/NextGen-Lab/actions/runs/46257396106).
+- Patch do backdrop aplicado com sucesso; helpers Java compilados; APK reconstruída, alinhada, assinada e verificada pelo `apksigner`.
+- Artefacto: `NexTv_3.5.0_teste_02`, ID `15308596897`.
+- APK: `NexTv_3.5.0_teste_02.apk`, 30.028.993 bytes.
+- SHA-256: `f66ecb4fe5387ae84154986787658d60aa15bb51db9ee6d7317032659da9b85f`.
+- ZIP do artefacto validado sem erros; DEX adicionais presentes até `classes6.dex`; os helpers `TrailerBannerView` e `TrailerCompose` estão incluídos. Não foi encontrada a antiga etiqueta `TrailerInline` no DEX.
+- Estado: build concluída, mas ainda **não instalada nem testada num Fire TV**. A validação visual do alinhamento e da sobreposição continua pendente.
+- Instalação: assinada com a chave de teste do projeto. Pode atualizar uma build de teste assinada com a mesma chave; não pode atualizar diretamente a APK oficial original assinada com certificado diferente.
