@@ -40,6 +40,9 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         setClipChildren(true);
         setClipToPadding(true);
         setBackgroundColor(Color.TRANSPARENT);
+        int rowHeight = (int)(240f * getResources().getDisplayMetrics().density);
+        setMinimumHeight(rowHeight);
+        setLayoutParams(new android.view.ViewGroup.LayoutParams(LayoutParams.MATCH_PARENT, rowHeight));
         surfaceView = new SurfaceView(context);
         surfaceView.setBackgroundColor(Color.TRANSPARENT);
         surfaceView.setZOrderMediaOverlay(true);
