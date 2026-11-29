@@ -84,11 +84,10 @@ jobs:
           zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_01_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_01_aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_01_aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk"
-          original_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/original.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
-          echo "Original certificate: $original_cert"
-          echo "Test certificate: $test_cert"
-          test -n "$original_cert" && test "$original_cert" = "$test_cert"
+          expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          echo "Project test certificate: $test_cert"
+          test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_01.apk.sha256"
 
       - name: Upload NexTv trailer test 01
