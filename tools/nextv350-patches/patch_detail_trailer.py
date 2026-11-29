@@ -1,45 +1,44 @@
 #!/usr/bin/env python3
-"""Inject the invisible trailer AndroidView into NexTv 3.5.0 VodDetailsScreen."""
+"""Insert the trailer as a LazyColumn item after the complete VOD details header."""
 from pathlib import Path
 import sys
 
 if len(sys.argv) != 2:
     raise SystemExit("usage: patch_detail_trailer.py DECODED_APK_DIR")
+
 root = Path(sys.argv[1])
-target = root / "smali" / "Kb" / "k.smali"
+target = root / "smali" / "Kb" / "k$b.smali"
 if not target.exists():
-    raise SystemExit(f"detail composable not found: {target}")
+    raise SystemExit(f"VOD details LazyColumn content not found: {target}")
+
 text = target.read_text(encoding="utf-8")
-marker = "    invoke-static/range {v5 .. v19}, Lf5/t;->a("
-if text.count(marker) != 2:
-    raise SystemExit(f"expected exactly 2 Coil image calls in Kb/k, found {text.count(marker)}")
-if "Lapp/nextv/trailer/TrailerCompose;->videoId" in text:
-    raise SystemExit("trailer patch already present; refusing duplicate injection")
-end = "    invoke-static/range {v5 .. v19}, Lf5/t;->a(Ljava/lang/Object;Ljava/lang/String;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lu0/e;LR0/h;FLB0/u0;IZLh0/l;III)V"
-if text.count(end) != 2:
-    raise SystemExit("unexpected Coil call signature; refusing patch")
-inject = end + """
+header_call = (
+    "    invoke-interface {p1, v1, v1, v0}, "
+    "LH/w;->a(Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;)V"
+)
+if text.count(header_call) != 1:
+    raise SystemExit(
+        "expected exactly one VodDetailsHeader LazyColumn item; "
+        f"found {text.count(header_call)}"
+    )
+if "TrailerInline" in text or "TrailerCompose;->lazyItem" in text:
+    raise SystemExit("trailer LazyColumn item already present; refusing duplicate patch")
+
+inject = header_call + """
     
-    # Inline trailer AndroidView: v7 is the same full-backdrop modifier and v15 is this composition.
-    invoke-static {v0}, Lapp/nextv/trailer/TrailerCompose;->videoId(Ljava/lang/Object;)Ljava/lang/String;
-    move-result-object v10
+    # Trailer is a separate LazyColumn item, after VodDetailsHeader has rendered
+    # the clearlogo, backdrop/banner, synopsis and metadata.
+    invoke-static {p0}, Lapp/nextv/trailer/TrailerCompose;->lazyItem(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v0
+    check-cast v0, Lkotlin/jvm/functions/Function3;
 
-    invoke-static {v10}, Lapp/nextv/trailer/TrailerCompose;->factory(Ljava/lang/String;)Ljava/lang/Object;
-    move-result-object v8
-    check-cast v8, Lkotlin/jvm/functions/Function1;
-
-    invoke-static {v10}, Lapp/nextv/trailer/TrailerCompose;->updater(Ljava/lang/String;)Ljava/lang/Object;
-    move-result-object v9
-    check-cast v9, Lkotlin/jvm/functions/Function1;
-
-    move-object v10, v8
-    move-object v8, v7
-    move-object v7, v10
-    move-object v10, v15
-    const/16 v11, 0x1b6
-    const/4 v12, 0x0
-    invoke-static/range {v7 .. v12}, Lu1/e;->a(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lh0/l;II)V
+    const v1, 0x2a5c1f
+    const/4 v2, 0x1
+    invoke-static {v1, v2, v0}, Lp0/d;->c(IZLjava/lang/Object;)Lp0/b;
+    move-result-object v0
+    const-string v1, "TrailerInline"
+    invoke-interface {p1, v1, v1, v0}, LH/w;->a(Ljava/lang/Object;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;)V
 """
-text = text.replace(end, inject, 1)
+text = text.replace(header_call, inject, 1)
 target.write_text(text, encoding="utf-8")
-print("Injected inline trailer AndroidView after detail backdrop image.")
+print("Inserted TrailerInline after the complete VodDetailsHeader LazyColumn item.")
