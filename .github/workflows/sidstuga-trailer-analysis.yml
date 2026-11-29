@@ -1,0 +1,106 @@
+name: Sidstuga - trailer reverse engineering
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sidstuga-trailer-analysis.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Validate R2 credentials
+        env:
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ACCOUNT_ID"
+          test -n "$ACCESS_KEY"
+          test -n "$SECRET_KEY"
+
+      - name: Install tools
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli unzip zip jq curl ripgrep
+          mkdir -p "$RUNNER_TEMP/tools"
+          release="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/skylot/jadx/releases/latest)"
+          url="$(printf '%s' "$release" | jq -r '.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$")) | .browser_download_url' | head -n1)"
+          test -n "$url"
+          test "$url" != "null"
+          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/tools/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+          find "$RUNNER_TEMP/tools/jadx" -type f -path '*/bin/jadx' -print -quit > "$RUNNER_TEMP/jadx-bin-path"
+          test -s "$RUNNER_TEMP/jadx-bin-path"
+          chmod +x "$(cat "$RUNNER_TEMP/jadx-bin-path")"
+
+      - name: Locate Sidstuga ZIP in NexTv 3.5.0 R2 folder
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mkdir -p reports
+          aws s3 ls "s3://nextgen-lab/sources/nextv/3.5.0/" --recursive --endpoint-url "$endpoint" --region auto > reports/r2-listing.txt
+          cat reports/r2-listing.txt
+          key="$(awk '$4 ~ /sidstuga-firetv\\.zip$/ {print $4; exit}' reports/r2-listing.txt)"
+          if [ -z "$key" ]; then
+            echo "::error::sidstuga-firetv.zip was not found in sources/nextv/3.5.0/. Full listing is in the artifact."
+            exit 1
+          fi
+          echo "Found object: $key"
+          aws s3 cp "s3://nextgen-lab/$key" "$RUNNER_TEMP/sidstuga-firetv.zip" --endpoint-url "$endpoint" --region auto --only-show-errors
+          test -s "$RUNNER_TEMP/sidstuga-firetv.zip"
+          unzip -t "$RUNNER_TEMP/sidstuga-firetv.zip" >/dev/null
+          mkdir -p "$RUNNER_TEMP/sidstuga"
+          unzip -q "$RUNNER_TEMP/sidstuga-firetv.zip" -d "$RUNNER_TEMP/sidstuga"
+          find "$RUNNER_TEMP/sidstuga" -type f -name 'classes*.dex' | sort > reports/dex-files.txt
+          test -s reports/dex-files.txt
+          echo "DEX files found:"
+          cat reports/dex-files.txt
+
+      - name: Decompile Sidstuga DEX files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports/sidstuga-source
+          JADX_BIN="$(cat "$RUNNER_TEMP/jadx-bin-path")"
+          mapfile -t dex_files < reports/dex-files.txt
+          "$JADX_BIN" --show-bad-code -d reports/sidstuga-source "${dex_files[@]}" > reports/jadx.log 2>&1 || {
+            echo "JADX returned a non-zero code; preserving partial output."
+          }
+          rg -n -i --no-heading \
+            'InAppYouTubeExtractor|TrailerPlaybackSource|YoutubeChunkedDataSourceFactory|YouTubeClient|WatchConfig|StreamCandidate|ManifestCandidate|ManifestBestVariant|getAutoPlayHeroTrailer|getYoutubeTrailer|getTrailerKey|trailerCrossDissolveAlpha|trailerFirstFrameAlpha|heroBackdropCrossfade|autoPlayHeroTrailer|pref_trailer_auto_start_delay_sec|trailerEmbedHeroKillSwitch|trailer_auto_start_delay|ExoPlayer|Media3|PlayerView|PlayerControlView' \
+            reports/sidstuga-source > reports/trailer-code-references.txt || true
+          rg -n -i --no-heading \
+            'trailer|youtube|hero|backdrop|crossfade|autoplay|auto.play|delay|extractor|stream' \
+            "$RUNNER_TEMP/sidstuga" > reports/trailer-resource-references.txt || true
+          {
+            echo "Sidstuga trailer analysis"
+            echo "ZIP size: $(stat -c%s "$RUNNER_TEMP/sidstuga-firetv.zip") bytes"
+            echo "DEX files: $(wc -l < reports/dex-files.txt)"
+            echo "Decompiled Java files: $(find reports/sidstuga-source -type f -name '*.java' | wc -l)"
+          } > reports/summary.txt
+
+      - name: Upload Sidstuga analysis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sidstuga-trailer-analysis
+          path: reports/**
+          if-no-files-found: warn
+          compression-level: 6
+          retention-days: 14
