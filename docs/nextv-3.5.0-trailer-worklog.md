@@ -285,3 +285,12 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - A classe `InAppYouTubeExtractor` tem uma implementação extensa (329 KB em smali) com parsing de respostas YouTube, `Gson`, cliente HTTP Sidstuga (`dl6` e wrappers obfuscados), configuração Watch, sondagem/resolução de URLs, seleção de codecs, cache e coroutines. A implementação não é uma dependência pequena isolada.
 - Decisão técnica: não transplantar cegamente o extractor nem as bibliotecas Sidstuga. Próxima etapa é identificar bibliotecas HTTP/JSON e APIs já existentes no APK NexTv e implementar um extractor próprio mínimo compatível, usando o ID `youtubeTrailer` que já existe no modelo VOD. Só reconsiderar transplante se a compatibilidade das dependências for demonstrada por classes concretas e APIs binárias.
 - A auditoria não alterou a APK original, não criou APK de teste e não concluiu a integração visual. Alvo continua a ser a página de detalhes VOD em `Kb/k`, não o Home.
+
+
+## Clarificação visual do utilizador — 2026-11-29
+- O trailer na página de detalhes deve fazer parte integrante do banner/backdrop, não ser apresentado como vídeo embutido ou painel independente.
+- A superfície de vídeo deve preencher exatamente a área visual do backdrop, sem moldura, caixa, margens ou limites próprios; manter o enquadramento/crop do banner.
+- Não apresentar controlos de reprodução, barra de progresso, temporizador, ícones, cabeçalho, título, logótipo/branding do YouTube, marca de água, sugestões ou overlays do YouTube.
+- Os elementos próprios da NexTv (clearlogo, sinopse, classificação e restantes metadados) mantêm a posição e composição atuais; o trailer substitui apenas a imagem de fundo.
+- O backdrop original fica visível até à primeira frame de vídeo válida e a transição deve ser suave, sem flash preto ou área vazia.
+- Requisito visual é obrigatório para o detalhe de filmes e séries; não basta esconder os controlos de uma PlayerView se a superfície continuar a parecer um player separado. Preferir superfície transparente/sem UI, sem foco e sem clique, alinhada ao backdrop.
