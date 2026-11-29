@@ -1,6 +1,10 @@
 name: NexTv 3.5.0 - Prepare Sidstuga trailer integration
 
 on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-trailer-integration-prep.yml'
+      - 'tools/nextv350-patches/analyze_sidstuga_dependencies.py'
   workflow_dispatch:
 
 permissions:
