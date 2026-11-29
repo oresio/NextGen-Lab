@@ -49,14 +49,47 @@ Outros identificadores relevantes:
 - `resolveMovieHero`
 - `resolveSeriesHero`
 
-## Limite da análise atual
-Os nomes de classes, métodos, preferências e recursos foram extraídos diretamente dos DEX e dos recursos da APK. Ainda não foi possível ler o corpo dos métodos Kotlin: não há JADX nem baksmali instalados no ambiente e o acesso de rede do ambiente de execução não permitiu descarregar o decompilador. Portanto, ainda não está confirmado:
-- como o Sidstuga obtém/seleciona a chave do trailer para cada item TMDB;
-- como chama o extractor e resolve os streams;
-- como o ExoPlayer/Media3 é ligado ao player inline do hero;
-- como é feito o ciclo de vida ao trocar de slide, perder foco, navegar ou parar;
-- a lógica exata do cross-dissolve e da primeira frame;
-- os critérios de fallback entre fontes/formatos e a cache.
+## Análise Sidstuga — resultados da descompilação (2026-11-29)
+
+Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-analysis` (ID `15288335193`, 19.036.816 bytes). O ZIP foi descarregado e inspecionado localmente. JADX gerou 12.742 ficheiros Java a partir de 2 DEX; registou 600 erros de reconstrução, pelo que algumas funções Kotlin aparecem como `Method not decompiled` ou blocos incompletos. Os métodos e classes abaixo foram lidos diretamente nos ficheiros descompilados.
+
+### Fluxo TMDB → chave do trailer
+- `TmdbRepository.trailerKey(int, VodKind, String, Continuation)` chama `trailerKeys(...)` e devolve a primeira chave da lista.
+- `TmdbRepository.trailerKeys(...)` usa cache em memória/disco, com chave `trailerkeys3:<kind>:<id>:<language>` e TTL observado de 30 dias (`2592000000 ms`).
+- Idioma da consulta: idioma TMDB atual, com fallback/inclusão de `en` (`idioma, en`). A resposta de vídeos é ordenada por `IdiomaRecuoKt.ordenarChavesDeTrailer(...)`.
+- `l31.invokeSuspend(...)` obtém a chave para `VodKind.MOVIE` ou `SERIES` e só grava o resultado no `VodDetail` se o pedido ainda corresponder ao item atualmente selecionado (`request id == ChannelViewModel.X0`). Isto evita aplicar a chave de um item antigo ao destaque atual.
+
+### Extractor YouTube
+- `InAppYouTubeExtractor.extractPlaybackSource(url, maxHeight, ..., clientTag, ..., Continuation)` executa o trabalho em dispatcher IO (`vw.V(vx1.h, ...)`).
+- `extractVideoId(...)` aceita ID ou URL YouTube e normaliza o identificador.
+- Cache de fontes resolvidas: máximo 64 entradas, TTL 3 horas (`RESOLVED_SOURCE_CACHE_MAX=64`, `RESOLVED_SOURCE_CACHE_TTL_MS=10800000`). Configuração do extractor também tem TTL 3 horas.
+- `TrailerPlaybackSource` contém `videoUrl` obrigatório e `audioUrl` opcional: Sidstuga suporta streams separados de vídeo e áudio.
+- O extractor filtra candidatos por capacidade de descodificação do hardware quando aplicável, classifica por cliente/qualidade/codec e inclui resolução de URLs alcançáveis. O corpo de `extractPlaybackSourceInternal` não foi reconstruído pelo JADX (3.247 unidades); não assumir ainda os detalhes internos dos formatos/clientes.
+- A classe `YoutubeChunkedDataSourceFactory` existe e é usada para acesso aos streams segmentados; a implementação completa precisa de revisão própria.
+
+### Player inline do hero
+- `d55.l(...)` é o composable/player inline: valida se existe `videoId`, evita iniciar quando a aplicação está em estado de bloqueio e verifica conectividade antes de criar/reutilizar o player.
+- Cria um `ExoPlayer` Media3 com buffer configurado (30 s mínimo, 120 s máximo; arranque/rebuffer de 1 s) e obtém `InAppYouTubeExtractor` a partir de `SidstugaApp`.
+- A coroutine `an3` (ramo 0) chama `extractPlaybackSource("https://www.youtube.com/watch?v=" + videoId, ..., "rail-hero", true)`; ao obter a fonte, guarda `TrailerPlaybackSource` no estado. Em falha limpa o estado de reprodução e desativa o indicador de trailer.
+- O player recebe a fonte e o callback em `c43.g(...)`. A imagem/backdrop permanece como camada inferior e a superfície do vídeo é sobreposta por alpha.
+- `d55.l` usa `trailerCrossDissolveAlpha` com animação de 480 ms para a transição da imagem para vídeo.
+- `c43.g` usa `trailerFirstFrameAlpha` com animação de 300 ms para só revelar o vídeo quando a primeira frame está pronta; também instala listeners/callbacks no ExoPlayer.
+- `an3` inicia a reprodução com `playWhenReady` quando o estado de carregamento termina e a preferência/condição de autoplay permite; callbacks atualizam o estado e limpam em falha.
+- `zm3` gere espera/adiamento e pausa: se autoplay não deve ocorrer, pausa o player, repõe o estado visual e notifica o callback. O atraso pode vir do parâmetro `Long` fornecido pelo chamador; defaults observados neste coroutine são 3000/3500 ms, não confundir com o requisito NexTv de 5 s.
+- `d55.l` recria/atualiza coroutines com as chaves do item e mantém o ExoPlayer no estado Compose; falta confirmar todos os eventos de dispose/foco com a leitura das lambdas auxiliares.
+
+### Definições Sidstuga observadas
+- `hero_trailer_autoplay` é a definição de ativar/desativar autoplay no grupo `canais_e_vod`.
+- `trailer_auto_start_delay` usa a preferência `pref_trailer_auto_start_delay_sec`; o valor inicial observado na definição é 5 segundos.
+- `SettingsSnapshot.getAutoPlayHeroTrailer()` expõe o valor da preferência.
+- O identificador `auto_play_trailer` aparece também no armazenamento/migração de preferências; não assumir que é a mesma chave sem rastrear o mapper.
+
+### Limites que permanecem
+- JADX terminou com 600 erros; `extractPlaybackSourceInternal(...)` e algumas coroutines são parcialmente reconstruídas.
+- Ainda falta rastrear integralmente as lambdas auxiliares de pause/dispose/foco e o ponto exato que associa o `VodDetail.trailerKey` ao item de destaque.
+- A integração NexTv não foi iniciada nem a APK original foi alterada. A investigação NexTv já existente continua a ser a referência; não repetir.
+
+
 
 ## NexTv 3.5.0 — análise existente (NÃO REPETIR)
 
@@ -95,8 +128,9 @@ A investigação da APK NexTv 3.5.0 já foi realizada em trabalho anterior. Este
 - [x] Investigar a NexTv 3.5.0 e registar o ponto de integração do banner (não repetir esta investigação).
 - [x] Criar workflow GitHub Actions para descompilar a Sidstuga: `.github/workflows/sidstuga-trailer-analysis.yml`.
 - [x] Corrigir a localização do ZIP na R2; objeto confirmado em `sources/nextv/3.5.0/sidstuga-firetv.zip`.
-- [ ] Descompilar os DEX da Sidstuga e reconstruir o fluxo real de reprodução.
-- [ ] Analisar os métodos descompilados e atualizar este diário com classes/métodos e conclusões concretas.
+- [x] Descompilar os DEX da Sidstuga (com 600 erros parciais do JADX).
+- [x] Analisar os principais métodos de TMDB, extractor e player inline e registar conclusões concretas.
+- [ ] Concluir rastreio de lifecycle/foco/dispose e ligação exata do trailer ao item hero.
 - [ ] Implementar no banner NexTv usando a análise NexTv já existente.
 - [ ] Compilar e assinar APK de teste.
 - [ ] Testar no Fire TV.
@@ -105,7 +139,8 @@ A investigação da APK NexTv 3.5.0 já foi realizada em trabalho anterior. Este
 - Workflow: `Sidstuga - trailer reverse engineering`.
 - Run ID: `46206213024`.
 - URL: https://github.com/oresio/NextGen-Lab/actions/runs/46206213024
-- Job `inspect` (ID `141169389390`): a validação das credenciais R2, instalação de ferramentas e localização/extração do ZIP terminaram com sucesso; a etapa `Decompile Sidstuga DEX files` estava em execução na última verificação; upload do artefacto ainda pendente.
+- Job `inspect` (ID `141169389390`): concluído com sucesso. Validação R2, localização/extração do ZIP, descompilação e upload do artefacto concluídos.
+- Artifact `sidstuga-trailer-analysis` (ID `15288335193`, 19.036.816 bytes) descarregado e inspecionado; 12.742 ficheiros Java gerados.
 - Próxima ação: retomar este run e obter o artefacto `sidstuga-trailer-analysis`. Não iniciar nova análise da APK NexTv 3.5.0.
 
 ### Regra de manutenção deste diário
