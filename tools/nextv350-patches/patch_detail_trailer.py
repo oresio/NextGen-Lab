@@ -32,9 +32,13 @@ inject = end + """
     move-result-object v9
     check-cast v9, Lkotlin/jvm/functions/Function1;
 
+    move-object v10, v8
+    move-object v8, v7
+    move-object v7, v10
+    move-object v10, v15
     const/16 v11, 0x1b6
     const/4 v12, 0x0
-    invoke-static {v8, v7, v9, v15, v11, v12}, Lu1/e;->a(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lh0/l;II)V
+    invoke-static/range {v7 .. v12}, Lu1/e;->a(Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function1;Lh0/l;II)V
 """
 text = text.replace(end, inject, 1)
 target.write_text(text, encoding="utf-8")
