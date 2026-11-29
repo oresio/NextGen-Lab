@@ -75,6 +75,9 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 - `d55.l` usa `trailerCrossDissolveAlpha` com animação de 480 ms para a transição da imagem para vídeo.
 - `c43.g` usa `trailerFirstFrameAlpha` com animação de 300 ms para só revelar o vídeo quando a primeira frame está pronta; também instala listeners/callbacks no ExoPlayer.
 - A `PlayerView` é criada sem controlos (`setUseController(false)`), sem foco e sem clique, com `setKeepContentOnPlayerReset(true)` e `setKeepScreenOn(true)`. O `PlayerView` é apenas a camada de vídeo; a UI e o backdrop continuam na composição externa.
+- `PlayerView` usa `resizeMode=4` (no layout de hero) e fundo transparente. O `ExoPlayer` é guardado como estado de composição, configurado com `playWhenReady` inicialmente falso (`U(false)`), e recebe listener via `kf6.j(...)`.
+- A troca da fonte é observada por `kf6.o(trailerPlaybackSource, exoPlayer, ...)`; a instalação/atualização da view é feita por `kf6.n(...)` e `o25.b(...)`. A implementação de `q40.invokeSuspend` está omitida pelo JADX, por isso não declarar ainda que `kf6.n` liberta o player ou qual a ação exata de dispose.
+- O `ExoPlayer` tem `LoadControl` com `bufferForPlaybackMs=1000`, `bufferForPlaybackAfterRebufferMs=1000`, `minBufferMs=30000` e `maxBufferMs=120000`. `playWhenReady` é ativado após a fonte ficar pronta e o gate de autoplay permitir.
 - A implementação chama `c43.g(exoPlayer, trailerPlaybackSource, ...)` com callbacks separados para estado de primeira frame e estado de reprodução.
 - `an3` inicia a reprodução com `playWhenReady` quando o estado de carregamento termina e a preferência/condição de autoplay permite; callbacks atualizam o estado e limpam em falha.
 - `zm3` gere espera/adiamento e pausa: se autoplay não deve ocorrer, pausa o player, repõe o estado visual e notifica o callback. O atraso pode vir do parâmetro `Long` fornecido pelo chamador; defaults observados neste coroutine são 3000/3500 ms, não confundir com o requisito NexTv de 5 s.
@@ -89,6 +92,7 @@ Workflow concluído com sucesso: run `46206213024`, artifact `sidstuga-trailer-a
 ### Limites que permanecem
 - JADX terminou com 600 erros; `extractPlaybackSourceInternal(...)` e algumas coroutines são parcialmente reconstruídas.
 - Ainda falta rastrear integralmente as lambdas auxiliares de pause/dispose/foco (uma das funções auxiliares `q40.invokeSuspend` não foi reconstruída pelo JADX) e o ponto exato que associa o `VodDetail.trailerKey` ao item de destaque.
+- Ainda falta confirmar a rotina de libertação do `ExoPlayer` ao sair do composable. O que está confirmado é a paragem (`U(false)`) quando o gate de reprodução fecha; não confundir pausa com `release()`.
 - A integração NexTv não foi iniciada nem a APK original foi alterada. A investigação NexTv já existente continua a ser a referência; não repetir.
 
 
@@ -132,7 +136,7 @@ A investigação da APK NexTv 3.5.0 já foi realizada em trabalho anterior. Este
 - [x] Corrigir a localização do ZIP na R2; objeto confirmado em `sources/nextv/3.5.0/sidstuga-firetv.zip`.
 - [x] Descompilar os DEX da Sidstuga (com 600 erros parciais do JADX).
 - [x] Analisar os principais métodos de TMDB, extractor e player inline e registar conclusões concretas.
-- [ ] Concluir rastreio de lifecycle/foco/dispose e ligação exata do trailer ao item hero.
+- [ ] Concluir rastreio de lifecycle/foco/dispose e ligação exata do trailer ao item hero (ainda sem prova do `release()` no dispose).
 - [ ] Implementar no banner NexTv usando a análise NexTv já existente.
 - [ ] Compilar e assinar APK de teste.
 - [ ] Testar no Fire TV.
