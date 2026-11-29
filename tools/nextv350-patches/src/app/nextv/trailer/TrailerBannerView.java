@@ -351,22 +351,34 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        released = false;
         clearFocus();
         surfaceView.clearFocus();
         backdropView.clearFocus();
         TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
+        if (videoId != null && isTelevision()) {
+            final String currentId = videoId;
+            videoId = null;
+            setVideoId(currentId);
+        }
+        if (backdropUrl != null && backdropView.getDrawable() == null) {
+            final String currentImage = backdropUrl;
+            backdropUrl = null;
+            setBackdrop(currentImage);
+        }
     }
 
     @Override protected void onDetachedFromWindow() {
-        released = true;
         generation++;
         imageGeneration++;
         if (extraction != null) extraction.cancel(true);
         if (imageLoad != null) imageLoad.cancel(true);
+        extraction = null;
+        imageLoad = null;
+        resolvedUrl = null;
+        surfaceReady = false;
         releasePlayer();
-        extractorWorker.shutdownNow();
-        imageWorker.shutdownNow();
-        TrailerDiagnostics.log(getContext(), "Backdrop detached from window");
+        TrailerDiagnostics.log(getContext(), "Backdrop detached; workers retained for safe reattachment");
         super.onDetachedFromWindow();
     }
 }
