@@ -1,0 +1,64 @@
+name: NexTv 3.5.0 - Prepare Sidstuga trailer integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install APK tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli unzip zip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+
+      - name: Download verified APKs from R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/nextv.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/nextv.apk" | sha256sum -c -
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/sidstuga-firetv.zip "$RUNNER_TEMP/sidstuga.zip" --endpoint-url "$endpoint" --region auto --only-show-errors
+          unzip -t "$RUNNER_TEMP/nextv.apk" >/dev/null
+          unzip -t "$RUNNER_TEMP/sidstuga.zip" >/dev/null
+
+      - name: Decode NexTv and Sidstuga
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nextv" "$RUNNER_TEMP/sidstuga" "$RUNNER_TEMP/sidstuga-apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv.apk" -o "$RUNNER_TEMP/nextv" >/dev/null
+          unzip -q "$RUNNER_TEMP/sidstuga.zip" -d "$RUNNER_TEMP/sidstuga-apk"
+          (cd "$RUNNER_TEMP/sidstuga-apk" && zip -qr "$RUNNER_TEMP/sidstuga-repacked.apk" .)
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/sidstuga-repacked.apk" -o "$RUNNER_TEMP/sidstuga" >/dev/null
+          echo "NexTv smali files: $(find "$RUNNER_TEMP/nextv" -name '*.smali' | wc -l)"
+          echo "Sidstuga smali files: $(find "$RUNNER_TEMP/sidstuga" -name '*.smali' | wc -l)"
+
+      - name: Build trailer dependency closure
+        run: |
+          set -euo pipefail
+          python3 tools/nextv350-patches/analyze_sidstuga_dependencies.py "$RUNNER_TEMP/sidstuga" "$RUNNER_TEMP/nextv" reports
+          cp -R "$RUNNER_TEMP/nextv/smali"* reports/ 2>/dev/null || true
+          cp -R "$RUNNER_TEMP/sidstuga/smali"* reports/ 2>/dev/null || true
+
+      - name: Upload audited dependency set
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-3.5.0-Sidstuga-trailer-dependency-audit
+          path: reports/**
+          if-no-files-found: warn
+          compression-level: 6
+          retention-days: 14
