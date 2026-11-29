@@ -54,8 +54,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/nextv350-patches/analyze_sidstuga_dependencies.py "$RUNNER_TEMP/sidstuga" "$RUNNER_TEMP/nextv" reports
-          cp -R "$RUNNER_TEMP/nextv/smali"* reports/ 2>/dev/null || true
-          cp -R "$RUNNER_TEMP/sidstuga/smali"* reports/ 2>/dev/null || true
 
       - name: Upload audited dependency set
         if: always()
