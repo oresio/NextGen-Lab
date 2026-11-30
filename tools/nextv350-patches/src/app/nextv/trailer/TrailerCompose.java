@@ -12,21 +12,40 @@ public final class TrailerCompose {
 
     public static String videoId(Object state) {
         try {
-            if (state == null) return null;
+            if (state == null) {
+                TrailerDiagnostics.log(null, "Trailer lookup: detail state is null");
+                return null;
+            }
+            TrailerDiagnostics.log(null, "Trailer lookup: stateClass=" + state.getClass().getName());
             Object detail = state.getClass().getMethod("P").invoke(state);
-            if (detail == null) return null;
+            if (detail == null) {
+                TrailerDiagnostics.log(null, "Trailer lookup: selected detail is null");
+                return null;
+            }
+            TrailerDiagnostics.log(null, "Trailer lookup: detailClass=" + detail.getClass().getName());
             Object trailer = detail.getClass().getMethod("Q").invoke(detail);
-            if (trailer == null || !"md.k$c".equals(trailer.getClass().getName())) return null;
+            if (trailer == null) {
+                TrailerDiagnostics.log(null, "Trailer lookup: youtubeTrailer is null");
+                return null;
+            }
+            TrailerDiagnostics.log(null, "Trailer lookup: trailerClass=" + trailer.getClass().getName());
+            if (!"md.k$c".equals(trailer.getClass().getName())) return null;
             Object value = trailer.getClass().getMethod("getValue").invoke(trailer);
-            return value instanceof String ? (String) value : null;
+            String id = value instanceof String ? (String) value : null;
+            TrailerDiagnostics.log(null, "Trailer lookup result=" + (id == null ? "null" : id));
+            return id;
         } catch (Throwable error) {
+            TrailerDiagnostics.error(null, "Trailer lookup reflection failed", error);
             return null;
         }
     }
 
     public static void backdrop(final Object state, Object imageModel, Object modifier, Object composer) {
         TrailerDiagnostics.installFromRuntime();
-        TrailerDiagnostics.log(null, "Compose bridge entered");
+        TrailerDiagnostics.log(null, "Compose bridge entered; imageModelClass="
+                + (imageModel == null ? "null" : imageModel.getClass().getName())
+                + "; modifierClass=" + (modifier == null ? "null" : modifier.getClass().getName())
+                + "; composerClass=" + (composer == null ? "null" : composer.getClass().getName()));
         final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
         final String id = videoId(state);
         try {
@@ -36,7 +55,8 @@ public final class TrailerCompose {
             Class<?> androidView = Class.forName("u1.e");
             Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
                     composerClass, int.class, int.class);
-            TrailerDiagnostics.log(null, "Invoking Compose AndroidView; trailerId=" + (id == null ? "null" : id));
+            TrailerDiagnostics.log(null, "Invoking Compose AndroidView; trailerId="
+                    + (id == null ? "null" : id));
             render.invoke(null, factory(imageUrl, id), modifier, updater(imageUrl, id),
                     composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
             TrailerDiagnostics.log(null, "Compose AndroidView invocation returned");
@@ -50,9 +70,11 @@ public final class TrailerCompose {
         return function(new Call() {
             @Override public Object run(Object[] args) {
                 try {
+                    TrailerDiagnostics.log(null, "AndroidView factory invoked");
                     TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, id);
                     return view;
                 } catch (Throwable error) {
+                    TrailerDiagnostics.error(null, "Backdrop factory failed", error);
                     Log.e("NexTvTrailer", "Backdrop factory failed", error);
                     throw error;
                 }
