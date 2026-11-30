@@ -37,6 +37,23 @@ public final class TrailerDiagnostics {
         }
     }
 
+    /** Best-effort early installation before Compose invokes the AndroidView factory. */
+    public static void installFromRuntime() {
+        if (installed) return;
+        try {
+            Class<?> activityThread = Class.forName("android.app.ActivityThread");
+            Object application = activityThread.getMethod("currentApplication").invoke(null);
+            if (application instanceof Context) {
+                install((Context) application);
+                log((Context) application, "Diagnostics installed before Compose AndroidView");
+            } else {
+                Log.e("NexTvTrailer", "Application context unavailable before AndroidView");
+            }
+        } catch (Throwable error) {
+            Log.e("NexTvTrailer", "Early diagnostics installation unavailable", error);
+        }
+    }
+
     public static void log(Context context, String message) {
         if (!installed && context != null) install(context);
         write("INFO", message, null);
