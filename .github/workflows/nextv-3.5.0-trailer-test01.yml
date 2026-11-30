@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -108,3 +108,19 @@ jobs:
             s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_04.apk.sha256 \
             --endpoint-url "$endpoint" --region auto --only-show-errors
           echo "Uploaded NexTv_3.5.0_teste_04.apk to R2 releases."
+
+      - name: Publish test APK as a GitHub release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="nextv-3.5.0-teste-04"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk.sha256" --clobber
+          else
+            gh release create "$tag" \
+              "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk" \
+              "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk.sha256" \
+              --title "NexTv 3.5.0 teste 04" \
+              --notes "Build de teste com trailer inline no banner e navegação por foco. SHA-256 no asset .sha256. Ainda requer validação no Fire TV."
+          fi
