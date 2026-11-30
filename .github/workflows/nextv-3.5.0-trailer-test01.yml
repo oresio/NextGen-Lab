@@ -92,11 +92,19 @@ jobs:
           test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk.sha256"
 
-      - name: Upload NexTv trailer test 04
-        uses: actions/upload-artifact@v4
-        with:
-          name: NexTv_3.5.0_teste_04
-          path: |
-            ${{ runner.temp }}/NexTv_3.5.0_teste_04.apk
-            ${{ runner.temp }}/NexTv_3.5.0_teste_04.apk.sha256
-          retention-days: 14
+      - name: Upload NexTv trailer test 04 to Cloudflare R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_04.apk \
+            --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_04.apk.sha256" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_04.apk.sha256 \
+            --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "Uploaded NexTv_3.5.0_teste_04.apk to R2 releases."
