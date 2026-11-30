@@ -44,11 +44,12 @@ public final class TrailerDiagnostics {
                 }
             });
             installed = true;
-            write("INFO", "Diagnostics installed; device=" + Build.MODEL, null);
+            write("INFO", "Diagnostics installed; device=" + Build.MODEL
+                    + "; privateLog=" + logFile.getAbsolutePath(), null);
         }
     }
 
-    /** Best-effort early installation before Compose invokes the AndroidView factory. */
+    /** Install as soon as the bridge class is entered, before Compose creates any native views. */
     public static void installFromRuntime() {
         if (installed) return;
         try {
@@ -75,51 +76,49 @@ public final class TrailerDiagnostics {
         write("ERROR", message, error);
     }
 
-    private static Uri getPublicLogUri(Context context) {
-        if (Build.VERSION.SDK_INT < 29) return null;
-        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        String saved = prefs.getString(PUBLIC_URI, null);
-        if (saved != null) {
-            Uri existing = Uri.parse(saved);
-            try (OutputStream ignored = context.getContentResolver().openOutputStream(existing, "wa")) {
-                if (ignored != null) return existing;
-            } catch (Exception staleUri) {
-                prefs.edit().remove(PUBLIC_URI).apply();
-            }
-        }
-
+    private static Uri createPublicLogUri(Context context) {
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, LOG_NAME);
         values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
         values.put(MediaStore.MediaColumns.RELATIVE_PATH,
                 Environment.DIRECTORY_DOCUMENTS + "/Nextv");
-        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-        Uri collection = MediaStore.Files.getContentUri("external");
-        Uri created = context.getContentResolver().insert(collection, values);
-        if (created == null) return null;
-        prefs.edit().putString(PUBLIC_URI, created.toString()).apply();
-        try {
-            ContentValues ready = new ContentValues();
-            ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-            context.getContentResolver().update(created, ready, null, null);
-        } catch (Exception ignored) {}
+        Uri created = context.getContentResolver().insert(
+                MediaStore.Files.getContentUri("external"), values);
+        if (created == null && Build.VERSION.SDK_INT >= 29) {
+            // Some Fire OS MediaStore builds expose public documents through Downloads only.
+            created = context.getContentResolver().insert(
+                    MediaStore.Downloads.getContentUri("external"), values);
+        }
+        if (created != null) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(PUBLIC_URI, created.toString()).apply();
+        }
         return created;
     }
 
     private static void writePublic(String line) {
         Context context = appContext;
         if (context == null || Build.VERSION.SDK_INT < 29) return;
-        try {
-            Uri uri = getPublicLogUri(context);
-            if (uri == null) return;
-            try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wa")) {
-                if (out != null) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Uri uri = null;
+        String saved = prefs.getString(PUBLIC_URI, null);
+        if (saved != null) uri = Uri.parse(saved);
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                if (uri == null) uri = createPublicLogUri(context);
+                if (uri == null) throw new IllegalStateException("MediaStore did not create Documents log");
+                try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wa")) {
+                    if (out == null) throw new IllegalStateException("MediaStore returned a null log stream");
                     out.write(line.getBytes("UTF-8"));
                     out.flush();
                 }
+                return;
+            } catch (Exception error) {
+                Log.e("NexTvTrailer", "Public log write attempt " + (attempt + 1) + " failed", error);
+                prefs.edit().remove(PUBLIC_URI).apply();
+                uri = null;
             }
-        } catch (Exception error) {
-            Log.e("NexTvTrailer", "Could not mirror log to Documents/Nextv", error);
         }
     }
 
