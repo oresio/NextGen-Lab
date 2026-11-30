@@ -442,3 +442,14 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Criada classe `TrailerDiagnostics`, que grava eventos e stack traces de exceções fatais em `NexTv_trailer_debug.log` na pasta externa privada da aplicação (fallback para filesDir), preservando o handler de exceções anterior.
 - Workflow `nextv-3.5.0-trailer-test01.yml` atualizado para produzir `NexTv_3.5.0_teste_03`, aplicar os dois patches e compilar `TrailerDiagnostics.java`.
 - Estado: build `teste_03` em validação. A causa exata do fecho ao abrir detalhes ainda não está confirmada sem stack trace; não declarar resolvido até a APK compilar e o utilizador validar no Fire TV.
+
+
+
+### Diagnóstico acessível em Documents/Nextv — 2026-11-30
+- O utilizador confirmou que o Fire OS restringe o acesso à pasta `Android/data`; foi pedido que o log fique disponível automaticamente na pasta pública `Documents/Nextv`.
+- `TrailerDiagnostics.java` foi atualizado para manter a cópia privada existente e espelhar cada entrada do log para `Documents/Nextv/NexTv_trailer_debug.log` através do MediaStore, usando `Environment.DIRECTORY_DOCUMENTS` e `RELATIVE_PATH`. A pasta `Nextv` e o ficheiro são criados automaticamente, sem pedir acesso direto a `Android/data`.
+- O URI MediaStore é guardado em SharedPreferences para reutilização; se ficar inválido, o código tenta criar novamente o registo.
+- O utilizador esclareceu que o nome físico da pasta Android é `Documents`; `Environment.DIRECTORY_DOCUMENTS` já resolve para esse nome, independentemente do idioma apresentado pelo gestor de ficheiros.
+- Commit do código de diagnóstico: `7eb5c8db49fa2daa17c682a3241528338f967337`.
+- Workflow atualizado para gerar `NexTv_3.5.0_teste_05` e publicar a APK na R2 e numa GitHub Release: commit `f6296413bf6964ad7de92423dfaee246b7fc196f`.
+- Ainda falta confirmar a execução do workflow, obter a APK e testar no Fire TV se o ficheiro é criado e atualizado em `/storage/emulated/0/Documents/Nextv/NexTv_trailer_debug.log`. Não declarar o acesso público validado até esse teste.
