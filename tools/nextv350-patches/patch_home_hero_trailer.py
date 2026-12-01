@@ -38,10 +38,10 @@ if register_call not in method:
     src = src[:start] + method + src[end:]
     tc.write_text(src, encoding="utf-8")
 
-# Keep the original Coil backdrop instruction intact, then add a transparent
-# AndroidView over the same backdrop bounds. The original Coil artwork remains
-# the single source of backdrop pixels; Compose clearlogo and metadata are
-# still emitted later in the original ScaffoldBackground method.
+# Replace the original Coil backdrop node in-place with one native view that
+# paints the same backdrop image and the trailer in the exact same Compose slot.
+# This keeps the original layout's measured height and leaves clearlogo siblings
+# untouched; no second Compose child is appended.
 src = wc.read_text(encoding="utf-8")
 sig = ".method public static final f(Landroidx/compose/ui/e;Ltc/j;Ltc/j$c;Lh0/l;II)V"
 start = src.find(sig)
@@ -55,20 +55,18 @@ if hero_call not in method:
         raise SystemExit("Unexpected ScaffoldBackground local-register layout")
     method = method.replace(".locals 39", ".locals 43", 1)
     import re
-    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v32\}, Lf5/u;->a\(.*?\)V"
+    pattern = r"(?m)^    invoke-static/range \\{v13 \\.\\. v32\\}, Lf5/u;->a\\(.*?\\)V"
     match = re.search(pattern, method, re.DOTALL)
     if not match:
         raise SystemExit("Could not locate complete original Coil backdrop instruction")
-    original_coil = match.group(0)
     hero = (
-        "\n"
-        "    move-object/from16 v39, p1\n"
-        "    move-object/from16 v40, p2\n"
-        "    move-object/from16 v41, v15\n"
-        "    move-object/from16 v42, v5\n"
+        "    move-object/from16 v39, p1\\n"
+        "    move-object/from16 v40, p2\\n"
+        "    move-object/from16 v41, v15\\n"
+        "    move-object/from16 v42, v5\\n"
         "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
-    method = method[:match.end()] + hero + method[match.end():]
+    method = method[:match.start()] + hero + method[match.end():]
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
@@ -76,12 +74,10 @@ patched = wc.read_text(encoding="utf-8")
 method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
 if patched_method.count(hero_call) != 1:
-    raise SystemExit("Expected exactly one transparent hero overlay in ScaffoldBackground")
-if "Lf5/u;->a(" not in patched_method:
-    raise SystemExit("Original Coil backdrop call was removed")
-if patched_method.find(hero_call) < patched_method.find("Lf5/u;->a("):
-    raise SystemExit("Hero overlay must be inserted after the original Coil backdrop")
+    raise SystemExit("Expected exactly one in-place hero backdrop node")
+if "Lf5/u;->a(" in patched_method:
+    raise SystemExit("Original Coil node must be replaced, not duplicated")
 if "Lx/k;->a(" in patched_method and patched_method.find(hero_call) > patched_method.find("Lx/k;->a("):
-    raise SystemExit("Hero overlay must remain before clearlogo/metadata overlay composition")
+    raise SystemExit("Hero backdrop must remain before clearlogo/metadata composition")
 
 print("Preserved original Coil backdrop and inserted transparent hero layer before clearlogo/metadata.")
