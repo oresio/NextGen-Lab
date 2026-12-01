@@ -453,3 +453,65 @@ Atualizar este ficheiro no fim de cada etapa relevante: execução/workflow, cla
 - Commit do código de diagnóstico: `7eb5c8db49fa2daa17c682a3241528338f967337`.
 - Workflow atualizado para gerar `NexTv_3.5.0_teste_05` e publicar a APK na R2 e numa GitHub Release: commit `f6296413bf6964ad7de92423dfaee246b7fc196f`.
 - Ainda falta confirmar a execução do workflow, obter a APK e testar no Fire TV se o ficheiro é criado e atualizado em `/storage/emulated/0/Documents/Nextv/NexTv_trailer_debug.log`. Não declarar o acesso público validado até esse teste.
+
+
+## Alteração de âmbito — 2026-12-01: trailers nos ecrãs principais
+
+O utilizador alterou explicitamente o destino da funcionalidade. Esta decisão substitui as instruções históricas anteriores que colocavam o trailer nos detalhes.
+
+### Âmbito atual obrigatório
+- **Início:** trailer no banner/destaque principal.
+- **Filmes:** trailer no banner/destaque do ecrã de filmes.
+- **Séries:** trailer no banner/destaque do ecrã de séries.
+- **Detalhes de filmes/séries:** não incluir trailer. Não aplicar qualquer patch em `Kb/k`, `VodDetailsScreen.LoadedContent` ou no banner dos detalhes.
+- Manter o layout e a navegação da NexTv 3.5.0. O patch de navegação por foco que foi validado pelo utilizador deve continuar aplicado.
+- Requisitos de reprodução mantêm-se: Fire TV autoplay após 5 s com som; telemóvel sem autoplay; imagem de backdrop fica até à primeira frame; troca de item cancela extração e liberta o player anterior; preferência para ativar/desativar trailers.
+
+### Sidstuga — auditoria dos DEX originais concluída
+- Novo workflow: `.github/workflows/sidstuga-trailer-smali.yml`.
+- Commit do workflow: `e8d6f22e4bf2eea15cf74fe131c3bb48afb74ea9`.
+- Run: `46557583103`, concluído com sucesso.
+- Job: `142336447850`, todos os passos concluídos com sucesso.
+- Artifact: `sidstuga-trailer-smali-audit`, ID `15444043266`, 59.512.153 bytes (ZIP externo; contém ZIP de relatório interno).
+- O workflow descarregou o ZIP original de R2 `sources/nextv/3.5.0/sidstuga-firetv.zip`, desmontou os dois DEX originais com baksmali e executou JADX.
+- Foram gerados 14.687 ficheiros Smali e identificados 47 ficheiros com referências de trailer.
+- O método `InAppYouTubeExtractor.extractPlaybackSourceInternal(...)`, que o JADX não conseguia reconstruir, está integralmente presente no Smali original. O corpo contém a lógica de vários clientes YouTube, validação de `playabilityStatus`, leitura de `streamingData`, análise de `formats` e `adaptiveFormats`, seleção de vídeo/áudio, candidatos HLS e progressive, teste de alcançabilidade e cache.
+- `TrailerPlaybackSource` contém `videoUrl` obrigatório e `audioUrl` opcional.
+- `YoutubeChunkedDataSourceFactory` lê streams YouTube por segmentos HTTP range (10 MiB por segmento).
+- O composable Sidstuga `d55.l(...)` é o player inline reutilizável do hero/banner. Usa o ID de trailer do item selecionado, cria/reutiliza ExoPlayer separado, faz crossfade `trailerCrossDissolveAlpha` (480 ms), e só revela o vídeo depois da primeira frame através de `c43.g(...)` / `trailerFirstFrameAlpha` (300 ms).
+- A coroutine `an3` chama `extractPlaybackSource(..., 1080, true, "rail-hero", true, ...)`; ao mudar o ID do item, a composição atualiza a extração e o estado de reprodução. O player fica sem controlos.
+- As referências a `d55.l` aparecem em vários chamadores de conteúdo/rails, incluindo `um3`, `cu7`, `yv5` e `vfa`. A integração Sidstuga confirma que o player é uma camada do hero, não uma secção de detalhes.
+- O código Java descompilado é útil para compreender o fluxo de UI; para o extractor, usar o Smali original como fonte de verdade.
+
+### Compatibilidade Media3 — diferença que impede cópia direta
+- NexTv 3.5.0 contém Media3 **1.6.1** (confirmado em `androidx/media3/exoplayer/h.smali`).
+- Sidstuga contém Media3 **1.11.1** (confirmado nas classes ExoPlayer, por exemplo `sw2.smali`).
+- Não copiar classes Media3 da Sidstuga nem substituir a biblioteca da NexTv. O player deve ser implementado sobre o Media3 1.6.1 já incluído na NexTv.
+- Também não importar cegamente todas as classes obfuscadas do extractor Sidstuga: muitos descritores pertencem a bibliotecas e dependências internas da Sidstuga e podem colidir com classes NexTv. Portar a lógica do extractor para código próprio e APIs disponíveis na NexTv, preservando o algoritmo e os comportamentos úteis.
+
+### NexTv — estado de localização do UI
+- `xb/g.g(...)` é o wrapper `HomeScreen.kt:16`, que cria o presenter/navigator `vc/f`; não é o próprio banner.
+- `Ab/g.g(...)` é o wrapper `VodScreen.kt:16`, que recebe o tipo `md/j` (`Movie` ou `Series`) e encaminha para `vc/i`; não é o próprio banner.
+- O primeiro alvo de imagem anteriormente identificado, `Kb/k`, é exclusivamente o detalhe VOD e está agora fora do âmbito.
+- A pesquisa das chamadas Coil na NexTv não revelou um banner Home/Movies/Series no mesmo caminho; a lista de chamadas Coil está sobretudo em cartões, previews e detalhes. É necessário identificar o composable visual correto através da decompilação completa do código NexTv, sem inferir que `xb/g` ou `Ab/g` são o banner.
+- Workflow de análise NexTv atualizado para procurar `Hero`, `Banner`, `Carousel`, `Featured`, `Spotlight`, `youtube_trailer_id`, `HomeScreen` e `VodScreen`: `.github/workflows/nextv-3.5.0-analysis.yml`.
+- Commit: `75a53ddbf6f0cfb2e702216e2fd02a66037b396c`.
+- Run: `46558986154`, estava em execução na última consulta. Obter o artifact `nextv-3.5.0-analysis` quando terminar e mapear os componentes visuais reais de Início, Filmes e Séries.
+
+### Próximos passos — não saltar etapas
+1. Obter e analisar o artifact do run `46558986154`; localizar os composables que desenham o banner real de Início e o banner/hero partilhado pelos ecrãs Filmes/Séries.
+2. Confirmar se Filmes e Séries partilham o mesmo composable e identificar como cada banner recebe o item destacado, backdrop, clearlogo e trailer ID.
+3. Portar o algoritmo Sidstuga do extractor para Java compatível com as dependências atuais da NexTv, incluindo streams adaptativos separados e HLS, sem copiar Media3 1.11.1 nem dependências obfuscadas cegamente.
+4. Implementar um componente de hero reutilizável, isolado do player VOD, ligado ao Media3 1.6.1 da NexTv; só depois ligar o componente aos três ecrãs.
+5. Remover qualquer integração de trailer dos detalhes; não modificar o layout do detalhe nem introduzir um item na sua LazyColumn.
+6. Compilar uma APK com a numeração sequencial `NexTv_3.5.0_teste_08` (ou seguinte se o número tiver sido usado), validar assinatura/instalação e só declarar concluído depois do teste Fire TV.
+
+### Estado atual
+- [x] Âmbito alterado para Início, Filmes e Séries; detalhes excluídos.
+- [x] Recuperado o método extractor Sidstuga a partir dos DEX originais.
+- [x] Confirmada a arquitetura de player inline hero Sidstuga.
+- [x] Confirmada diferença Media3 1.6.1 (NexTv) vs 1.11.1 (Sidstuga).
+- [ ] Identificar os composables de banner reais da NexTv para os três ecrãs.
+- [ ] Portar extractor e player para APIs NexTv.
+- [ ] Integrar e compilar APK de teste.
+- [ ] Validar no Fire TV.
