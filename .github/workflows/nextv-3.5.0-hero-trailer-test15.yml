@@ -1,9 +1,9 @@
 on:
   push:
     paths:
-      - '.github/workflows/nextv-3.5.0-hero-trailer-test16.yml'
+      - '.github/workflows/nextv-3.5.0-hero-trailer-test15.yml'
       - 'tools/nextv350-patches/patch_home_hero_trailer.py'
-      - 'tools/nextv350-patches/      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
   workflow_dispatch:
 
 permissions:
@@ -100,7 +100,7 @@ jobs:
           unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk" | grep 'classes6.dex'
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk.sha256"
 
-      - name: Upload NexTv hero test 15 to Cloudflare R2
+      - name: Upload NexTv hero test 16 to Cloudflare R2
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -124,12 +124,12 @@ jobs:
           tag="nextv-3.5.0-teste-16"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 16 - hero trailers" \
-              --notes "Teste 15: resolve primeiro o trailer pela API TMDB usando o ID e a chave já existentes na NexTv; prioriza pt-PT, pt-BR e en-US, com o YouTube como origem de reprodução e fallback para o ID antigo. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
+              --notes "Teste 16: repõe as dimensões e posições originais do clearlogo, sinopse e metadados. O vídeo fica alinhado à direita, sem alterar a composição original do banner. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk.sha256" --clobber
           else
             gh release create "$tag" \
               "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk" \
               "$RUNNER_TEMP/NexTv_3.5.0_teste_16.apk.sha256" \
               --title "NexTv 3.5.0 teste 16 - hero trailers" \
-              --notes "Teste 15: resolve primeiro o trailer pela API TMDB usando o ID e a chave já existentes na NexTv; prioriza pt-PT, pt-BR e en-US, com o YouTube como origem de reprodução e fallback para o ID antigo. Aumenta apenas os limites disponíveis ao clearlogo, preservando proporção e posição. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
+              --notes "Teste 16: repõe as dimensões e posições originais do clearlogo, sinopse e metadados. O vídeo fica alinhado à direita, sem alterar a composição original do banner. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
           fi
