@@ -54,7 +54,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         TrailerDiagnostics.install(context);
         setClipChildren(true);
         setClipToPadding(true);
-        setBackgroundColor(Color.BLACK);
+        setBackgroundColor(Color.TRANSPARENT);
         setFocusable(false);
         setFocusableInTouchMode(false);
         setClickable(false);
@@ -63,7 +63,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
 
         backdropView = new ImageView(context);
         backdropView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdropView.setBackgroundColor(Color.BLACK);
+        backdropView.setBackgroundColor(Color.TRANSPARENT);
         backdropView.setFocusable(false);
         backdropView.setClickable(false);
         addView(backdropView, new FrameLayout.LayoutParams(
