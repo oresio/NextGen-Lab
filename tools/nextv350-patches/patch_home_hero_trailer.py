@@ -55,15 +55,15 @@ if hero_call not in method:
         raise SystemExit("Unexpected ScaffoldBackground local-register layout")
     method = method.replace(".locals 39", ".locals 43", 1)
     import re
-    pattern = r"(?m)^    invoke-static/range \\{v13 \\.\\. v32\\}, Lf5/u;->a\\(.*?\\)V"
+    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v32\}, Lf5/u;->a\(.*?\)V"
     match = re.search(pattern, method, re.DOTALL)
     if not match:
         raise SystemExit("Could not locate complete original Coil backdrop instruction")
     hero = (
-        "    move-object/from16 v39, p1\\n"
-        "    move-object/from16 v40, p2\\n"
-        "    move-object/from16 v41, v15\\n"
-        "    move-object/from16 v42, v5\\n"
+        "    move-object/from16 v39, p1\n"
+        "    move-object/from16 v40, p2\n"
+        "    move-object/from16 v41, v15\n"
+        "    move-object/from16 v42, v5\n"
         "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
     method = method[:match.start()] + hero + method[match.end():]
@@ -80,4 +80,4 @@ if "Lf5/u;->a(" in patched_method:
 if "Lx/k;->a(" in patched_method and patched_method.find(hero_call) > patched_method.find("Lx/k;->a("):
     raise SystemExit("Hero backdrop must remain before clearlogo/metadata composition")
 
-print("Preserved original Coil backdrop and inserted transparent hero layer before clearlogo/metadata.")
+print("Replaced the original Coil backdrop in-place; clearlogo layout slot is preserved.")
