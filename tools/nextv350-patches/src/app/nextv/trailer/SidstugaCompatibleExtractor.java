@@ -292,6 +292,7 @@ public final class SidstugaCompatibleExtractor {
                 if (codec != 0) return codec;
                 int bitrate = Long.compare(a.bitrate, b.bitrate);
                 if (bitrate != 0) return bitrate;
+                if (a.hasN != b.hasN) return a.hasN ? -1 : 1;
                 return Integer.compare(b.priority, a.priority);
             }
         });
