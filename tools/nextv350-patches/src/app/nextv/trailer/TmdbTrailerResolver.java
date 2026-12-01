@@ -35,7 +35,7 @@ public final class TmdbTrailerResolver {
             }
 
             Object tmdbId = model.getClass().getMethod("Z").invoke(model);
-            if (tmdbId == null || !"Xc.r$Known".equals(tmdbId.getClass().getName())) {
+            if (tmdbId == null || !"Xc.r$b".equals(tmdbId.getClass().getName())) {
                 Log.i(TAG, "TMDB trailer: selected item has no known TMDB ID");
                 return null;
             }
