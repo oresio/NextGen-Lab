@@ -1,0 +1,32 @@
+name: NexTv 3.5.0 - Inspect Compose Box APIs
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-compose-box-inspect.yml'
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APKTool
+        run: curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Decode and inspect Compose Box
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          echo "===== BOX SCOPE / BOX CONTENT REFERENCES ====="
+          grep -R -n -E 'BoxScope|BoxKt|matchParentSize' "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -180 || true
+          echo "===== FOUNDATION LAYOUT CLASSES ====="
+          find "$RUNNER_TEMP/decoded"/smali* -path '*/androidx/compose/foundation/layout/*.smali' -print | sort
+          echo "===== COMPOSABLE FUNCTION3 SIGNATURES ====="
+          grep -R -n -E '^\.method public static.*Lkotlin/jvm/functions/Function3;Lh0/l;I\)V' "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout 2>/dev/null | head -120 || true
