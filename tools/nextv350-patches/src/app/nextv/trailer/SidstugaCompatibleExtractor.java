@@ -263,7 +263,7 @@ public final class SidstugaCompatibleExtractor {
         Collections.sort(usable, new Comparator<Candidate>() {
             @Override public int compare(Candidate a, Candidate b) {
                 int ca = heightClass(a.height, target), cb = heightClass(b.height, target);
-                if (ca != cb) return Integer.compare(cb, ca);
+                if (ca != cb) return Integer.compare(ca, cb);
                 int h = Integer.compare(Math.min(a.height, target), Math.min(b.height, target));
                 if (h != 0) return h;
                 int fps = Integer.compare(a.fps, b.fps);
@@ -280,7 +280,7 @@ public final class SidstugaCompatibleExtractor {
         if (candidates.isEmpty()) return null;
         Collections.sort(candidates, new Comparator<Candidate>() {
             @Override public int compare(Candidate a, Candidate b) {
-                int codec = Integer.compare(audioCodecRank(b.codecs), audioCodecRank(a.codecs));
+                int codec = Integer.compare(audioCodecRank(a.codecs), audioCodecRank(b.codecs));
                 if (codec != 0) return codec;
                 int bitrate = Long.compare(a.bitrate, b.bitrate);
                 if (bitrate != 0) return bitrate;
@@ -357,7 +357,7 @@ public final class SidstugaCompatibleExtractor {
         Collections.sort(variants, new Comparator<HlsVariant>() {
             @Override public int compare(HlsVariant a, HlsVariant b) {
                 int ca=heightClass(a.height,target), cb=heightClass(b.height,target);
-                if (ca!=cb) return Integer.compare(cb,ca);
+                if (ca!=cb) return Integer.compare(ca,cb);
                 int h=Integer.compare(Math.min(a.height,target),Math.min(b.height,target));
                 if (h!=0) return h;
                 return Long.compare(a.bandwidth,b.bandwidth);
