@@ -77,7 +77,7 @@ public final class TrailerCompose {
             boolean allowed = "tc.j$e$b".equals(screenClass);
             if ("tc.j$e$c".equals(screenClass)) {
                 Object group = screen.getClass().getMethod("b").invoke(screen);
-                allowed = Class.forName("p118fd.g").isInstance(group);
+                allowed = Class.forName("fd.g").isInstance(group);
             }
             if (!allowed) {
                 TrailerDiagnostics.log(null, "Hero trailer skipped for screen=" + screenClass);
