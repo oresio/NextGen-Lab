@@ -1,10 +1,4 @@
-name: NexTv 3.5.0 - Compile trailer prototype
-
 on:
-  push:
-    paths:
-      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
-      - '.github/workflows/nextv-3.5.0-trailer-prototype.yml'
   workflow_dispatch:
 
 permissions:
