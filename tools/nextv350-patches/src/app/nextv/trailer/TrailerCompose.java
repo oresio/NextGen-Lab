@@ -107,7 +107,14 @@ public final class TrailerCompose {
                     }
                     if (allowed) {
                         Object identifier = background.getClass().getMethod("a").invoke(background);
+                        TrailerDiagnostics.log(null, "Hero identifier class="
+                                + (identifier == null ? "null" : identifier.getClass().getName())
+                                + "; key=" + String.valueOf(identifier));
                         id = TrailerSelectionRegistry.find(identifier);
+                        if (id == null) {
+                            TrailerDiagnostics.log(null, "Hero registry miss; trying selected-content state lookup");
+                            id = videoId(state);
+                        }
                     }
                 }
             }
