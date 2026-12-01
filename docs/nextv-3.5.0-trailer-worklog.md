@@ -611,3 +611,24 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 
 - Implementada também a primeira portabilidade da sonda CDN Sidstuga em `SidstugaCompatibleExtractor`: `GET` com `Range: bytes=0-0`, timeouts curtos, aceitação de HTTP 200/206 e fallback sequencial entre candidatos ordenados para vídeo, áudio e progressive/muxed. O código regista no log o tipo/cliente/resolução e se o URL passou a sonda. Commit `8b4250dd3983041dc3cb11531c1267801829dce1`. Esta rotina reproduz o comportamento essencial de `sondarCandidato`/`resolveReachableUrl` do Sidstuga, sem importar as classes obfuscadas ou o OkHttp da outra APK.
 - A alteração do extractor disparou automaticamente nova execução do workflow teste 11 com o código atualizado: run `46737258249`. A execução inicial do teste 11 (run `46737134805`) e os workflows antigos também foram disparados pelos filtros de caminho que incluem o diretório Java; aguardar e validar apenas a execução mais recente do teste 11 antes de considerar o asset final.
+
+
+## NexTv 3.5.0 — TMDB trailer selection and clearlogo sizing (2026-12-01)
+
+### Implementação
+- O registo do banner deixou de guardar apenas o wrapper md/k$c com o ID YouTube. TrailerSelectionRegistry mantém agora o modelo VOD completo (md/c para filme, md/d para série), associado ao mesmo Identifier do ScaffoldBackground.
+- Criado TmdbTrailerResolver. Obtém o ID TMDB através de md/f.Z() e da variante conhecida Xc.r$b; obtém a chave API através do provider já existente na NexTv (ge.L.d()), sem inserir uma chave nova.
+- Consulta GET /3/movie/{id}/videos para filmes e GET /3/tv/{id}/videos para séries. Seleciona apenas resultados site=YouTube e type=Trailer, com prioridade pt-PT, pt-BR e en-US. O TMDB fornece a referência/chave; o vídeo continua alojado e reproduzido a partir do YouTube.
+- Se o TMDB não devolver um trailer, o fluxo usa como fallback o youtubeTrailer antigo do próprio modelo, quando disponível. A resolução TMDB corre em background; a troca de conteúdo invalida o pedido anterior e mantém o atraso de autoplay de 5 segundos no Fire TV. Telemóvel continua sem autoplay.
+- O patch do clearlogo foi identificado em wc/g.f (ScaffoldBackground): os limites Compose originais eram 60% de altura e 40% de largura. Aumentados para 85% e 65%, mantendo o mesmo slot, o padding de 48 dp/20 dp e a proporção de imagem (sem esticar).
+- A página de detalhes (Kb/k) não foi alterada. O patch de navegação por foco foi reaplicado.
+
+### Build NexTv_3.5.0_teste_15
+- Workflow: .github/workflows/nextv-3.5.0-hero-trailer-test15.yml.
+- Run final: 46768113282 — concluído com sucesso; patch Smali, compilação Java/D8, reconstrução APK, zipalign, assinatura, upload R2 e publicação GitHub Release concluídos.
+- APK: NexTv_3.5.0_teste_15.apk, 30.046.453 bytes.
+- SHA-256: 5e6c71ae43708f2f8732e5d40384d12cf344cf5a5505f3c3f9775e0ea2168002.
+- Certificado da chave de teste: 61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473.
+- R2: sources/nextv/releases/NexTv_3.5.0_teste_15.apk e respetivo .sha256.
+- GitHub Release: https://github.com/oresio/NextGen-Lab/releases/tag/nextv-3.5.0-teste-15
+- Estado funcional: build e assinatura validadas; ainda não instalada/testada pelo utilizador no Fire TV. Não declarar trailers TMDB ou dimensão do clearlogo aprovados até receber esse teste.
