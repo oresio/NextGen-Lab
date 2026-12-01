@@ -1,11 +1,5 @@
-name: NexTv 3.5.0 - Build focus navigation patch
-
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'tools/nextv350-patches/**'
-      - '.github/workflows/nextv-3.5.0-focus-patch.yml'
 
 permissions:
   contents: read
