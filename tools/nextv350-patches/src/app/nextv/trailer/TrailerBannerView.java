@@ -255,53 +255,68 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     private void startPlayback(final int token) {
         if (released || token != generation || !surfaceReady || resolvedSource == null || player != null) return;
         try {
-            Class<?> builderClass = Class.forName("androidx.media3.exoplayer.ExoPlayer$b");
-            Constructor<?> constructor = builderClass.getConstructor(Context.class);
-            Object builder = constructor.newInstance(getContext());
-            player = builderClass.getMethod("h").invoke(builder);
+            // Use the stable public Media3 API names. The previous implementation
+            // used obfuscated Sidstuga class/method names (C2.B, C2.t, W2.*),
+            // which do not exist in the NexTv APK and silently prevented playback.
+            Class<?> builderClass = Class.forName("androidx.media3.exoplayer.ExoPlayer$Builder");
+            Object builder = builderClass.getConstructor(Context.class).newInstance(getContext());
+            player = builderClass.getMethod("build").invoke(builder);
 
             Class<?> playerClass = Class.forName("androidx.media3.exoplayer.ExoPlayer");
-            Class<?> playerApi = Class.forName("C2.B");
             if (videoSurface == null) throw new IllegalStateException("Video surface is not ready");
-            player.getClass().getMethod("f2", Object.class).invoke(player, videoSurface);
-            Class<?> mediaItemClass = Class.forName("C2.t");
-            Object videoItem = mediaItemClass.getMethod("b", String.class)
+            playerClass.getMethod("setVideoSurface", Surface.class).invoke(player, videoSurface);
+
+            Class<?> mediaItemClass = Class.forName("androidx.media3.common.MediaItem");
+            Object videoItem = mediaItemClass.getMethod("fromUri", String.class)
                     .invoke(null, resolvedSource.videoUrl);
+
+            // Configure a real HTTP data source with a browser-like UA. YouTube
+            // googlevideo URLs can reject generic/default client headers.
+            Class<?> httpFactoryClass = Class.forName("androidx.media3.datasource.DefaultHttpDataSource$Factory");
+            Object httpFactory = httpFactoryClass.getConstructor().newInstance();
+            httpFactoryClass.getMethod("setUserAgent", String.class).invoke(httpFactory,
+                    "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 Chrome/133.0.0.0 Safari/537.36");
+
+            Class<?> dataSourceFactoryClass = Class.forName("androidx.media3.datasource.DataSource$Factory");
+            Class<?> defaultDataSourceFactoryClass = Class.forName("androidx.media3.datasource.DefaultDataSource$Factory");
+            Object dataSourceFactory = defaultDataSourceFactoryClass
+                    .getConstructor(Context.class, dataSourceFactoryClass)
+                    .newInstance(getContext(), httpFactory);
+
+            Class<?> mediaSourceFactoryClass = Class.forName("androidx.media3.exoplayer.source.DefaultMediaSourceFactory");
+            Object mediaSourceFactory = mediaSourceFactoryClass
+                    .getConstructor(dataSourceFactoryClass).newInstance(dataSourceFactory);
+
             if (resolvedSource.hasSeparateAudio()) {
-                Class<?> factoryClass = Class.forName("W2.r");
-                Object factory = factoryClass.getConstructor(Context.class).newInstance(getContext());
-                Method createSource = factoryClass.getMethod("e", mediaItemClass);
-                Class<?> mediaSourceClass = Class.forName("W2.D");
-                Object videoSource = createSource.invoke(factory, videoItem);
-                Object audioItem = mediaItemClass.getMethod("b", String.class)
+                Class<?> mediaSourceClass = Class.forName("androidx.media3.exoplayer.source.MediaSource");
+                Method createSource = mediaSourceFactoryClass.getMethod("createMediaSource", mediaItemClass);
+                Object videoSource = createSource.invoke(mediaSourceFactory, videoItem);
+                Object audioItem = mediaItemClass.getMethod("fromUri", String.class)
                         .invoke(null, resolvedSource.audioUrl);
-                Object audioSource = createSource.invoke(factory, audioItem);
+                Object audioSource = createSource.invoke(mediaSourceFactory, audioItem);
                 Object sourceArray = Array.newInstance(mediaSourceClass, 2);
                 Array.set(sourceArray, 0, videoSource);
                 Array.set(sourceArray, 1, audioSource);
-                Class<?> mergingClass = Class.forName("W2.P");
-                Object mergedSource = mergingClass.getConstructor(sourceArray.getClass())
-                        .newInstance(sourceArray);
-                player.getClass().getMethod("b", mediaSourceClass, long.class)
-                        .invoke(player, mergedSource, 0L);
-                TrailerDiagnostics.log(getContext(), "Separate video/audio sources merged");
+                Class<?> mergingClass = Class.forName("androidx.media3.exoplayer.source.MergingMediaSource");
+                Object mergedSource = mergingClass.getConstructor(sourceArray.getClass()).newInstance(sourceArray);
+                playerClass.getMethod("setMediaSource", mediaSourceClass).invoke(player, mergedSource);
+                TrailerDiagnostics.log(getContext(), "Separate video/audio sources merged with public Media3 API");
             } else {
-                java.util.List<Object> items = java.util.Collections.singletonList(videoItem);
-                playerApi.getMethod("u", java.util.List.class, int.class, long.class)
-                        .invoke(player, items, 0, 0L);
+                playerClass.getMethod("setMediaItem", mediaItemClass).invoke(player, videoItem);
             }
+
             addFirstFrameListener(playerClass, token);
-            playerApi.getMethod("a").invoke(player);
-            TrailerDiagnostics.log(getContext(), "Trailer player prepared");
+            playerClass.getMethod("prepare").invoke(player);
+            TrailerDiagnostics.log(getContext(), "Media3 player prepared; api=public; version-compatible");
 
             long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
             main.postDelayed(new Runnable() {
                 @Override public void run() {
                     if (!released && token == generation && player != null) {
                         try {
-                            Class<?> api = Class.forName("C2.B");
-                            api.getMethod("w", boolean.class).invoke(player, true);
-                            TrailerDiagnostics.log(getContext(), "Trailer playback started");
+                            Class<?> api = Class.forName("androidx.media3.common.Player");
+                            api.getMethod("setPlayWhenReady", boolean.class).invoke(player, true);
+                            TrailerDiagnostics.log(getContext(), "Trailer playback started after " + delay + "ms");
                         } catch (Throwable error) {
                             TrailerDiagnostics.error(getContext(), "Could not start trailer", error);
                         }
@@ -309,29 +324,30 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
                 }
             }, delay);
         } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "Could not create inline player", error);
+            TrailerDiagnostics.error(getContext(), "Could not create inline player using public Media3 API", error);
             releasePlayer();
         }
     }
 
     private void addFirstFrameListener(Class<?> playerClass, final int token) {
         try {
-            final Class<?> analytics = Class.forName("L2.b");
-            Object listener = Proxy.newProxyInstance(analytics.getClassLoader(),
-                    new Class<?>[] { analytics }, new InvocationHandler() {
+            final Class<?> videoListener = Class.forName("androidx.media3.common.VideoListener");
+            Object listener = Proxy.newProxyInstance(videoListener.getClassLoader(),
+                    new Class<?>[] { videoListener }, new InvocationHandler() {
                         @Override public Object invoke(Object proxy, Method method, Object[] args) {
                             if (method.getDeclaringClass() == Object.class) {
                                 if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
                                 if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
-                                if ("toString".equals(method.getName())) return "NexTvTrailerAnalyticsListener";
+                                if ("toString".equals(method.getName())) return "NexTvTrailerVideoListener";
                             }
-                            if ("N".equals(method.getName())) fadeFirstFrame(token);
+                            if ("onRenderedFirstFrame".equals(method.getName())) fadeFirstFrame(token);
                             return null;
                         }
                     });
-            playerClass.getMethod("L", analytics).invoke(player, listener);
+            playerClass.getMethod("addVideoListener", videoListener).invoke(player, listener);
+            TrailerDiagnostics.log(getContext(), "Media3 VideoListener attached");
         } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "Could not attach first-frame listener", error);
+            TrailerDiagnostics.error(getContext(), "Could not attach Media3 first-frame listener", error);
         }
     }
 
@@ -352,10 +368,11 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         if (old == null) return;
         try {
             Class<?> playerClass = Class.forName("androidx.media3.exoplayer.ExoPlayer");
-            Class<?> playerApi = Class.forName("C2.B");
-            try { playerApi.getMethod("stop").invoke(old); } catch (Throwable ignored) {}
-            try { old.getClass().getMethod("f2", Object.class).invoke(old, (Object) null); } catch (Throwable ignored) {}
+            try { playerClass.getMethod("setVideoSurface", Surface.class).invoke(old, (Object) null); }
+            catch (Throwable ignored) {}
+            try { playerClass.getMethod("stop").invoke(old); } catch (Throwable ignored) {}
             try { playerClass.getMethod("release").invoke(old); } catch (Throwable ignored) {}
+            TrailerDiagnostics.log(getContext(), "Media3 player released");
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "Player release failed", error);
         }
