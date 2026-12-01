@@ -40,7 +40,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     private Object player;
     private String videoId;
     private String backdropUrl;
-    private String resolvedSource;
+    private TrailerPlaybackSourceV2 resolvedSource;
     private int generation;
     private int imageGeneration;
     private boolean surfaceReady;
