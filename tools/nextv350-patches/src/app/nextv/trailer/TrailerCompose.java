@@ -122,9 +122,9 @@ public final class TrailerCompose {
                     TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, id);
                     return view;
                 } catch (Throwable error) {
-                    TrailerDiagnostics.error(null, "Backdrop factory failed", error);
-                    Log.e("NexTvTrailer", "Backdrop factory failed", error);
-                    throw error;
+                    TrailerDiagnostics.error(null, "Backdrop factory failed; keeping scaffold alive", error);
+                    Log.e("NexTvTrailer", "Backdrop factory failed; keeping scaffold alive", error);
+                    return new android.widget.FrameLayout((Context) args[0]);
                 }
             }
         });
@@ -135,8 +135,13 @@ public final class TrailerCompose {
             @Override public Object run(Object[] args) {
                 if (args[0] instanceof TrailerBannerView) {
                     TrailerBannerView view = (TrailerBannerView) args[0];
-                    view.setBackdrop(imageUrl);
-                    view.setVideoId(id);
+                    try {
+                        view.setBackdrop(imageUrl);
+                        view.setVideoId(id);
+                    } catch (Throwable error) {
+                        TrailerDiagnostics.error(view.getContext(), "Backdrop update failed", error);
+                        Log.e("NexTvTrailer", "Backdrop update failed", error);
+                    }
                 }
                 return unit();
             }
