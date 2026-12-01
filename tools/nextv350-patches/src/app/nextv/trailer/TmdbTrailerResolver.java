@@ -47,7 +47,7 @@ public final class TmdbTrailerResolver {
             if (cached != null) return cached;
 
             // Reuse NexTv's own injected TMDB API key; never embed a second key.
-            Object keyValue = Class.forName("p139ge.L").getMethod("d").invoke(null);
+            Object keyValue = Class.forName("ge.L").getMethod("d").invoke(null);
             if (!(keyValue instanceof String) || ((String) keyValue).length() == 0) {
                 Log.e(TAG, "TMDB trailer: NexTv API key provider returned no key");
                 return null;
@@ -123,7 +123,8 @@ public final class TmdbTrailerResolver {
             String iso = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
             String region = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
             if (!language.equals(iso)) continue;
-            if (country.length() > 0 && region.length() > 0 && !country.equals(region)) continue;
+            if (!"en".equals(language) && country.length() > 0 && region.length() > 0
+                    && !country.equals(region)) continue;
 
             int score = 0;
             if (country.equals(region)) score += 1000;
