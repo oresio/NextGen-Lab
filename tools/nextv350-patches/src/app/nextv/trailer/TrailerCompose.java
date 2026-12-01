@@ -69,6 +69,8 @@ public final class TrailerCompose {
     /** Adds the trailer as the first child of the main-screen scaffold background. */
     public static void hero(final Object state, final Object background,
                             final Object modifier, final Object composer) {
+        TrailerDiagnostics.installFromRuntime();
+        TrailerDiagnostics.log(null, "Main-screen hero bridge entered");
         try {
             if (state == null || background == null) return;
             Object screen = state.getClass().getMethod("j").invoke(state);
