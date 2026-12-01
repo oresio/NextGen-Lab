@@ -41,6 +41,9 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     private Object player;
     private String videoId;
     private String backdropUrl;
+    private Object contentModel;
+    private String fallbackVideoId;
+    private String contentKey;
     private TrailerPlaybackSourceV2 resolvedSource;
     private int generation;
     private int imageGeneration;
@@ -80,7 +83,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         addView(textureView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        TrailerDiagnostics.log(context, "Backdrop view created; videoId=" + safe(id)
+        TrailerDiagnostics.log(context, "Backdrop view created; fallbackVideoId=" + safe(fallbackId)
                 + "; image=" + (imageUrl == null ? "null" : "present"));
         setBackdrop(imageUrl);
         setContentModel(model, fallbackId);
