@@ -2,6 +2,11 @@ name: NexTv 3.5.0 - Hero trailers test 12 (preserve clearlogo)
 # Build starts from the original APK; the backdrop Coil call remains unchanged.
 
 on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-hero-trailer-test12.yml'
+      - 'tools/nextv350-patches/patch_home_hero_trailer.py'
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
   workflow_dispatch:
 
 permissions:
