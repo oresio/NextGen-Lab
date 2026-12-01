@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch the real NexTv 3.5.0 main-screen hero background, not VOD details."""
+"""Patch the shared NexTv 3.5.0 scaffold backdrop used by Home, Movies and Series."""
 from pathlib import Path
 import sys
 
@@ -12,6 +12,7 @@ wc = root / "smali" / "wc" / "g.smali"
 if not tc.exists() or not wc.exists():
     raise SystemExit("Required NexTv 3.5.0 Smali files were not found")
 
+# The selected VOD model and its identifier are available together here.
 src = tc.read_text(encoding="utf-8")
 sig = ".method public final d(Lmd/f;Lxf/e;)Ljava/lang/Object;"
 start = src.find(sig)
@@ -35,6 +36,7 @@ if marker not in method:
     src = src[:start] + method + src[end:]
     tc.write_text(src, encoding="utf-8")
 
+# Replace only the original backdrop Crossfade at the same layout position.
 src = wc.read_text(encoding="utf-8")
 sig = ".method public static final f(Landroidx/compose/ui/e;Ltc/j;Ltc/j$c;Lh0/l;II)V"
 start = src.find(sig)
@@ -42,32 +44,23 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
-if ".locals 39" not in method:
-    raise SystemExit("Unexpected ScaffoldBackground local-register layout")
-method = method.replace(".locals 39", ".locals 43", 1)
 marker = "Lapp/nextv/trailer/TrailerCompose;->hero"
 if marker not in method:
-    anchor = (
-        "    invoke-static {v12, v3, v5}, Lh0/I1;->c(Lh0/l;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V\n"
-        "\n"
-        "    .line 44\n"
-        "    sget-object v3, Landroidx/compose/foundation/layout/b;->a:Landroidx/compose/foundation/layout/b;"
-    )
+    if ".locals 39" not in method:
+        raise SystemExit("Unexpected ScaffoldBackground local-register layout")
+    method = method.replace(".locals 39", ".locals 43", 1)
+    anchor = "    invoke-static/range {v13 .. v20}, Lx/k;->a(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II)V"
     if anchor not in method:
-        raise SystemExit("Could not locate first-child insertion point in ScaffoldBackground")
+        raise SystemExit("Could not locate original backdrop Crossfade call")
     replacement = (
-        "    invoke-static {v12, v3, v5}, Lh0/I1;->c(Lh0/l;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V\n"
         "    move-object/from16 v39, p1\n"
         "    move-object/from16 v40, p2\n"
-        "    move-object v41, v3\n"
-        "    move-object v42, v5\n"
-        "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V\n"
-        "\n"
-        "    .line 44\n"
-        "    sget-object v3, Landroidx/compose/foundation/layout/b;->a:Landroidx/compose/foundation/layout/b;"
+        "    move-object/from16 v41, v14\n"
+        "    move-object/from16 v42, v5\n"
+        "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
     method = method.replace(anchor, replacement, 1)
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
-print("Patched focused VOD selection registry and ScaffoldBackground hero overlay.")
+print("Patched focused VOD trailer registry and replaced the shared scaffold backdrop with a hero video layer.")
