@@ -1,0 +1,129 @@
+name: NexTv 3.5.0 - Hero trailers Home Movies Series
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-hero-trailer-test09.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android and APK tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk awscli curl unzip zip python3
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
+          echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+
+      - name: Download and verify original NexTv 3.5.0
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/original.apk" | sha256sum -c -
+
+      - name: Decode original and apply focus plus hero patches
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/apply_focus_navigation.py "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/decoded"
+          test -f "$RUNNER_TEMP/decoded/smali/tc/j.smali"
+          test -f "$RUNNER_TEMP/decoded/smali/wc/g.smali"
+          grep -q 'TrailerSelectionRegistry;->register' "$RUNNER_TEMP/decoded/smali/tc/j.smali"
+          grep -q 'TrailerCompose;->hero' "$RUNNER_TEMP/decoded/smali/wc/g.smali"
+          if grep -q 'TrailerCompose;->backdrop' "$RUNNER_TEMP/decoded/smali/Kb/k.smali"; then
+            echo "::error::Unexpected trailer integration remains in VOD details."
+            exit 1
+          fi
+
+      - name: Compile trailer runtime and build classes6.dex
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trailer-classes" "$RUNNER_TEMP/trailer-dex"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
+            -d "$RUNNER_TEMP/trailer-classes" \
+            tools/nextv350-patches/src/app/nextv/trailer/*.java
+          d8 --min-api 28 --lib "$ANDROID_JAR" --output "$RUNNER_TEMP/trailer-dex" \
+            "$RUNNER_TEMP/trailer-classes"/app/nextv/trailer/*.class
+          test -s "$RUNNER_TEMP/trailer-dex/classes.dex"
+          cp "$RUNNER_TEMP/trailer-dex/classes.dex" "$RUNNER_TEMP/classes6.dex"
+          for name in TrailerCompose TrailerBannerView SidstugaCompatibleExtractor TrailerPlaybackSourceV2 TrailerSelectionRegistry; do
+            grep -a -q "app/nextv/trailer/$name" "$RUNNER_TEMP/classes6.dex"
+          done
+
+      - name: Rebuild, append classes6.dex, align and sign
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_09_unsigned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_09_unsigned.apk" classes6.dex)
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_09_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_09_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_09_aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk"
+          test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          echo "Project test certificate: $test_cert"
+          test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" >/dev/null
+          unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" | grep 'classes6.dex'
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk.sha256"
+
+      - name: Upload NexTv hero test 09 to Cloudflare R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_09.apk \
+            --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk.sha256" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_09.apk.sha256 \
+            --endpoint-url "$endpoint" --region auto --only-show-errors
+
+      - name: Publish hero test APK as a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="nextv-3.5.0-teste-09"
+          gh release create "$tag" \
+            "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" \
+            "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk.sha256" \
+            --title "NexTv 3.5.0 teste 09 - hero trailers" \
+            --notes "Primeiro teste da nova abordagem: trailer no fundo/banner principal dos ecrãs Início, Filmes e Séries, usando o estado do item focado. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
