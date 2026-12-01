@@ -110,7 +110,7 @@ public final class TrailerCompose {
                     composerClass, int.class, int.class);
             TrailerDiagnostics.log(null, "Invoking Compose AndroidView; trailerId="
                     + (id == null ? "null" : id));
-            render.invoke(null, factory(imageUrl, id), modifier, updater(imageUrl, id),
+            render.invoke(null, factory(imageUrl, null, id), modifier, updater(imageUrl, null, id),
                     composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
             TrailerDiagnostics.log(null, "Compose AndroidView invocation returned");
         } catch (Throwable error) {
