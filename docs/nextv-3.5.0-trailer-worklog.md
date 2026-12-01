@@ -515,3 +515,39 @@ O utilizador alterou explicitamente o destino da funcionalidade. Esta decisão s
 - [ ] Portar extractor e player para APIs NexTv.
 - [ ] Integrar e compilar APK de teste.
 - [ ] Validar no Fire TV.
+
+
+### NexTv — ponto real de integração do hero identificado
+
+A análise da decompilação completa (JADX) identificou finalmente o banner de fundo partilhado pelos ecrãs principais:
+
+- `p396tc/i.e(...)` é o `TvScaffold` usado pelos wrappers `HomeScreen` (`xb/g`) e `VodScreen` (`Ab/g`).
+- O `TvScaffold` chama `ScaffoldBackground`, método Smali `wc/g.f(Modifier, tc/j state, tc/j$c background, Composer, ...)`.
+- Este componente desenha o backdrop selecionado e mantém o clearlogo, sinopse e metadados sobrepostos. É o ponto certo para colocar o vídeo como primeira camada do mesmo Box, por baixo dos elementos existentes.
+- O estado de navegação `tc/j.j()` identifica Home através de `tc.j$e$b`; os ecrãs de catálogo usam `tc.j$e$c` cujo grupo é `fd.g` (`VodGroup`). A integração pode assim ser limitada a Home e a grupos VOD (Filmes/Séries), sem ativar em outros ecrãs.
+- O builder do fundo `tc/j.d(md/f, Continuation)` recebe o modelo VOD focado. `md/f.Q()` devolve o trailer YouTube (`md/k`), e `md/f.a()` devolve o identificador do item. Foi criada `TrailerSelectionRegistry` para associar esse identificador ao ID YouTube, sem alterar a classe Parcelable de background.
+- Novo patch `tools/nextv350-patches/patch_home_hero_trailer.py`:
+  1. Regista o trailer do item selecionado em `tc/j.d`.
+  2. Insere `TrailerCompose.hero(...)` como primeiro filho do Box em `wc/g.f`.
+  3. Não toca em `Kb/k` nem na LazyColumn dos detalhes.
+- Os pontos de inserção foram validados localmente contra os Smali originais; ambos os anchors foram encontrados e as chamadas foram inseridas nos métodos esperados.
+- A ponte `TrailerCompose.hero` só permite `Home` ou `VodGroup`; consulta o ID registado e o backdrop do item atual, e não cria AndroidView se o item não tiver trailer.
+
+### Extractor e player — primeira adaptação compilada
+
+- Criados `TrailerPlaybackSourceV2.java` e `SidstugaCompatibleExtractor.java`.
+- A versão adaptada usa vários perfis InnerTube (visionOS, Android e iOS), tenta formatos progressive/adaptive, seleciona vídeo H.264 até 1080p, seleciona áudio, e tem fallback para variantes HLS.
+- `TrailerPlaybackSourceV2` mantém `videoUrl` e `audioUrl` separados.
+- `TrailerBannerView` passou a chamar o novo extractor e, quando há áudio separado, constrói duas fontes Media3 e usa `W2.P` (MergingMediaSource) com o Media3 1.6.1 da NexTv. Para URLs muxed/HLS mantém uma única fonte.
+- A implementação não importa classes Media3 da Sidstuga. O player continua isolado do player VOD principal.
+- Workflow de compilação isolada `.github/workflows/nextv-3.5.0-trailer-prototype.yml` atualizado para compilar todos os Java do módulo.
+- Run de compilação: `46560563963`, job `142346655927`, conclusão **success**. O DEX gerado contém `SidstugaCompatibleExtractor`, `TrailerPlaybackSourceV2`, `TrailerSelectionRegistry` e a ponte de UI.
+- Esta compilação valida apenas a compilação Java/D8; ainda não valida a execução no Fire TV.
+
+### Próximo APK de teste
+
+- Workflow criado: `.github/workflows/nextv-3.5.0-hero-trailer-test09.yml`.
+- Nome previsto: `NexTv_3.5.0_teste_09.apk`.
+- O build aplica o patch de navegação por foco, o novo patch de hero, compila os helpers em `classes6.dex`, reconstrói e assina com o certificado habitual.
+- O teste verifica explicitamente que não existe patch `TrailerCompose.backdrop` em `Kb/k.smali`.
+- Ainda não considerar esta versão validada: é necessário que o workflow termine, que a APK seja instalada e que o utilizador teste os três ecrãs na Fire TV.
