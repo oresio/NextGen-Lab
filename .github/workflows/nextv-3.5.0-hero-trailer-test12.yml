@@ -1,4 +1,5 @@
 name: NexTv 3.5.0 - Hero trailers test 12 (preserve clearlogo)
+# Build starts from the original APK; the backdrop Coil call remains unchanged.
 
 on:
   workflow_dispatch:
