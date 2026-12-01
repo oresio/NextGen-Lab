@@ -128,7 +128,8 @@ public final class TrailerCompose {
             if (background == null) return;
             Object backdrop = background.getClass().getMethod("d0").invoke(background);
             String imageUrl = backdrop instanceof String ? (String) backdrop : null;
-            String id = null;
+            String fallbackId = null;
+            Object model = null;
             String screenClass = "unknown";
             if (state != null) {
                 Object screen = state.getClass().getMethod("j").invoke(state);
@@ -144,28 +145,30 @@ public final class TrailerCompose {
                         TrailerDiagnostics.log(null, "Hero identifier class="
                                 + (identifier == null ? "null" : identifier.getClass().getName())
                                 + "; key=" + String.valueOf(identifier));
-                        id = TrailerSelectionRegistry.find(identifier);
-                        if (id == null) {
-                            TrailerDiagnostics.log(null, "Hero registry miss; trying selected-content state lookup");
-                            id = videoId(state, identifier);
+                        model = TrailerSelectionRegistry.findModel(identifier);
+                        fallbackId = TrailerSelectionRegistry.find(identifier);
+                        if (model == null && fallbackId == null) {
+                            TrailerDiagnostics.log(null, "Hero registry miss; trying legacy selected-content state lookup");
+                            fallbackId = videoId(state, identifier);
                         }
                     }
                 }
             }
             TrailerDiagnostics.log(null, "Hero backdrop; screen=" + screenClass
-                    + "; trailer=" + (id == null ? "none" : id)
+                    + "; tmdbModel=" + (model == null ? "none" : model.getClass().getName())
+                    + "; fallbackTrailer=" + (fallbackId == null ? "none" : "present")
                     + "; backdrop=" + (imageUrl == null ? "null" : "present"));
             // Coil remains responsible for the original backdrop. This native
             // layer is transparent until the first video frame and therefore
             // cannot cover the original clearlogo, synopsis or metadata.
-            renderAndroidView(imageUrl, id, modifier, composer);
+            renderAndroidView(imageUrl, model, fallbackId, modifier, composer);
         } catch (Throwable error) {
             TrailerDiagnostics.error(null, "Could not resolve main-screen hero trailer", error);
             Log.e("NexTvTrailer", "Could not resolve main-screen hero trailer", error);
         }
     }
 
-    private static void renderAndroidView(String imageUrl, String id,
+    private static void renderAndroidView(String imageUrl, Object model, String fallbackId,
                                           Object modifier, Object composer) throws Exception {
         Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
         Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
@@ -173,29 +176,32 @@ public final class TrailerCompose {
         Class<?> androidView = Class.forName("u1.e");
         Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
                 composerClass, int.class, int.class);
-        FunctionPair pair = functions(imageUrl, id);
+        FunctionPair pair = functions(imageUrl, model, fallbackId);
         render.invoke(null, pair.factory, modifier, pair.updater,
                 composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
     }
 
-    private static FunctionPair functions(String imageUrl, String id) {
-        String key = String.valueOf(imageUrl) + "|" + String.valueOf(id);
+    private static FunctionPair functions(String imageUrl, Object model, String fallbackId) {
+        String modelKey = model == null ? "none"
+                : model.getClass().getName() + ":" + String.valueOf(model.hashCode());
+        String key = String.valueOf(imageUrl) + "|" + modelKey + "|" + String.valueOf(fallbackId);
         synchronized (FUNCTION_CACHE) {
             FunctionPair pair = FUNCTION_CACHE.get(key);
             if (pair == null) {
-                pair = new FunctionPair(factory(imageUrl, id), updater(imageUrl, id));
+                pair = new FunctionPair(factory(imageUrl, model, fallbackId),
+                        updater(imageUrl, model, fallbackId));
                 FUNCTION_CACHE.put(key, pair);
             }
             return pair;
         }
     }
 
-    private static Object factory(final String imageUrl, final String id) {
+    private static Object factory(final String imageUrl, final Object model, final String fallbackId) {
         return function(new Call() {
             @Override public Object run(Object[] args) {
                 try {
                     TrailerDiagnostics.log(null, "AndroidView factory invoked");
-                    TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, id);
+                    TrailerBannerView view = new TrailerBannerView((Context) args[0], imageUrl, model, fallbackId);
                     return view;
                 } catch (Throwable error) {
                     TrailerDiagnostics.error(null, "Backdrop factory failed; keeping scaffold alive", error);
@@ -206,14 +212,14 @@ public final class TrailerCompose {
         });
     }
 
-    private static Object updater(final String imageUrl, final String id) {
+    private static Object updater(final String imageUrl, final Object model, final String fallbackId) {
         return function(new Call() {
             @Override public Object run(Object[] args) {
                 if (args[0] instanceof TrailerBannerView) {
                     TrailerBannerView view = (TrailerBannerView) args[0];
                     try {
                         view.setBackdrop(imageUrl);
-                        view.setVideoId(id);
+                        view.setContentModel(model, fallbackId);
                     } catch (Throwable error) {
                         TrailerDiagnostics.error(view.getContext(), "Backdrop update failed", error);
                         Log.e("NexTvTrailer", "Backdrop update failed", error);
