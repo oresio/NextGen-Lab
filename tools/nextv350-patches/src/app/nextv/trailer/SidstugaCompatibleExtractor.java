@@ -52,10 +52,10 @@ public final class SidstugaCompatibleExtractor {
             "VISIONOS", "Apple", "RealityDevice17,1", "visionOS", "26.5.23O471", 0, 0),
         new Client("android", "3", "20.10.35",
             "com.google.android.youtube/20.10.35 (Linux; U; Android 14; en_US) gzip",
-            "ANDROID", "Android", null, "Android", "14", 34, 1),
+            "ANDROID", null, null, "Android", "14", 34, 1),
         new Client("ios", "5", "20.10.1",
             "com.google.ios.youtube/20.10.1 (iPhone16,2; U; CPU iOS 17_4 like Mac OS X)",
-            "IOS", "Apple", "iPhone16,2", "iPhone", "17.4.0.21E219", 0, 2)
+            "IOS", null, "iPhone16,2", "iPhone", "17.4.0.21E219", 0, 2)
     };
 
     private static final class Client {
@@ -82,13 +82,13 @@ public final class SidstugaCompatibleExtractor {
         final String url, mime, codecs, client;
         final int height, fps, priority;
         final long bitrate;
-        final boolean audio, video, muxed;
+        final boolean audio, video, muxed, hasN;
         Candidate(String url, String mime, String codecs, String client,
                   int height, int fps, long bitrate, int priority,
-                  boolean audio, boolean video, boolean muxed) {
+                  boolean audio, boolean video, boolean muxed, boolean hasN) {
             this.url=url; this.mime=mime; this.codecs=codecs; this.client=client;
             this.height=height; this.fps=fps; this.bitrate=bitrate; this.priority=priority;
-            this.audio=audio; this.video=video; this.muxed=muxed;
+            this.audio=audio; this.video=video; this.muxed=muxed; this.hasN=hasN;
         }
     }
 
@@ -149,7 +149,7 @@ public final class SidstugaCompatibleExtractor {
 
         Candidate bestMuxed = best(muxed, target, h264Only, false);
         Candidate bestVideo = best(videos, target, h264Only, true);
-        Candidate bestAudio = bestAudio(audios);
+        Candidate bestAudio = bestAudio(audios, bestVideo == null ? null : bestVideo.client);
 
         TrailerPlaybackSourceV2 result = null;
         if (bestVideo != null && bestAudio != null
@@ -199,7 +199,7 @@ public final class SidstugaCompatibleExtractor {
         c.put("gl", "US");
         c.put("osName", client.osName);
         c.put("osVersion", client.osVersion);
-        c.put("platform", "MOBILE");
+        if (!"visionos".equals(client.key)) c.put("platform", "MOBILE");
         if (client.sdk > 0) c.put("androidSdkVersion", client.sdk);
         if (client.make != null) c.put("deviceMake", client.make);
         if (client.model != null) c.put("deviceModel", client.model);
@@ -240,7 +240,7 @@ public final class SidstugaCompatibleExtractor {
             if (video && h264Only && codecs != null
                     && !codecs.toLowerCase().contains("avc1")) continue;
             Candidate candidate = new Candidate(url, mime, codecs, client.key,
-                    height, fps, bitrate, client.priority, audio, video, progressive && video);
+                    height, fps, bitrate, client.priority, audio, video, progressive && video, url.contains("n="));
             if (audio) audios.add(candidate);
             if (video) {
                 if (progressive) muxed.add(candidate);
@@ -270,14 +270,22 @@ public final class SidstugaCompatibleExtractor {
                 if (fps != 0) return fps;
                 int bitrate = Long.compare(a.bitrate, b.bitrate);
                 if (bitrate != 0) return bitrate;
+                if (a.hasN != b.hasN) return a.hasN ? -1 : 1;
                 return Integer.compare(b.priority, a.priority);
             }
         });
         return usable.get(usable.size()-1);
     }
 
-    private static Candidate bestAudio(List<Candidate> candidates) {
+    private static Candidate bestAudio(List<Candidate> candidates, String preferredClient) {
         if (candidates.isEmpty()) return null;
+        if (preferredClient != null) {
+            List<Candidate> preferred = new ArrayList<>();
+            for (Candidate candidate : candidates) {
+                if (preferredClient.equals(candidate.client)) preferred.add(candidate);
+            }
+            if (!preferred.isEmpty()) candidates = preferred;
+        }
         Collections.sort(candidates, new Comparator<Candidate>() {
             @Override public int compare(Candidate a, Candidate b) {
                 int codec = Integer.compare(audioCodecRank(a.codecs), audioCodecRank(b.codecs));
