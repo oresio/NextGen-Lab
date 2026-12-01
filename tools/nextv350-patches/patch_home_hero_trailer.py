@@ -29,9 +29,7 @@ if register_call not in method:
         raise SystemExit("Could not locate post-suspension VOD model/Identifier join point")
     replacement = (
         "    :goto_1\n"
-        "    invoke-interface {p1}, Lmd/f;->Q()Lmd/k;\n"
-        "    move-result-object v11\n"
-        "    invoke-static {v6, v11}, Lapp/nextv/trailer/TrailerSelectionRegistry;->register(Ljava/lang/Object;Ljava/lang/Object;)V\n"
+        "    invoke-static {v6, p1}, Lapp/nextv/trailer/TrailerSelectionRegistry;->register(Ljava/lang/Object;Ljava/lang/Object;)V\n"
         "    move-object v9, p2"
     )
     method = method.replace(anchor, replacement, 1)
