@@ -1,0 +1,69 @@
+name: NexTv 3.5.0 - audit hero trailer injection
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-trailer-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli unzip zip ripgrep
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Download original and teste 09 APKs
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_09.apk "$RUNNER_TEMP/test09.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/original.apk" | sha256sum -c -
+          sha256sum "$RUNNER_TEMP/test09.apk"
+      - name: Decode and extract exact hero methods
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/original"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test09.apk" -o "$RUNNER_TEMP/test09"
+          for variant in original test09; do
+            {
+              echo "===== $variant: wc/g ScaffoldBackground ====="
+              file="$RUNNER_TEMP/$variant/smali/wc/g.smali"
+              if [ -f "$file" ]; then
+                awk '/.method public static final f\(/,/^.end method/' "$file"
+              else
+                echo "wc/g.smali not found; candidates:"
+                find "$RUNNER_TEMP/$variant/smali"* -path '*/wc/g.smali' -print
+              fi
+              echo "===== $variant: tc/j focused background builder ====="
+              file="$RUNNER_TEMP/$variant/smali/tc/j.smali"
+              if [ -f "$file" ]; then
+                awk '/.method public final d\(/,/^.end method/' "$file"
+              else
+                echo "tc/j.smali not found"
+              fi
+            } > "reports/${variant}-hero-methods.txt"
+          done
+          rg -n 'TrailerCompose|TrailerSelectionRegistry|SubcomposeAsyncImage|viewinterop|AndroidView|ScaffoldBackground' "$RUNNER_TEMP/test09/smali" > reports/test09-trailer-call-sites.txt || true
+          zip -qr nextv-trailer-audit.zip reports
+      - name: Upload audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextv-trailer-audit
+          path: nextv-trailer-audit.zip
+          retention-days: 14
