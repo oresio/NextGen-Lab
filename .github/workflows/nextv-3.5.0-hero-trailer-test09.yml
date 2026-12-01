@@ -124,8 +124,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-09"
-          gh release create "$tag" \
-            "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" \
-            "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk.sha256" \
-            --title "NexTv 3.5.0 teste 09 - hero trailers" \
-            --notes "Primeiro teste da nova abordagem: trailer no fundo/banner principal dos ecrãs Início, Filmes e Séries, usando o estado do item focado. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk.sha256" --clobber
+          else
+            gh release create "$tag" \
+              "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk" \
+              "$RUNNER_TEMP/NexTv_3.5.0_teste_09.apk.sha256" \
+              --title "NexTv 3.5.0 teste 09 - hero trailers" \
+              --notes "Primeiro teste da nova abordagem: trailer no fundo/banner principal dos ecrãs Início, Filmes e Séries, usando o estado do item focado. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
+          fi
