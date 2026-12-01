@@ -66,6 +66,52 @@ public final class TrailerCompose {
         }
     }
 
+    /** Adds the trailer as the first child of the main-screen scaffold background. */
+    public static void hero(final Object state, final Object background,
+                            final Object modifier, final Object composer) {
+        try {
+            if (state == null || background == null) return;
+            Object screen = state.getClass().getMethod("j").invoke(state);
+            if (screen == null) return;
+            String screenClass = screen.getClass().getName();
+            boolean allowed = "tc.j$e$b".equals(screenClass);
+            if ("tc.j$e$c".equals(screenClass)) {
+                Object group = screen.getClass().getMethod("b").invoke(screen);
+                allowed = Class.forName("p118fd.g").isInstance(group);
+            }
+            if (!allowed) {
+                TrailerDiagnostics.log(null, "Hero trailer skipped for screen=" + screenClass);
+                return;
+            }
+            Object identifier = background.getClass().getMethod("a").invoke(background);
+            String id = TrailerSelectionRegistry.find(identifier);
+            if (id == null || id.length() == 0) {
+                TrailerDiagnostics.log(null, "Hero trailer skipped: selected card has no trailer");
+                return;
+            }
+            Object backdrop = background.getClass().getMethod("d0").invoke(background);
+            String imageUrl = backdrop instanceof String ? (String) backdrop : null;
+            TrailerDiagnostics.log(null, "Hero trailer selected; screen=" + screenClass
+                    + "; id=" + id + "; backdrop=" + (imageUrl == null ? "null" : "present"));
+            renderAndroidView(imageUrl, id, modifier, composer);
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(null, "Could not resolve main-screen hero trailer", error);
+            Log.e("NexTvTrailer", "Could not resolve main-screen hero trailer", error);
+        }
+    }
+
+    private static void renderAndroidView(String imageUrl, String id,
+                                          Object modifier, Object composer) throws Exception {
+        Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
+        Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
+        Class<?> composerClass = Class.forName("h0.l");
+        Class<?> androidView = Class.forName("u1.e");
+        Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
+                composerClass, int.class, int.class);
+        render.invoke(null, factory(imageUrl, id), modifier, updater(imageUrl, id),
+                composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
+    }
+
     private static Object factory(final String imageUrl, final String id) {
         return function(new Call() {
             @Override public Object run(Object[] args) {
