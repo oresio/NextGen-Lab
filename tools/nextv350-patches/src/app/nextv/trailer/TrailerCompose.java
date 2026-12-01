@@ -5,9 +5,28 @@ import android.util.Log;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Compose bridge replacing only the original backdrop image layout node. */
 public final class TrailerCompose {
+    private static final int FUNCTION_CACHE_LIMIT = 8;
+    private static final Map<String, FunctionPair> FUNCTION_CACHE =
+            new LinkedHashMap<String, FunctionPair>(8, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, FunctionPair> entry) {
+                    return size() > FUNCTION_CACHE_LIMIT;
+                }
+            };
+
+    private static final class FunctionPair {
+        final Object factory;
+        final Object updater;
+        FunctionPair(Object factory, Object updater) {
+            this.factory = factory;
+            this.updater = updater;
+        }
+    }
+
     private TrailerCompose() {}
 
     public static String videoId(Object state) {
@@ -111,8 +130,21 @@ public final class TrailerCompose {
         Class<?> androidView = Class.forName("u1.e");
         Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
                 composerClass, int.class, int.class);
-        render.invoke(null, factory(imageUrl, id), modifier, updater(imageUrl, id),
+        FunctionPair pair = functions(imageUrl, id);
+        render.invoke(null, pair.factory, modifier, pair.updater,
                 composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
+    }
+
+    private static FunctionPair functions(String imageUrl, String id) {
+        String key = String.valueOf(imageUrl) + "|" + String.valueOf(id);
+        synchronized (FUNCTION_CACHE) {
+            FunctionPair pair = FUNCTION_CACHE.get(key);
+            if (pair == null) {
+                pair = new FunctionPair(factory(imageUrl, id), updater(imageUrl, id));
+                FUNCTION_CACHE.put(key, pair);
+            }
+            return pair;
+        }
     }
 
     private static Object factory(final String imageUrl, final String id) {
