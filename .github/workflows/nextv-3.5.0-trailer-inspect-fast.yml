@@ -1,0 +1,40 @@
+name: NexTv 3.5.0 - Inspect trailer model fast
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-trailer-inspect-fast.yml'
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check preinstalled tools and download APKTool
+        run: |
+          set -euo pipefail
+          java -version
+          aws --version
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Decode original and inspect model
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/original.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          for f in vc/f.smali vc/c.smali vc/i.smali md/f.smali md/k.smali tc/j.smali wc/g.smali; do
+            echo "===== FILE $f ====="
+            if [ -f "$RUNNER_TEMP/decoded/smali/$f" ]; then
+              sed -n '1,260p' "$RUNNER_TEMP/decoded/smali/$f"
+            else
+              echo "NOT FOUND"
+            fi
+          done
