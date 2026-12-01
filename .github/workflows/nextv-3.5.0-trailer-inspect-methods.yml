@@ -1,0 +1,38 @@
+name: NexTv 3.5.0 - Inspect selected content methods
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-trailer-inspect-methods.yml'
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download APKTool
+        run: curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Decode and print exact methods
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          dump_method() {
+            file="$1"; signature="$2"
+            echo "===== $file :: $signature ====="
+            awk -v sig="$signature" 'index($0,sig)==1 {p=1} p {print} p && /^\.end method/ {exit}' "$RUNNER_TEMP/decoded/smali/$file"
+          }
+          for spec in             'vc/f.smali|.method public k()'             'vc/f.smali|.method public final y()'             'vc/f.smali|.method public final z()'             'vc/f.smali|.method public final B()'             'vc/f.smali|.method public f()'             'vc/f.smali|.method public o('             'vc/i.smali|.method public final y()'             'vc/i.smali|.method public k()'             'tc/j.smali|.method public final d('             'tc/j.smali|.method public e()'             'tc/j.smali|.method public abstract f()'             'tc/j.smali|.method public j()'             'md/c.smali|.method public Q()'             'md/d.smali|.method public Q()'; do
+            file="${spec%%|*}"; sig="${spec#*|}"; dump_method "$file" "$sig"
+          done
+          echo "===== nested focus-state files ====="
+          for file in "$RUNNER_TEMP/decoded/smali"/vc/f\$a.smali "$RUNNER_TEMP/decoded/smali"/vc/f\$*.smali; do
+            [ -f "$file" ] && { echo "FILE $file"; grep -E '^\.field |^\.method ' "$file"; }
+          done
