@@ -2,6 +2,9 @@ name: NexTv 3.5.0 - APK analysis
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-analysis.yml'
 
 permissions:
   contents: read
@@ -94,7 +97,7 @@ jobs:
 
           if [ -d "$RUNNER_TEMP/decompiled" ]; then
             rg -n -i --no-heading \
-              'NexTvCloudService|AnyClientService|RealmCloudSyncPreferences|CloudSyncData|FirebaseAuth|FirebaseAnalytics|Crashlytics|RemoteConfig|RevenueCat|Purchases|BillingClient|premium|vip|clipped_playback|live_tv_warning_premium|minutes_remaining|snack_message_premium_livetv_exceed|nextv_plus_arg_one|live_tv_full_screen_premium|RefreshPlaylistWorker|TMDB|themoviedb|clearlogo|logo_path|backdrop_path|poster_path|RootNavBar|RootScreen|NavHost|onFocusChanged|FocusRequester|ProviderName|providerName' \
+              'NexTvCloudService|AnyClientService|RealmCloudSyncPreferences|CloudSyncData|FirebaseAuth|FirebaseAnalytics|Crashlytics|RemoteConfig|RevenueCat|Purchases|BillingClient|premium|vip|clipped_playback|live_tv_warning_premium|minutes_remaining|snack_message_premium_livetv_exceed|nextv_plus_arg_one|live_tv_full_screen_premium|RefreshPlaylistWorker|TMDB|themoviedb|clearlogo|logo_path|backdrop_path|poster_path|youtube_trailer_id|youtubeTrailer|Trailer|trailer|Hero|hero|Banner|banner|Carousel|carousel|Featured|featured|Spotlight|spotlight|HomeScreen|VodScreen|RootNavBar|RootScreen|NavHost|onFocusChanged|FocusRequester|ProviderName|providerName' \
               "$RUNNER_TEMP/decompiled" > reports/targeted-code-references.txt || true
 
             rg -n -i --no-heading \
