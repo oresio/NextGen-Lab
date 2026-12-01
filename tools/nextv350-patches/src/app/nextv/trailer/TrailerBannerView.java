@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import java.io.InputStream;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -39,7 +40,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     private Object player;
     private String videoId;
     private String backdropUrl;
-    private String resolvedUrl;
+    private String resolvedSource;
     private int generation;
     private int imageGeneration;
     private boolean surfaceReady;
@@ -194,7 +195,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
                 generation++;
                 if (extraction != null) extraction.cancel(true);
                 extraction = null;
-                resolvedUrl = null;
+                resolvedSource = null;
                 releasePlayer();
                 surfaceView.setAlpha(0f);
             }
@@ -205,7 +206,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         final int token = ++generation;
         if (extraction != null) extraction.cancel(true);
         releasePlayer();
-        resolvedUrl = null;
+        resolvedSource = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
         surfaceView.setAlpha(0f);
         if (!isTelevision()) {
@@ -216,16 +217,19 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         extraction = extractorWorker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final String url = YouTubeTrailerExtractor.extract(id);
-                    if (url == null || Thread.currentThread().isInterrupted()) {
-                        TrailerDiagnostics.log(getContext(), "Trailer extractor returned no playable URL");
+                    final TrailerPlaybackSourceV2 source =
+                            SidstugaCompatibleExtractor.extract(id, 1080, true);
+                    if (source == null || Thread.currentThread().isInterrupted()) {
+                        TrailerDiagnostics.log(getContext(), "Trailer extractor returned no playable source");
                         return;
                     }
                     main.post(new Runnable() {
                         @Override public void run() {
                             if (released || token != generation || !id.equals(videoId)) return;
-                            resolvedUrl = url;
-                            TrailerDiagnostics.log(getContext(), "Trailer URL resolved");
+                            resolvedSource = source;
+                            TrailerDiagnostics.log(getContext(), "Trailer source resolved; height="
+                                    + source.height + "; separateAudio=" + source.hasSeparateAudio()
+                                    + "; hls=" + source.hls);
                             if (surfaceReady) startPlayback(token);
                         }
                     });
@@ -249,7 +253,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     }
 
     private void startPlayback(final int token) {
-        if (released || token != generation || !surfaceReady || resolvedUrl == null || player != null) return;
+        if (released || token != generation || !surfaceReady || resolvedSource == null || player != null) return;
         try {
             Class<?> builderClass = Class.forName("androidx.media3.exoplayer.ExoPlayer$b");
             Constructor<?> constructor = builderClass.getConstructor(Context.class);
@@ -260,10 +264,31 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
             Class<?> playerApi = Class.forName("C2.B");
             playerApi.getMethod("p", SurfaceView.class).invoke(player, surfaceView);
             Class<?> mediaItemClass = Class.forName("C2.t");
-            Object item = mediaItemClass.getMethod("b", String.class).invoke(null, resolvedUrl);
-            java.util.List<Object> items = java.util.Collections.singletonList(item);
-            playerApi.getMethod("u", java.util.List.class, int.class, long.class)
-                    .invoke(player, items, 0, 0L);
+            Object videoItem = mediaItemClass.getMethod("b", String.class)
+                    .invoke(null, resolvedSource.videoUrl);
+            if (resolvedSource.hasSeparateAudio()) {
+                Class<?> factoryClass = Class.forName("W2.r");
+                Object factory = factoryClass.getConstructor(Context.class).newInstance(getContext());
+                Method createSource = factoryClass.getMethod("e", mediaItemClass);
+                Class<?> mediaSourceClass = Class.forName("W2.D");
+                Object videoSource = createSource.invoke(factory, videoItem);
+                Object audioItem = mediaItemClass.getMethod("b", String.class)
+                        .invoke(null, resolvedSource.audioUrl);
+                Object audioSource = createSource.invoke(factory, audioItem);
+                Object sourceArray = Array.newInstance(mediaSourceClass, 2);
+                Array.set(sourceArray, 0, videoSource);
+                Array.set(sourceArray, 1, audioSource);
+                Class<?> mergingClass = Class.forName("W2.P");
+                Object mergedSource = mergingClass.getConstructor(sourceArray.getClass())
+                        .newInstance(sourceArray);
+                player.getClass().getMethod("b", mediaSourceClass, long.class)
+                        .invoke(player, mergedSource, 0L);
+                TrailerDiagnostics.log(getContext(), "Separate video/audio sources merged");
+            } else {
+                java.util.List<Object> items = java.util.Collections.singletonList(videoItem);
+                playerApi.getMethod("u", java.util.List.class, int.class, long.class)
+                        .invoke(player, items, 0, 0L);
+            }
             addFirstFrameListener(playerClass, token);
             playerApi.getMethod("a").invoke(player);
             TrailerDiagnostics.log(getContext(), "Trailer player prepared");
@@ -337,7 +362,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
     @Override public void surfaceCreated(SurfaceHolder holder) {
         surfaceReady = true;
         TrailerDiagnostics.log(getContext(), "Trailer surface created");
-        if (resolvedUrl != null) startPlayback(generation);
+        if (resolvedSource != null) startPlayback(generation);
     }
 
     @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {}
@@ -356,7 +381,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         surfaceView.clearFocus();
         backdropView.clearFocus();
         TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
-        if (videoId != null && extraction == null && resolvedUrl == null && isTelevision()) {
+        if (videoId != null && extraction == null && resolvedSource == null && isTelevision()) {
             final String currentId = videoId;
             videoId = null;
             setVideoId(currentId);
@@ -375,7 +400,7 @@ public final class TrailerBannerView extends FrameLayout implements SurfaceHolde
         if (imageLoad != null) imageLoad.cancel(true);
         extraction = null;
         imageLoad = null;
-        resolvedUrl = null;
+        resolvedSource = null;
         surfaceReady = false;
         releasePlayer();
         TrailerDiagnostics.log(getContext(), "Backdrop detached; workers retained for safe reattachment");
