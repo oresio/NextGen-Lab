@@ -29,32 +29,66 @@ public final class TrailerCompose {
 
     private TrailerCompose() {}
 
-    public static String videoId(Object state) {
+    public static String videoId(Object state, Object identifier) {
         try {
-            if (state == null) {
-                TrailerDiagnostics.log(null, "Trailer lookup: detail state is null");
+            if (state == null || identifier == null) {
+                TrailerDiagnostics.log(null, "Trailer lookup skipped: state or identifier is null");
                 return null;
             }
-            TrailerDiagnostics.log(null, "Trailer lookup: stateClass=" + state.getClass().getName());
-            Object detail = state.getClass().getMethod("P").invoke(state);
-            if (detail == null) {
-                TrailerDiagnostics.log(null, "Trailer lookup: selected detail is null");
+            TrailerDiagnostics.log(null, "Trailer lookup: stateClass=" + state.getClass().getName()
+                    + "; identifier=" + String.valueOf(identifier));
+
+            Object contentState = state.getClass().getMethod("f").invoke(state);
+            if (contentState == null) {
+                TrailerDiagnostics.log(null, "Trailer lookup: content state is null");
                 return null;
             }
-            TrailerDiagnostics.log(null, "Trailer lookup: detailClass=" + detail.getClass().getName());
-            Object trailer = detail.getClass().getMethod("Q").invoke(detail);
-            if (trailer == null) {
-                TrailerDiagnostics.log(null, "Trailer lookup: youtubeTrailer is null");
+
+            java.util.List<?> items = null;
+            try {
+                Object value = contentState.getClass().getMethod("b").invoke(contentState);
+                if (value instanceof java.util.List) items = (java.util.List<?>) value;
+            } catch (Throwable ignored) {}
+
+            if (items == null) {
+                for (java.lang.reflect.Field field : contentState.getClass().getDeclaredFields()) {
+                    try {
+                        field.setAccessible(true);
+                        Object value = field.get(contentState);
+                        if (value instanceof java.util.List) {
+                            items = (java.util.List<?>) value;
+                            break;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
+
+            if (items == null) {
+                TrailerDiagnostics.log(null, "Trailer lookup: no item list in "
+                        + contentState.getClass().getName());
                 return null;
             }
-            TrailerDiagnostics.log(null, "Trailer lookup: trailerClass=" + trailer.getClass().getName());
-            if (!"md.k$c".equals(trailer.getClass().getName())) return null;
-            Object value = trailer.getClass().getMethod("getValue").invoke(trailer);
-            String id = value instanceof String ? (String) value : null;
-            TrailerDiagnostics.log(null, "Trailer lookup result=" + (id == null ? "null" : id));
-            return id;
+
+            Class<?> modelInterface = Class.forName("md.f");
+            for (Object item : items) {
+                if (item == null || !modelInterface.isInstance(item)) continue;
+                Object itemIdentifier = item.getClass().getMethod("a").invoke(item);
+                if (!identifier.equals(itemIdentifier)) continue;
+
+                Object trailer = item.getClass().getMethod("Q").invoke(item);
+                if (trailer == null || !"md.k$c".equals(trailer.getClass().getName())) {
+                    TrailerDiagnostics.log(null, "Trailer lookup: selected item has no YouTube trailer");
+                    return null;
+                }
+                Object value = trailer.getClass().getMethod("getValue").invoke(trailer);
+                String id = value instanceof String ? (String) value : null;
+                TrailerDiagnostics.log(null, "Trailer lookup result=" + (id == null ? "null" : id));
+                return id;
+            }
+            TrailerDiagnostics.log(null, "Trailer lookup: no VOD model matched selected identifier");
+            return null;
         } catch (Throwable error) {
-            TrailerDiagnostics.error(null, "Trailer lookup reflection failed", error);
+            TrailerDiagnostics.error(null, "Trailer lookup failed", error);
             return null;
         }
     }
@@ -66,7 +100,7 @@ public final class TrailerCompose {
                 + "; modifierClass=" + (modifier == null ? "null" : modifier.getClass().getName())
                 + "; composerClass=" + (composer == null ? "null" : composer.getClass().getName()));
         final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
-        final String id = videoId(state);
+        final String id = videoId(state, null);
         try {
             Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
             Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
@@ -113,7 +147,7 @@ public final class TrailerCompose {
                         id = TrailerSelectionRegistry.find(identifier);
                         if (id == null) {
                             TrailerDiagnostics.log(null, "Hero registry miss; trying selected-content state lookup");
-                            id = videoId(state);
+                            id = videoId(state, identifier);
                         }
                     }
                 }
@@ -124,7 +158,7 @@ public final class TrailerCompose {
             // Coil remains responsible for the original backdrop. This native
             // layer is transparent until the first video frame and therefore
             // cannot cover the original clearlogo, synopsis or metadata.
-            renderAndroidView(null, id, modifier, composer);
+            renderAndroidView(imageUrl, id, modifier, composer);
         } catch (Throwable error) {
             TrailerDiagnostics.error(null, "Could not resolve main-screen hero trailer", error);
             Log.e("NexTvTrailer", "Could not resolve main-screen hero trailer", error);
