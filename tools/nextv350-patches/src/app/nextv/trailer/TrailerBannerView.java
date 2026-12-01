@@ -49,7 +49,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     private long autoplayAt;
     private float imageAspectRatio = 16f / 9f;
 
-    public TrailerBannerView(Context context, String imageUrl, String id) {
+    public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId) {
         super(context);
         TrailerDiagnostics.install(context);
         setClipChildren(true);
@@ -83,7 +83,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         TrailerDiagnostics.log(context, "Backdrop view created; videoId=" + safe(id)
                 + "; image=" + (imageUrl == null ? "null" : "present"));
         setBackdrop(imageUrl);
-        setVideoId(id);
+        setContentModel(model, fallbackId);
         clearFocus();
         textureView.clearFocus();
         backdropView.clearFocus();
@@ -166,33 +166,79 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         });
     }
 
-    public void setVideoId(final String id) {
+    /** Resolves TMDB first, then uses the model's legacy YouTube ID only as fallback. */
+    public void setContentModel(final Object model, final String fallbackId) {
         if (released) return;
-        if (id == null || id.length() == 0) {
-            if (videoId != null) {
-                videoId = null;
-                generation++;
-                if (extraction != null) extraction.cancel(true);
-                extraction = null;
-                resolvedSource = null;
-                releasePlayer();
-                textureView.setAlpha(0f);
-            }
-            return;
+        String nextKey;
+        if (model != null) {
+            nextKey = model.getClass().getName() + ":" + String.valueOf(model.hashCode());
+        } else {
+            nextKey = "legacy:" + String.valueOf(fallbackId);
         }
-        if (id.equals(videoId)) return;
-        videoId = id;
+        if (nextKey.equals(contentKey)
+                && ((fallbackId == null && this.fallbackVideoId == null)
+                    || (fallbackId != null && fallbackId.equals(this.fallbackVideoId)))) return;
+
+        contentKey = nextKey;
+        contentModel = model;
+        fallbackVideoId = fallbackId;
+        videoId = null;
         final int token = ++generation;
         if (extraction != null) extraction.cancel(true);
+        extraction = null;
         releasePlayer();
         resolvedSource = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
         textureView.setAlpha(0f);
+
         if (!isTelevision()) {
             TrailerDiagnostics.log(getContext(), "Mobile device: trailer autoplay disabled");
             return;
         }
-        TrailerDiagnostics.log(getContext(), "Starting trailer extraction for " + id);
+
+        TrailerDiagnostics.log(getContext(), "Resolving TMDB trailer; model="
+                + (model == null ? "none" : model.getClass().getName())
+                + "; fallback=" + (fallbackId == null ? "none" : "available"));
+        extraction = extractorWorker.submit(new Runnable() {
+            @Override public void run() {
+                try {
+                    String resolvedId = model == null ? null : TmdbTrailerResolver.resolve(model);
+                    if (Thread.currentThread().isInterrupted()) return;
+                    if (resolvedId == null || resolvedId.length() == 0) {
+                        resolvedId = fallbackId;
+                        TrailerDiagnostics.log(getContext(), resolvedId == null
+                                ? "TMDB returned no trailer and no legacy fallback exists"
+                                : "TMDB returned no trailer; using legacy YouTube trailer fallback");
+                    }
+                    final String selectedId = resolvedId;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || token != generation) return;
+                            if (selectedId == null || selectedId.length() == 0) {
+                                TrailerDiagnostics.log(getContext(), "No playable trailer ID for selected content");
+                                return;
+                            }
+                            videoId = selectedId;
+                            startYoutubeExtraction(selectedId, token);
+                        }
+                    });
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "TMDB trailer lookup failed", error);
+                    final String selectedId = fallbackId;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || token != generation || selectedId == null) return;
+                            videoId = selectedId;
+                            startYoutubeExtraction(selectedId, token);
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private void startYoutubeExtraction(final String id, final int token) {
+        TrailerDiagnostics.log(getContext(), "Starting YouTube stream extraction for TMDB key " + id);
         extraction = extractorWorker.submit(new Runnable() {
             @Override public void run() {
                 try {
@@ -387,10 +433,11 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         textureView.clearFocus();
         backdropView.clearFocus();
         TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
-        if (videoId != null && extraction == null && resolvedSource == null && isTelevision()) {
-            final String currentId = videoId;
-            videoId = null;
-            setVideoId(currentId);
+        if (contentKey != null && extraction == null && resolvedSource == null && isTelevision()) {
+            final Object currentModel = contentModel;
+            final String currentFallback = fallbackVideoId;
+            contentKey = null;
+            setContentModel(currentModel, currentFallback);
         }
         if (backdropUrl != null && backdropView.getDrawable() == null) {
             final String currentImage = backdropUrl;
