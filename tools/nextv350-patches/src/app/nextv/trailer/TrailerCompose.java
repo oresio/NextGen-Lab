@@ -72,29 +72,30 @@ public final class TrailerCompose {
         TrailerDiagnostics.installFromRuntime();
         TrailerDiagnostics.log(null, "Main-screen hero bridge entered");
         try {
-            if (state == null || background == null) return;
-            Object screen = state.getClass().getMethod("j").invoke(state);
-            if (screen == null) return;
-            String screenClass = screen.getClass().getName();
-            boolean allowed = "tc.j$e$b".equals(screenClass);
-            if ("tc.j$e$c".equals(screenClass)) {
-                Object group = screen.getClass().getMethod("b").invoke(screen);
-                allowed = Class.forName("fd.g").isInstance(group);
-            }
-            if (!allowed) {
-                TrailerDiagnostics.log(null, "Hero trailer skipped for screen=" + screenClass);
-                return;
-            }
-            Object identifier = background.getClass().getMethod("a").invoke(background);
-            String id = TrailerSelectionRegistry.find(identifier);
-            if (id == null || id.length() == 0) {
-                TrailerDiagnostics.log(null, "Hero trailer skipped: selected card has no trailer");
-                return;
-            }
+            if (background == null) return;
             Object backdrop = background.getClass().getMethod("d0").invoke(background);
             String imageUrl = backdrop instanceof String ? (String) backdrop : null;
-            TrailerDiagnostics.log(null, "Hero trailer selected; screen=" + screenClass
-                    + "; id=" + id + "; backdrop=" + (imageUrl == null ? "null" : "present"));
+            String id = null;
+            String screenClass = "unknown";
+            if (state != null) {
+                Object screen = state.getClass().getMethod("j").invoke(state);
+                if (screen != null) {
+                    screenClass = screen.getClass().getName();
+                    boolean allowed = "tc.j$e$b".equals(screenClass);
+                    if ("tc.j$e$c".equals(screenClass)) {
+                        Object group = screen.getClass().getMethod("b").invoke(screen);
+                        allowed = Class.forName("fd.g").isInstance(group);
+                    }
+                    if (allowed) {
+                        Object identifier = background.getClass().getMethod("a").invoke(background);
+                        id = TrailerSelectionRegistry.find(identifier);
+                    }
+                }
+            }
+            TrailerDiagnostics.log(null, "Hero backdrop; screen=" + screenClass
+                    + "; trailer=" + (id == null ? "none" : id)
+                    + "; backdrop=" + (imageUrl == null ? "null" : "present"));
+            // Always render the backdrop fallback; only Home/VodGroup gets a trailer ID.
             renderAndroidView(imageUrl, id, modifier, composer);
         } catch (Throwable error) {
             TrailerDiagnostics.error(null, "Could not resolve main-screen hero trailer", error);
