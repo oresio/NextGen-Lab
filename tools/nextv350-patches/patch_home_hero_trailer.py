@@ -53,6 +53,7 @@ if marker not in method:
     if anchor not in method:
         raise SystemExit("Could not locate original backdrop Crossfade call")
     replacement = (
+        anchor + "\n"
         "    move-object/from16 v39, p1\n"
         "    move-object/from16 v40, p2\n"
         "    move-object/from16 v41, v14\n"
