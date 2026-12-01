@@ -42,6 +42,9 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
+if ".locals 39" not in method:
+    raise SystemExit("Unexpected ScaffoldBackground local-register layout")
+method = method.replace(".locals 39", ".locals 43", 1)
 marker = "Lapp/nextv/trailer/TrailerCompose;->hero"
 if marker not in method:
     anchor = (
@@ -54,7 +57,11 @@ if marker not in method:
         raise SystemExit("Could not locate first-child insertion point in ScaffoldBackground")
     replacement = (
         "    invoke-static {v12, v3, v5}, Lh0/I1;->c(Lh0/l;Ljava/lang/Object;Lkotlin/jvm/functions/Function2;)V\n"
-        "    invoke-static {p1, p2, v3, v5}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V\n"
+        "    move-object/from16 v39, p1\n"
+        "    move-object/from16 v40, p2\n"
+        "    move-object v41, v3\n"
+        "    move-object v42, v5\n"
+        "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V\n"
         "\n"
         "    .line 44\n"
         "    sget-object v3, Landroidx/compose/foundation/layout/b;->a:Landroidx/compose/foundation/layout/b;"
