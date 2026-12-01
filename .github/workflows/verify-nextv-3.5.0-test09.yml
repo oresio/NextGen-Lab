@@ -1,0 +1,41 @@
+name: Verify NexTv 3.5.0 hero test 09 release
+
+on:
+  push:
+    paths:
+      - '.github/workflows/verify-nextv-3.5.0-test09.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download published APK and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download nextv-3.5.0-teste-09 \
+            --repo oresio/NextGen-Lab \
+            --pattern 'NexTv_3.5.0_teste_09.apk' \
+            --pattern 'NexTv_3.5.0_teste_09.apk.sha256' \
+            --dir "$RUNNER_TEMP/release"
+          cat "$RUNNER_TEMP/release/NexTv_3.5.0_teste_09.apk.sha256"
+          expected="$(awk '{print $1}' "$RUNNER_TEMP/release/NexTv_3.5.0_teste_09.apk.sha256")"
+          actual="$(sha256sum "$RUNNER_TEMP/release/NexTv_3.5.0_teste_09.apk" | awk '{print $1}')"
+          echo "Checksum file: $expected"
+          echo "Downloaded APK: $actual"
+          test "$expected" = "$actual"
+
+      - name: Compare GitHub release asset digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          digest="$(gh api repos/oresio/NextGen-Lab/releases/tags/nextv-3.5.0-teste-09 --jq '.assets[] | select(.name == "NexTv_3.5.0_teste_09.apk") | .digest')"
+          echo "GitHub asset digest: $digest"
+          echo "Checksum file digest: $(awk '{print $1}' "$RUNNER_TEMP/release/NexTv_3.5.0_teste_09.apk.sha256")"
