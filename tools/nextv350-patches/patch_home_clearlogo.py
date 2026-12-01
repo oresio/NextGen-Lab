@@ -20,7 +20,7 @@ if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 
 method = src[start:end]
-logo_call = "Lp110f5/u;->a("
+logo_call = "Lf5/u;->a("
 call_at = method.find(logo_call)
 if call_at < 0:
     raise SystemExit("Could not locate the existing clearlogo AsyncImage call")
