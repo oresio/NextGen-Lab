@@ -551,3 +551,18 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 - O build aplica o patch de navegação por foco, o novo patch de hero, compila os helpers em `classes6.dex`, reconstrói e assina com o certificado habitual.
 - O teste verifica explicitamente que não existe patch `TrailerCompose.backdrop` em `Kb/k.smali`.
 - Ainda não considerar esta versão validada: é necessário que o workflow termine, que a APK seja instalada e que o utilizador teste os três ecrãs na Fire TV.
+
+
+### Teste 09 — APK criada e publicada
+
+- Workflow: `nextv-3.5.0-hero-trailer-test09.yml`
+- Run: `46562073645`; job `142351784914`; conclusão **success**.
+- A compilação aplicou o registo do trailer no modelo VOD focado e chamou a ponte no mesmo local do backdrop original do `ScaffoldBackground`, mantendo a imagem nativa por baixo como fallback.
+- A integração não altera `Kb/k` (detalhes). O patch de navegação por foco foi mantido.
+- Compilação Java/D8 concluída; `classes6.dex` incluído no APK (50.108 bytes).
+- Assinatura verificada com o certificado habitual do projeto: SHA-256 `61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473`.
+- APK publicada: `NexTv_3.5.0_teste_09.apk`, 30.042.357 bytes.
+- Release: https://github.com/oresio/NextGen-Lab/releases/tag/nextv-3.5.0-teste-09
+- SHA-256 do asset publicado: `0134f38759708fa610da831e1947511c0aa4d3bc669af2333c0354244c6a4887`. A verificação de download da release confirmou que o APK descarregado coincide com o ficheiro `.sha256` publicado.
+- Estado: build e assinatura validados; **ainda falta instalar e testar no Fire TV**. Confirmar: abertura dos detalhes sem crash; trailer no Início, Filmes e Séries; clearlogo/sinopse/metadados visíveis; mudança de item sem reprodução antiga; som e autoplay aos 5 segundos.
+- Falta ainda ligar a preferência de ativar/desativar trailers à interface de Definições antes de declarar a funcionalidade concluída.
