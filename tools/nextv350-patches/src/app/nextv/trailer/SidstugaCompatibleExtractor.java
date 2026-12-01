@@ -147,9 +147,12 @@ public final class SidstugaCompatibleExtractor {
             }
         }
 
-        Candidate bestMuxed = best(muxed, target, h264Only, false);
-        Candidate bestVideo = best(videos, target, h264Only, true);
-        Candidate bestAudio = bestAudio(audios, bestVideo == null ? null : bestVideo.client);
+        // Match Sidstuga's CDN probe: GET Range bytes=0-0, accept only 200/206,
+        // and fall back through ranked candidates instead of trusting the first URL.
+        Candidate bestMuxed = bestReachable(muxed, target, h264Only, false, deadline);
+        Candidate bestVideo = bestReachable(videos, target, h264Only, true, deadline);
+        Candidate bestAudio = bestReachableAudio(audios,
+                bestVideo == null ? null : bestVideo.client, deadline);
 
         TrailerPlaybackSourceV2 result = null;
         if (bestVideo != null && bestAudio != null
@@ -225,8 +228,8 @@ public final class SidstugaCompatibleExtractor {
             if (f == null) continue;
             String url = f.optString("url", "");
             if (url.isEmpty()) {
-                // signatureCipher requires JavaScript signature/n deciphering.
-                // Do not feed an incomplete cipher URL to ExoPlayer.
+                // The original Sidstuga selection path also consumes resolved
+                // "url" values here; never pass a cipher blob to Media3.
                 continue;
             }
             String mime = f.optString("mimeType", "");
@@ -247,6 +250,103 @@ public final class SidstugaCompatibleExtractor {
                 else videos.add(candidate);
             }
         }
+    }
+
+    private static Candidate bestReachable(List<Candidate> candidates, int target,
+                                             boolean h264Only, boolean videoOnly,
+                                             long deadline) {
+        List<Candidate> ranked = new ArrayList<>();
+        for (Candidate c : candidates) {
+            if (videoOnly && !c.video) continue;
+            if (h264Only && c.codecs != null
+                    && !c.codecs.toLowerCase().contains("avc1")) continue;
+            ranked.add(c);
+        }
+        Collections.sort(ranked, new Comparator<Candidate>() {
+            @Override public int compare(Candidate a, Candidate b) {
+                int ca = heightClass(a.height, target), cb = heightClass(b.height, target);
+                if (ca != cb) return Integer.compare(ca, cb);
+                int h = Integer.compare(Math.min(a.height, target), Math.min(b.height, target));
+                if (h != 0) return h;
+                int fps = Integer.compare(a.fps, b.fps);
+                if (fps != 0) return fps;
+                int bitrate = Long.compare(a.bitrate, b.bitrate);
+                if (bitrate != 0) return bitrate;
+                if (a.hasN != b.hasN) return a.hasN ? -1 : 1;
+                return Integer.compare(b.priority, a.priority);
+            }
+        });
+        for (int i = ranked.size() - 1; i >= 0 && System.currentTimeMillis() < deadline; i--) {
+            Candidate candidate = ranked.get(i);
+            boolean reachable = probeCandidate(candidate);
+            Log.d(TAG, "CDN probe type=" + (candidate.audio ? "audio" : "video")
+                    + " client=" + candidate.client + " height=" + candidate.height
+                    + " reachable=" + reachable);
+            if (reachable) return candidate;
+        }
+        return null;
+    }
+
+    private static Candidate bestReachableAudio(List<Candidate> candidates,
+                                                  String preferredClient, long deadline) {
+        List<Candidate> ranked = new ArrayList<>();
+        for (Candidate c : candidates) {
+            if (preferredClient == null || preferredClient.equals(c.client)) ranked.add(c);
+        }
+        if (ranked.isEmpty()) ranked.addAll(candidates);
+        Collections.sort(ranked, new Comparator<Candidate>() {
+            @Override public int compare(Candidate a, Candidate b) {
+                int codec = Integer.compare(audioCodecRank(a.codecs), audioCodecRank(b.codecs));
+                if (codec != 0) return codec;
+                int bitrate = Long.compare(a.bitrate, b.bitrate);
+                if (bitrate != 0) return bitrate;
+                if (a.hasN != b.hasN) return a.hasN ? -1 : 1;
+                return Integer.compare(b.priority, a.priority);
+            }
+        });
+        for (int i = ranked.size() - 1; i >= 0 && System.currentTimeMillis() < deadline; i--) {
+            Candidate candidate = ranked.get(i);
+            boolean reachable = probeCandidate(candidate);
+            Log.d(TAG, "CDN probe type=audio client=" + candidate.client
+                    + " reachable=" + reachable);
+            if (reachable) return candidate;
+        }
+        return null;
+    }
+
+    /** Sidstuga sondarCandidato(): small ranged GET, accepting HTTP 200 or 206. */
+    private static boolean probeCandidate(Candidate candidate) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(candidate.url).openConnection();
+            connection.setConnectTimeout(2000);
+            connection.setReadTimeout(2000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Range", "bytes=0-0");
+            connection.setRequestProperty("Accept-Encoding", "identity");
+            connection.setRequestProperty("User-Agent", userAgent(candidate.client));
+            connection.setRequestProperty("Referer", "https://www.youtube.com/");
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_PARTIAL) {
+                return false;
+            }
+            InputStream stream = connection.getInputStream();
+            if (stream == null) return false;
+            try { stream.read(); } finally { stream.close(); }
+            return true;
+        } catch (Exception error) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private static String userAgent(String clientKey) {
+        for (Client client : CLIENTS) {
+            if (client.key.equals(clientKey)) return client.userAgent;
+        }
+        return WATCH_UA;
     }
 
     private static Candidate best(List<Candidate> candidates, int target,
