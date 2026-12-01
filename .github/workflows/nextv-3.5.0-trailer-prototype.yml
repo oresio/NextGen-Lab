@@ -56,6 +56,8 @@ jobs:
           grep -a -q 'app/nextv/trailer/YouTubeTrailerExtractor' build/dex/classes.dex
           grep -a -q 'app/nextv/trailer/TrailerBannerView' build/dex/classes.dex
           grep -a -q 'app/nextv/trailer/TrailerCompose' build/dex/classes.dex
+          grep -a -q 'app/nextv/trailer/SidstugaCompatibleExtractor' build/dex/classes.dex
+          grep -a -q 'app/nextv/trailer/TrailerPlaybackSourceV2' build/dex/classes.dex
           echo "Prototype DEX compiled and class descriptors verified."
 
       - name: Upload compiled prototype
