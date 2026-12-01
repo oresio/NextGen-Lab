@@ -114,8 +114,10 @@ public final class TrailerCompose {
             TrailerDiagnostics.log(null, "Hero backdrop; screen=" + screenClass
                     + "; trailer=" + (id == null ? "none" : id)
                     + "; backdrop=" + (imageUrl == null ? "null" : "present"));
-            // Always render the backdrop fallback; only Home/VodGroup gets a trailer ID.
-            renderAndroidView(imageUrl, id, modifier, composer);
+            // Coil remains responsible for the original backdrop. This native
+            // layer is transparent until the first video frame and therefore
+            // cannot cover the original clearlogo, synopsis or metadata.
+            renderAndroidView(null, id, modifier, composer);
         } catch (Throwable error) {
             TrailerDiagnostics.error(null, "Could not resolve main-screen hero trailer", error);
             Log.e("NexTvTrailer", "Could not resolve main-screen hero trailer", error);
