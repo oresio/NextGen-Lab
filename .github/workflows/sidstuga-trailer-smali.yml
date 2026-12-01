@@ -1,0 +1,100 @@
+name: Sidstuga - trailer DEX and Smali audit
+
+on:
+  push:
+    paths:
+      - '.github/workflows/sidstuga-trailer-smali.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Validate R2 credentials
+        env:
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCESS_KEY: ${{ secrets.R2_ACCESS_KEY_ID }}
+          SECRET_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ACCOUNT_ID"
+          test -n "$ACCESS_KEY"
+          test -n "$SECRET_KEY"
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli unzip zip jq curl ripgrep libsmali-java
+          test -f /usr/share/java/baksmali.jar || find /usr/share/java -maxdepth 1 -iname 'baksmali*.jar' -print
+
+      - name: Download original Sidstuga package from R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mkdir -p "$RUNNER_TEMP/sidstuga" reports
+          aws s3 cp "s3://nextgen-lab/sources/nextv/3.5.0/sidstuga-firetv.zip" "$RUNNER_TEMP/sidstuga-firetv.zip" --endpoint-url "$endpoint" --region auto --only-show-errors
+          unzip -t "$RUNNER_TEMP/sidstuga-firetv.zip" >/dev/null
+          unzip -q "$RUNNER_TEMP/sidstuga-firetv.zip" -d "$RUNNER_TEMP/sidstuga"
+          find "$RUNNER_TEMP/sidstuga" -type f -name 'classes*.dex' | sort > reports/dex-files.txt
+          test -s reports/dex-files.txt
+          cat reports/dex-files.txt
+
+      - name: Disassemble original DEX files
+        run: |
+          set -euo pipefail
+          mkdir -p reports/smali
+          BAKSMALI="$(find /usr/share/java -maxdepth 1 -type f -iname 'baksmali*.jar' | head -n1)"
+          test -n "$BAKSMALI"
+          while IFS= read -r dex; do
+            name="$(basename "$(dirname "$dex")")_$(basename "$dex" .dex)"
+            java -jar "$BAKSMALI" disassemble "$dex" -o "reports/smali/$name"
+          done < reports/dex-files.txt
+          rg -l 'Lsidstuga/app/vod/trailer/InAppYouTubeExtractor;|TrailerPlaybackSource|autoPlayHeroTrailer|youtubeTrailer|trailerCrossDissolveAlpha|heroBackdropCrossfade' reports/smali > reports/trailer-smali-call-sites.txt || true
+          test -s reports/trailer-smali-call-sites.txt
+
+      - name: Decompile DEX with JADX
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools/jadx" reports/jadx
+          release="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest)"
+          url="$(printf '%s' "$release" | jq -r '.assets[] | select(.name | test("^jadx-[0-9].*\\.zip$")) | .browser_download_url' | head -n1)"
+          test -n "$url" && test "$url" != "null"
+          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/tools/jadx.zip"
+          unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+          JADX="$(find "$RUNNER_TEMP/tools/jadx" -type f -path '*/bin/jadx' -print -quit)"
+          chmod +x "$JADX"
+          mapfile -t dex_files < reports/dex-files.txt
+          "$JADX" --show-bad-code -d reports/jadx "${dex_files[@]}" > reports/jadx.log 2>&1 || true
+          rg -n -i --no-heading 'InAppYouTubeExtractor|TrailerPlaybackSource|YoutubeChunkedDataSourceFactory|autoPlayHeroTrailer|youtubeTrailer|PlayerView|ExoPlayer|Media3' reports/jadx > reports/trailer-java-references.txt || true
+
+      - name: Create focused source bundle
+        if: always()
+        run: |
+          set -euo pipefail
+          {
+            echo "Sidstuga trailer DEX/Smali audit"
+            echo "Original ZIP bytes: $(stat -c%s "$RUNNER_TEMP/sidstuga-firetv.zip" 2>/dev/null || echo unavailable)"
+            echo "DEX files: $(wc -l < reports/dex-files.txt 2>/dev/null || echo 0)"
+            echo "Smali files: $(find reports/smali -type f -name '*.smali' 2>/dev/null | wc -l)"
+            echo "Trailer-related Smali files: $(wc -l < reports/trailer-smali-call-sites.txt 2>/dev/null || echo 0)"
+          } > reports/summary.txt
+          zip -qr sidstuga-trailer-smali-audit.zip reports
+
+      - name: Upload audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sidstuga-trailer-smali-audit
+          path: sidstuga-trailer-smali-audit.zip
+          if-no-files-found: warn
+          retention-days: 14
