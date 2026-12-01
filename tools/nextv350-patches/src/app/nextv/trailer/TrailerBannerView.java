@@ -70,7 +70,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         textureView = new TextureView(context);
-        textureView.setBackgroundColor(Color.TRANSPARENT);
         textureView.setAlpha(0f);
         textureView.setFocusable(false);
         textureView.setFocusableInTouchMode(false);
