@@ -93,26 +93,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         return value == null ? "null" : value;
     }
 
-    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int widthMode = MeasureSpec.getMode(widthMeasureSpec);
-        int widthSize = MeasureSpec.getSize(widthMeasureSpec);
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
-        int measuredWidth = widthMode == MeasureSpec.EXACTLY ? widthSize
-                : widthMode == MeasureSpec.AT_MOST ? Math.min(widthSize, screenWidth) : screenWidth;
-
-        int heightMode = MeasureSpec.getMode(heightMeasureSpec);
-        int heightSize = MeasureSpec.getSize(heightMeasureSpec);
-        int desiredHeight = Math.max(1, Math.round(measuredWidth / Math.max(0.5f, imageAspectRatio)));
-        int measuredHeight = heightMode == MeasureSpec.EXACTLY ? heightSize
-                : heightMode == MeasureSpec.AT_MOST ? Math.min(heightSize, desiredHeight) : desiredHeight;
-
-        setMeasuredDimension(measuredWidth, measuredHeight);
-        int childWidth = MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY);
-        int childHeight = MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY);
-        backdropView.measure(childWidth, childHeight);
-        textureView.measure(childWidth, childHeight);
-    }
-
     public void setBackdrop(final String url) {
         if (released || (url == null ? backdropUrl == null : url.equals(backdropUrl))) return;
         backdropUrl = url;
