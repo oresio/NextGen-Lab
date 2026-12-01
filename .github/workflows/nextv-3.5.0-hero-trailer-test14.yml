@@ -1,13 +1,4 @@
-name: NexTv 3.5.0 - Hero trailers test 14 (same-slot backdrop and resolve trailer)
-# Build starts from the original APK; preserve Coil and overlay video transparently.
-# Test numbering: NexTv_3.5.0_teste_14.
-
 on:
-  push:
-    paths:
-      - '.github/workflows/nextv-3.5.0-hero-trailer-test14.yml'
-      - 'tools/nextv350-patches/patch_home_hero_trailer.py'
-      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
   workflow_dispatch:
 
 permissions:
