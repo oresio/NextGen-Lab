@@ -125,6 +125,8 @@ jobs:
           set -euo pipefail
           tag="nextv-3.5.0-teste-15"
           if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 15 - hero trailers" \
+              --notes "Teste 15: resolve primeiro o trailer pela API TMDB usando o ID e a chave já existentes na NexTv; prioriza pt-PT, pt-BR e en-US, com o YouTube como origem de reprodução e fallback para o ID antigo. Aumenta apenas os limites disponíveis ao clearlogo, preservando proporção e posição. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_15.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_15.apk.sha256" --clobber
           else
             gh release create "$tag" \
