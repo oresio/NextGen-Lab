@@ -64,7 +64,10 @@ if hero_call not in method:
         "    move-object/from16 v42, v5\n"
         "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
-    method = method[:match.start()] + hero + method[match.end():]
+    # Keep Coil's original still-image backdrop. Insert the transparent
+    # video layer immediately after it; NexTv's clearlogo and synopsis are
+    # composed later and therefore remain above the right-side video layer.
+    method = method[:match.end()] + "\n" + hero + method[match.end():]
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
@@ -73,9 +76,11 @@ method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
 if patched_method.count(hero_call) != 1:
     raise SystemExit("Expected exactly one in-place hero backdrop node")
-if "Lf5/u;->a(" in patched_method:
-    raise SystemExit("Original Coil node must be replaced, not duplicated")
+if "Lf5/u;->a(" not in patched_method:
+    raise SystemExit("Original Coil backdrop must remain in the Compose layer")
+if patched_method.find(hero_call) < patched_method.find("Lf5/u;->a("):
+    raise SystemExit("Transparent video layer must be inserted after the original backdrop")
 if "Lx/k;->a(" in patched_method and patched_method.find(hero_call) > patched_method.find("Lx/k;->a("):
-    raise SystemExit("Hero backdrop must remain before clearlogo/metadata composition")
+    raise SystemExit("Hero video layer must remain before clearlogo/metadata composition")
 
-print("Replaced the original Coil backdrop in-place; clearlogo layout slot is preserved.")
+print("Kept original Coil backdrop; inserted transparent right-side trailer layer before clearlogo/metadata.")
