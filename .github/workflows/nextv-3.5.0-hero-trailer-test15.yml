@@ -4,7 +4,6 @@ on:
       - '.github/workflows/nextv-3.5.0-hero-trailer-test15.yml'
       - 'tools/nextv350-patches/patch_home_hero_trailer.py'
       - 'tools/nextv350-patches/src/app/nextv/trailer/**'
-      - 'tools/nextv350-patches/patch_home_clearlogo.py'
   workflow_dispatch:
 
 permissions:
@@ -53,7 +52,6 @@ jobs:
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/apply_focus_navigation.py "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/decoded"
-          python3 tools/nextv350-patches/patch_home_clearlogo.py "$RUNNER_TEMP/decoded"
           test -f "$RUNNER_TEMP/decoded/smali/tc/j.smali"
           test -f "$RUNNER_TEMP/decoded/smali/wc/g.smali"
           grep -q 'TrailerSelectionRegistry;->register' "$RUNNER_TEMP/decoded/smali/tc/j.smali"
@@ -125,8 +123,8 @@ jobs:
           set -euo pipefail
           tag="nextv-3.5.0-teste-20"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 19 - hero trailers" \
-              --notes "Teste 20: corrige a atualização direta do modelo selecionado na vista AndroidView, evitando que o Compose reutilize a vista sem atualizar o trailer; mantém o clearlogo e o layout original."
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 21 - original layout" \
+              --notes "Teste 21: repõe os limites originais do clearlogo e mantém intacta a composição original de sinopse/metadados; corrige a leitura do ID TMDB e acrescenta diagnóstico da resolução."
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk.sha256" --clobber
           else
             gh release create "$tag" \
