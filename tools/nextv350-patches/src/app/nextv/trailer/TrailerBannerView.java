@@ -3,8 +3,6 @@ package app.nextv.trailer;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.SurfaceTexture;
 import android.os.Build;
@@ -15,42 +13,32 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import java.io.InputStream;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /** Native backdrop layer: original artwork remains visible below the inline trailer. */
 public final class TrailerBannerView extends FrameLayout implements TextureView.SurfaceTextureListener {
-    private final ImageView backdropView;
     private final TextureView textureView;
     private Surface videoSurface;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService extractorWorker = Executors.newSingleThreadExecutor();
-    private final ExecutorService imageWorker = Executors.newSingleThreadExecutor();
     private Future<?> extraction;
-    private Future<?> imageLoad;
     private Object player;
     private String videoId;
-    private String backdropUrl;
     private Object contentModel;
     private String fallbackVideoId;
     private String contentKey;
     private TrailerPlaybackSourceV2 resolvedSource;
     private int generation;
-    private int imageGeneration;
     private boolean surfaceReady;
     private boolean released;
     private long autoplayAt;
-    private float imageAspectRatio = 16f / 9f;
 
     public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId) {
         super(context);
@@ -64,17 +52,8 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
-        // The original Coil backdrop remains in the Compose layer below this
-        // transparent AndroidView. Do not paint a second full-size image here:
-        // it was the layer that obscured NexTv's clearlogo and synopsis.
-        backdropView = new ImageView(context);
-        backdropView.setVisibility(View.VISIBLE);
-        backdropView.setFocusable(false);
-        backdropView.setClickable(false);
-        backdropView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        addView(backdropView, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-
+        // The original Coil backdrop remains untouched in Compose.
+        // This FrameLayout contains only a transparent video surface.
         textureView = new TextureView(context);
         textureView.setAlpha(0f);
         textureView.setFocusable(false);
@@ -90,15 +69,11 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
 
         TrailerDiagnostics.log(context, "Backdrop view created; fallbackVideoId=" + safe(fallbackId)
                 + "; image=" + (imageUrl == null ? "null" : "present"));
-        // This AndroidView occupies the original Coil backdrop slot, so it
-        // must paint the same still image itself without adding a second layout node.
-        setBackdrop(imageUrl);
         setContentModel(model, fallbackId);
         TrailerCompose.registerView(this);
         TrailerDiagnostics.log(context, "Hero AndroidView registered for direct selection updates");
         clearFocus();
         textureView.clearFocus();
-        backdropView.clearFocus();
     }
 
     @Override
@@ -124,49 +99,9 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         return value == null ? "null" : value;
     }
 
-    /** Draws the original TMDB backdrop inside the original Coil layout slot. */
+    /** Kept for binary compatibility; the original Coil node owns the backdrop. */
     public void setBackdrop(final String url) {
-        if (released) return;
-        if (url == null || url.length() == 0) {
-            backdropUrl = null;
-            imageGeneration++;
-            if (imageLoad != null) imageLoad.cancel(true);
-            backdropView.setImageDrawable(null);
-            return;
-        }
-        if (url.equals(backdropUrl) && backdropView.getDrawable() != null) return;
-        backdropUrl = url;
-        final int token = ++imageGeneration;
-        if (imageLoad != null) imageLoad.cancel(true);
-        imageLoad = imageWorker.submit(new Runnable() {
-            @Override public void run() {
-                HttpURLConnection connection = null;
-                try {
-                    connection = (HttpURLConnection) new URL(url).openConnection();
-                    connection.setConnectTimeout(10000);
-                    connection.setReadTimeout(12000);
-                    connection.setInstanceFollowRedirects(true);
-                    connection.setRequestProperty("User-Agent", "NexTv/3.5.0 AndroidTV");
-                    final Bitmap bitmap;
-                    try (InputStream input = connection.getInputStream()) {
-                        bitmap = BitmapFactory.decodeStream(input);
-                    }
-                    if (bitmap == null) throw new IllegalStateException("Backdrop image decode returned null");
-                    main.post(new Runnable() {
-                        @Override public void run() {
-                            if (!released && token == imageGeneration) {
-                                backdropView.setImageBitmap(bitmap);
-                                TrailerDiagnostics.log(getContext(), "Original backdrop image rendered in native slot");
-                            }
-                        }
-                    });
-                } catch (final Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "Could not load original backdrop image", error);
-                } finally {
-                    if (connection != null) connection.disconnect();
-                }
-            }
-        });
+        TrailerDiagnostics.log(getContext(), "Backdrop left to original Coil layer; no native image overlay");
     }
 
     /** Resolves TMDB first, then uses the model's legacy YouTube ID only as fallback. */
@@ -295,6 +230,9 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
             player = builderClass.getMethod("build").invoke(builder);
 
             Class<?> playerClass = Class.forName("androidx.media3.exoplayer.ExoPlayer");
+            // Banner trailers loop continuously, matching the reference behavior.
+            // Keep the NexTv preference for trailer audio (do not mute playback).
+            playerClass.getMethod("setRepeatMode", int.class).invoke(player, 2);
             if (videoSurface == null) throw new IllegalStateException("Video surface is not ready");
             playerClass.getMethod("setVideoSurface", Surface.class).invoke(player, videoSurface);
 
@@ -438,7 +376,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         released = false;
         clearFocus();
         textureView.clearFocus();
-        backdropView.clearFocus();
         TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
         if (contentKey != null && extraction == null && resolvedSource == null && isTelevision()) {
             final Object currentModel = contentModel;
@@ -446,20 +383,12 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
             contentKey = null;
             setContentModel(currentModel, currentFallback);
         }
-        if (backdropUrl != null && backdropView.getDrawable() == null) {
-            final String currentImage = backdropUrl;
-            backdropUrl = null;
-            setBackdrop(currentImage);
-        }
     }
 
     @Override protected void onDetachedFromWindow() {
         generation++;
-        imageGeneration++;
         if (extraction != null) extraction.cancel(true);
-        if (imageLoad != null) imageLoad.cancel(true);
         extraction = null;
-        imageLoad = null;
         resolvedSource = null;
         surfaceReady = false;
         releasePlayer();
@@ -467,7 +396,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
             videoSurface.release();
             videoSurface = null;
         }
-        TrailerDiagnostics.log(getContext(), "Backdrop detached; YouTube WebView paused");
+        TrailerDiagnostics.log(getContext(), "Trailer overlay detached; player released");
         super.onDetachedFromWindow();
     }
 }
