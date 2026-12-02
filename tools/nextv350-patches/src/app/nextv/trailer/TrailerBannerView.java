@@ -32,7 +32,6 @@ import java.util.concurrent.Future;
 public final class TrailerBannerView extends FrameLayout implements TextureView.SurfaceTextureListener {
     private final ImageView backdropView;
     private final TextureView textureView;
-    private final android.webkit.WebView youtubeView;
     private Surface videoSurface;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService extractorWorker = Executors.newSingleThreadExecutor();
@@ -81,43 +80,10 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         textureView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         textureView.setOpaque(false);
         textureView.setSurfaceTextureListener(this);
-        textureView.setVisibility(View.GONE);
         addView(textureView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
                 android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL));
 
-        // Use YouTube's supported embedded player instead of private
-        // googlevideo URLs that now depend on changing client integrity tokens.
-        youtubeView = new android.webkit.WebView(context);
-        youtubeView.setBackgroundColor(Color.TRANSPARENT);
-        youtubeView.setAlpha(0f);
-        youtubeView.setFocusable(false);
-        youtubeView.setFocusableInTouchMode(false);
-        youtubeView.setClickable(false);
-        youtubeView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        youtubeView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        android.webkit.WebSettings webSettings = youtubeView.getSettings();
-        webSettings.setJavaScriptEnabled(true);
-        webSettings.setDomStorageEnabled(true);
-        webSettings.setMediaPlaybackRequiresUserGesture(false);
-        webSettings.setLoadsImagesAutomatically(true);
-        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(youtubeView, true);
-        youtubeView.addJavascriptInterface(new YoutubeBridge(), "NexTvTrailer");
-        youtubeView.setWebViewClient(new android.webkit.WebViewClient() {
-            @Override public void onPageFinished(android.webkit.WebView view, String url) {
-                TrailerDiagnostics.log(getContext(), "YouTube iframe page loaded");
-            }
-            @Override public void onReceivedError(android.webkit.WebView view,
-                    android.webkit.WebResourceRequest request,
-                    android.webkit.WebResourceError error) {
-                TrailerDiagnostics.log(getContext(), "YouTube WebView error="
-                        + (error == null ? "unknown" : error.getErrorCode()));
-            }
-        });
-        youtubeView.setWebChromeClient(new android.webkit.WebChromeClient());
-        addView(youtubeView, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
-                android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL));
 
         TrailerDiagnostics.log(context, "Backdrop view created; fallbackVideoId=" + safe(fallbackId)
                 + "; image=" + (imageUrl == null ? "null" : "present"));
@@ -144,14 +110,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
                 params.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
                 textureView.setLayoutParams(params);
             }
-        }
-        android.view.ViewGroup.LayoutParams webRaw = youtubeView.getLayoutParams();
-        if (webRaw instanceof FrameLayout.LayoutParams) {
-            FrameLayout.LayoutParams webParams = (FrameLayout.LayoutParams) webRaw;
-            webParams.width = videoWidth;
-            webParams.height = LayoutParams.MATCH_PARENT;
-            webParams.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
-            youtubeView.setLayoutParams(webParams);
         }
         TrailerDiagnostics.log(getContext(), "Hero video viewport resized to right 58%; "
                 + videoWidth + "x" + height);
@@ -195,9 +153,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         resolvedSource = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
         textureView.setAlpha(0f);
-        youtubeView.setAlpha(0f);
-        youtubeView.stopLoading();
-        youtubeView.loadUrl("about:blank");
 
         if (!isTelevision()) {
             TrailerDiagnostics.log(getContext(), "Mobile device: trailer autoplay disabled");
@@ -246,65 +201,31 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     }
 
     private void startYoutubeExtraction(final String id, final int token) {
-        if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
-            TrailerDiagnostics.log(getContext(), "Invalid YouTube trailer key from TMDB");
-            return;
-        }
-        videoId = id;
-        TrailerDiagnostics.log(getContext(), "Loading official YouTube IFrame player for " + id);
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
-                + "initial-scale=1,maximum-scale=1,user-scalable=no'></head><body style='margin:0;"
-                + "padding:0;background:transparent;overflow:hidden'><div id='player' style='position:"
-                + "absolute;inset:0;width:100%;height:100%'></div><script>"
-                + "var player;function onYouTubeIframeAPIReady(){player=new YT.Player('player',{"
-                + "width:'100%',height:'100%',videoId:'" + id + "',playerVars:{autoplay:0,controls:0,"
-                + "playsinline:1,rel:0,iv_load_policy:3,fs:0,disablekb:1},events:{onReady:function(){"
-                + "NexTvTrailer.onReady(" + token + ");},onStateChange:function(e){if(e.data===1)"
-                + "NexTvTrailer.onPlaying(" + token + ");},onError:function(e){NexTvTrailer.onError("
-                + token + ",e.data);}}});}var s=document.createElement('script');"
-                + "s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);"
-                + "</script></body></html>";
-        youtubeView.loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null);
-    }
-
-    private final class YoutubeBridge {
-        @android.webkit.JavascriptInterface
-        public void onReady(final int token) {
-            main.post(new Runnable() {
-                @Override public void run() {
-                    if (released || token != generation || videoId == null) return;
-                    long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
-                    TrailerDiagnostics.log(getContext(), "YouTube iframe ready; autoplay in " + delay + "ms");
-                    main.postDelayed(new Runnable() {
-                        @Override public void run() {
-                            if (released || token != generation || videoId == null) return;
-                            youtubeView.evaluateJavascript(
-                                    "if(player){player.unMute();player.playVideo();}", null);
-                        }
-                    }, delay);
-                }
-            });
-        }
-        @android.webkit.JavascriptInterface
-        public void onPlaying(final int token) {
-            main.post(new Runnable() {
-                @Override public void run() {
-                    if (!released && token == generation) {
-                        youtubeView.animate().alpha(1f).setDuration(300L).start();
-                        TrailerDiagnostics.log(getContext(), "YouTube iframe entered PLAYING");
+        TrailerDiagnostics.log(getContext(), "Starting YouTube stream extraction for TMDB key " + id);
+        extraction = extractorWorker.submit(new Runnable() {
+            @Override public void run() {
+                try {
+                    final TrailerPlaybackSourceV2 source =
+                            SidstugaCompatibleExtractor.extract(id, 1080, true);
+                    if (source == null || Thread.currentThread().isInterrupted()) {
+                        TrailerDiagnostics.log(getContext(), "Trailer extractor returned no playable source");
+                        return;
                     }
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || token != generation || !id.equals(videoId)) return;
+                            resolvedSource = source;
+                            TrailerDiagnostics.log(getContext(), "Trailer source resolved; height="
+                                    + source.height + "; separateAudio=" + source.hasSeparateAudio()
+                                    + "; hls=" + source.hls);
+                            if (surfaceReady) startPlayback(token);
+                        }
+                    });
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Trailer extraction failed", error);
                 }
-            });
-        }
-        @android.webkit.JavascriptInterface
-        public void onError(final int token, final int code) {
-            main.post(new Runnable() {
-                @Override public void run() {
-                    if (!released && token == generation)
-                        TrailerDiagnostics.log(getContext(), "YouTube iframe playback error=" + code);
-                }
-            });
-        }
+            }
+        });
     }
 
     private boolean isTelevision() {
@@ -474,7 +395,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         clearFocus();
         textureView.clearFocus();
         backdropView.clearFocus();
-        youtubeView.onResume();
         TrailerDiagnostics.log(getContext(), "Backdrop attached to window");
         if (contentKey != null && extraction == null && resolvedSource == null && isTelevision()) {
             final Object currentModel = contentModel;
@@ -503,8 +423,6 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
             videoSurface.release();
             videoSurface = null;
         }
-        youtubeView.stopLoading();
-        youtubeView.onPause();
         TrailerDiagnostics.log(getContext(), "Backdrop detached; YouTube WebView paused");
         super.onDetachedFromWindow();
     }
