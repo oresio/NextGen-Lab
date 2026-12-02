@@ -20,12 +20,14 @@
     <dependency>
       <groupId>androidx.media3</groupId>
       <artifactId>media3-exoplayer</artifactId>
+      <type>aar</type>
       <version>1.6.1</version>
       <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>androidx.media3</groupId>
       <artifactId>media3-exoplayer-hls</artifactId>
+      <type>aar</type>
       <version>1.6.1</version>
       <scope>runtime</scope>
     </dependency>
