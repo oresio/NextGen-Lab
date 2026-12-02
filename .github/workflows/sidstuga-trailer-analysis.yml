@@ -104,3 +104,5 @@ jobs:
           if-no-files-found: warn
           compression-level: 6
           retention-days: 14
+
+# Re-run reverse engineering for exact hero/banner reproduction.
