@@ -141,18 +141,20 @@ public final class TrailerBannerView extends FrameLayout {
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         if (width <= 0 || height <= 0) return;
-        int videoWidth = Math.max(1, Math.round(width * 0.58f));
-        int videoHeight = Math.max(1, Math.round(height * 0.58f));
+        // The AndroidView is inserted in place of NexTv's original Coil landscape-art
+        // node and receives that node's original Compose Modifier. Keep the video
+        // viewport MATCH_PARENT: do not introduce a second 58% size that shrinks the
+        // artwork slot or changes any neighbouring logo/text layout.
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) videoViewport.getLayoutParams();
-        if (p.width != videoWidth || p.height != videoHeight
+        if (p.width != LayoutParams.MATCH_PARENT || p.height != LayoutParams.MATCH_PARENT
                 || p.gravity != (android.view.Gravity.RIGHT | android.view.Gravity.TOP)) {
-            p.width = videoWidth;
-            p.height = videoHeight;
+            p.width = LayoutParams.MATCH_PARENT;
+            p.height = LayoutParams.MATCH_PARENT;
             p.gravity = android.view.Gravity.RIGHT | android.view.Gravity.TOP;
             videoViewport.setLayoutParams(p);
         }
-        TrailerDiagnostics.log(getContext(), "IFrame viewport resized to upper-right 58%; "
-                + videoWidth + "x" + videoHeight);
+        TrailerDiagnostics.log(getContext(), "IFrame viewport matches original landscape-art slot; "
+                + width + "x" + height);
     }
 
     /** Retained for compatibility with the existing Compose bridge. */
