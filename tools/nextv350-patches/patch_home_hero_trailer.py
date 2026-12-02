@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace the real NexTv 3.5.0 scaffold backdrop with the inline trailer layer."""
+"""Keep NexTv's original backdrop and add a transparent inline trailer overlay."""
 from pathlib import Path
 import sys
 
@@ -36,10 +36,10 @@ if register_call not in method:
     src = src[:start] + method + src[end:]
     tc.write_text(src, encoding="utf-8")
 
-# Replace the original Coil backdrop node in-place with one native view.
-# TrailerBannerView paints the same TMDB still image plus the right-side trailer.
-# Replacing (not appending) Coil is essential: a second Compose child changes the
-# vertical measurement/order and shifts the original synopsis and content rows.
+# Keep the original Coil backdrop call unchanged. Add only a transparent video
+# AndroidView immediately after it; the original logo/synopsis/metadata calls that
+# follow remain in their original order and are drawn above the video layer.
+# The hero bridge filters out Live TV/EPG before creating any native view.
 
 src = wc.read_text(encoding="utf-8")
 sig = ".method public static final f(Landroidx/compose/ui/e;Ltc/j;Ltc/j$c;Lh0/l;II)V"
@@ -65,10 +65,10 @@ if hero_call not in method:
         "    move-object/from16 v42, v5\n"
         "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
-    # Replace the Coil call itself. The AndroidView receives the same
-    # Modifier (v15) and paints the backdrop internally; no extra layout
-    # child is added, so synopsis/metadata keep their original coordinates.
-    method = method[:match.start()] + hero + method[match.end():]
+    # Keep Coil and append a video-only transparent overlay in the same
+    # scaffold background composition. TrailerCompose.hero filters non-VOD
+    # screens, so Live TV channel artwork is never covered by this view.
+    method = method[:match.end()] + "\\n" + hero + method[match.end():]
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
@@ -77,9 +77,13 @@ method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
 if patched_method.count(hero_call) != 1:
     raise SystemExit("Expected exactly one in-place hero backdrop node")
-if "Lf5/u;->a(" in patched_method:
-    raise SystemExit("Original Coil backdrop must be replaced, not duplicated")
-if "Lx/k;->a(" in patched_method and patched_method.find(hero_call) > patched_method.find("Lx/k;->a("):
-    raise SystemExit("Hero video layer must remain before clearlogo/metadata composition")
+coil_pos = patched_method.find("Lf5/u;->a(")
+hero_pos = patched_method.find(hero_call)
+if coil_pos < 0:
+    raise SystemExit("Original Coil backdrop call was removed")
+if hero_pos < coil_pos:
+    raise SystemExit("Transparent video overlay must be composed above the original Coil backdrop")
+if "Lx/k;->a(" in patched_method and hero_pos > patched_method.find("Lx/k;->a("):
+    raise SystemExit("Hero video overlay must be inserted before clearlogo/metadata composition")
 
-print("Replaced Coil in its original slot; native backdrop/video view preserves original layout measurement.")
+print("Preserved original Coil backdrop and inserted video-only overlay before clearlogo/metadata.")
