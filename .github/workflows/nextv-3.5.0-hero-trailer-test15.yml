@@ -119,6 +119,7 @@ jobs:
               name = f"classes{source_index + 5}.dex"
               shutil.copy2(dex, target / name)
               names.append(name)
+          (target / "runtime-dex-names.txt").write_text("\n".join(names) + "\n")
           print("Packaged runtime dex files:", ", ".join(names))
           PY
           for name in TrailerCompose TrailerBannerView TmdbTrailerResolver SidstugaCompatibleExtractor TrailerPlaybackSourceV2 TrailerSelectionRegistry; do
@@ -140,7 +141,7 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_23_unsigned.apk"
-          mapfile -t dex_names < <(find "$RUNNER_TEMP" -maxdepth 1 -type f -name 'classes*.dex' -printf '%f\\n' | sort -V)
+          mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
           test "${#dex_names[@]}" -gt 0
           (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_23_unsigned.apk" "${dex_names[@]}")
           zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_23_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_23_aligned.apk"
