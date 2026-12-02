@@ -11,6 +11,17 @@ import java.util.Map;
 /** Compose bridge replacing only the original backdrop image layout node. */
 public final class TrailerCompose {
     private static final int FUNCTION_CACHE_LIMIT = 8;
+    private static volatile java.lang.ref.WeakReference<TrailerBannerView> ACTIVE_VIEW =
+            new java.lang.ref.WeakReference<TrailerBannerView>(null);
+
+    static void registerView(TrailerBannerView view) {
+        ACTIVE_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(view);
+    }
+
+    private static TrailerBannerView activeView() {
+        java.lang.ref.WeakReference<TrailerBannerView> reference = ACTIVE_VIEW;
+        return reference == null ? null : reference.get();
+    }
     private static final Map<String, FunctionPair> FUNCTION_CACHE =
             new LinkedHashMap<String, FunctionPair>(8, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(Map.Entry<String, FunctionPair> entry) {
@@ -162,6 +173,20 @@ public final class TrailerCompose {
             // layer is transparent until the first video frame and therefore
             // cannot cover the original clearlogo, synopsis or metadata.
             renderAndroidView(imageUrl, model, fallbackId, modifier, composer);
+
+            // AndroidView's update lambda is not reliably re-run by NexTv's
+            // obfuscated Compose wrapper when only the focused VOD model changes.
+            // Push the selected model directly to the currently attached hero view.
+            TrailerBannerView current = activeView();
+            if (current != null) {
+                TrailerDiagnostics.log(null, "Direct hero update; model="
+                        + (model == null ? "none" : model.getClass().getName())
+                        + "; fallback=" + (fallbackId == null ? "none" : "present"));
+                current.setBackdrop(imageUrl);
+                current.setContentModel(model, fallbackId);
+            } else {
+                TrailerDiagnostics.log(null, "Direct hero update skipped: no active AndroidView yet");
+            }
         } catch (Throwable error) {
             TrailerDiagnostics.error(null, "Could not resolve main-screen hero trailer", error);
             Log.e("NexTvTrailer", "Could not resolve main-screen hero trailer", error);
