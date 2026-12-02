@@ -4,6 +4,7 @@ import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.SurfaceTexture;
 import android.os.Build;
 import android.os.Handler;
@@ -39,6 +40,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     private boolean surfaceReady;
     private boolean released;
     private long autoplayAt;
+    private float videoAspectRatio = 16f / 9f;
 
     public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId) {
         super(context);
@@ -91,6 +93,9 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
                 textureView.setLayoutParams(params);
             }
         }
+        textureView.post(new Runnable() {
+            @Override public void run() { applyZoomCrop(); }
+        });
         TrailerDiagnostics.log(getContext(), "Hero video viewport resized to right 58%; "
                 + videoWidth + "x" + height);
     }
@@ -299,6 +304,40 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         }
     }
 
+    private void applyZoomCrop() {
+        int width = textureView.getWidth();
+        int height = textureView.getHeight();
+        if (width <= 0 || height <= 0 || videoAspectRatio <= 0f) return;
+        float viewportRatio = (float) width / (float) height;
+        float scaleX = 1f;
+        float scaleY = 1f;
+        if (videoAspectRatio > viewportRatio) {
+            scaleX = videoAspectRatio / viewportRatio;
+        } else {
+            scaleY = viewportRatio / videoAspectRatio;
+        }
+        Matrix transform = new Matrix();
+        transform.setScale(scaleX, scaleY, width / 2f, height / 2f);
+        textureView.setTransform(transform);
+    }
+
+    private void updateVideoAspectRatio(Object videoSize) {
+        if (videoSize == null) return;
+        try {
+            int width = videoSize.getClass().getField("width").getInt(videoSize);
+            int height = videoSize.getClass().getField("height").getInt(videoSize);
+            float pixelRatio = videoSize.getClass().getField("pixelWidthHeightRatio").getFloat(videoSize);
+            if (width > 0 && height > 0 && pixelRatio > 0f) {
+                videoAspectRatio = ((float) width * pixelRatio) / (float) height;
+                applyZoomCrop();
+                TrailerDiagnostics.log(getContext(), "Video aspect ratio updated with zoom crop: "
+                        + videoAspectRatio);
+            }
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not read video aspect ratio", error);
+        }
+    }
+
     private void addFirstFrameListener(Class<?> playerClass, final int token) {
         try {
             final Class<?> videoListener = Class.forName("androidx.media3.common.VideoListener");
@@ -310,6 +349,8 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
                                 if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
                                 if ("toString".equals(method.getName())) return "NexTvTrailerVideoListener";
                             }
+                            if ("onVideoSizeChanged".equals(method.getName())
+                                    && args != null && args.length > 0) updateVideoAspectRatio(args[0]);
                             if ("onRenderedFirstFrame".equals(method.getName())) fadeFirstFrame(token);
                             return null;
                         }
