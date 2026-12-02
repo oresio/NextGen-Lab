@@ -1,0 +1,92 @@
+name: NexTv 3.5.0 - audit native and Media3 player compatibility
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-player-compatibility-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install inspection tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli unzip zip ripgrep file
+      - name: Download original NexTv and Sidstuga reference
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          mkdir -p reports/nextv reports/sidstuga
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/nextv.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/sidstuga-firetv.zip "$RUNNER_TEMP/sidstuga.zip" --endpoint-url "$endpoint" --region auto --only-show-errors
+          echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/nextv.apk" | sha256sum -c -
+          unzip -t "$RUNNER_TEMP/nextv.apk" >/dev/null
+          unzip -t "$RUNNER_TEMP/sidstuga.zip" >/dev/null
+          unzip -Z1 "$RUNNER_TEMP/nextv.apk" > reports/nextv/archive-list.txt
+          unzip -Z1 "$RUNNER_TEMP/sidstuga.zip" > reports/sidstuga/archive-list.txt
+          {
+            echo "Original NexTv SHA256: $(sha256sum "$RUNNER_TEMP/nextv.apk" | cut -d' ' -f1)"
+            echo "Original NexTv native libraries:"
+            grep '^lib/.*\.so$' reports/nextv/archive-list.txt || true
+            echo
+            echo "Original NexTv dex files:"
+            grep -E '^classes([0-9]+)?\.dex$' reports/nextv/archive-list.txt || true
+            echo
+            echo "Sidstuga native libraries:"
+            grep -E '(^|/)lib/.*\.so$|\.so$' reports/sidstuga/archive-list.txt || true
+            echo
+            echo "Sidstuga dex files:"
+            grep -E 'classes([0-9]+)?\.dex$' reports/sidstuga/archive-list.txt || true
+          } > reports/archive-summary.txt
+          unzip -q "$RUNNER_TEMP/nextv.apk" 'classes*.dex' 'lib/*' -d "$RUNNER_TEMP/nextv-unpacked"
+          unzip -q "$RUNNER_TEMP/sidstuga.zip" -d "$RUNNER_TEMP/sidstuga-unpacked"
+      - name: Inspect DEX class ownership and native player libraries
+        run: |
+          set -euo pipefail
+          {
+            echo "===== NexTv native libraries ====="
+            find "$RUNNER_TEMP/nextv-unpacked/lib" -type f -name '*.so' -print0 2>/dev/null | while IFS= read -r -d '' f; do
+              printf '%s: ' "${f#"$RUNNER_TEMP/nextv-unpacked/"}"
+              file "$f"
+            done
+            echo
+            echo "===== NexTv DEX player class references ====="
+            for dex in "$RUNNER_TEMP"/nextv-unpacked/classes*.dex; do
+              echo "--- $(basename "$dex") ---"
+              strings "$dex" | grep -Ei '(^|/)(mpv|libmpv)|org/mpv|androidx/media3|com/google/android/exoplayer|IjkMediaPlayer|VLC|libvlc|Media3|ExoPlayer|PlayerView' | sort -u || true
+            done
+            echo
+            echo "===== Sidstuga DEX player class references ====="
+            find "$RUNNER_TEMP/sidstuga-unpacked" -type f -name 'classes*.dex' -print0 | while IFS= read -r -d '' dex; do
+              echo "--- ${dex#"$RUNNER_TEMP/sidstuga-unpacked/"} ---"
+              strings "$dex" | grep -Ei '(^|/)(mpv|libmpv)|org/mpv|androidx/media3|com/google/android/exoplayer|IjkMediaPlayer|VLC|libvlc|Media3|ExoPlayer|PlayerView' | sort -u || true
+            done
+          } > reports/player-class-and-native-audit.txt
+          {
+            echo "===== Current injected Media3 dependencies ====="
+            cat tools/nextv350-patches/media3-runtime-pom.xml
+            echo
+            echo "===== Trailer Java imports ====="
+            grep -R -n '^import .*media3\|^import .*exoplayer' tools/nextv350-patches/src/app/nextv/trailer || true
+          } > reports/media3-integration-audit.txt
+      - name: Upload player compatibility audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-3.5.0-player-compatibility-audit
+          path: reports/**
+          if-no-files-found: warn
+          retention-days: 14
