@@ -130,6 +130,6 @@ jobs:
             gh release create "$tag" \
               "$RUNNER_TEMP/NexTv_3.5.0_teste_21.apk" \
               "$RUNNER_TEMP/NexTv_3.5.0_teste_21.apk.sha256" \
-              --title "NexTv 3.5.0 teste 19 - hero trailers" \
-              --notes "Teste 21: corrige a atualização direta do modelo selecionado na vista AndroidView, evitando que o Compose reutilize a vista sem atualizar o trailer; mantém o clearlogo e o layout original."
+              --title "NexTv 3.5.0 teste 21 - original layout" \
+              --notes "Teste 21: repõe os limites originais do clearlogo; substitui o Coil no mesmo espaço de composição para preservar a altura e posição da sinopse/listas; corrige a leitura do ID TMDB e melhora o diagnóstico da resolução."
           fi
