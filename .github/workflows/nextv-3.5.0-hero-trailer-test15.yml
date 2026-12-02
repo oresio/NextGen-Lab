@@ -121,7 +121,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-16"
+          tag="nextv-3.5.0-teste-17"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 17 - hero trailers" \
               --notes "Teste 16: repõe as dimensões e posições originais do clearlogo, sinopse e metadados. O vídeo fica alinhado à direita, sem alterar a composição original do banner. O ecrã de detalhes não recebe integração de trailer. Preserva o patch de navegação por foco."
