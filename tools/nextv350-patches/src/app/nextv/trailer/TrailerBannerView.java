@@ -68,9 +68,12 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         // transparent AndroidView. Do not paint a second full-size image here:
         // it was the layer that obscured NexTv's clearlogo and synopsis.
         backdropView = new ImageView(context);
-        backdropView.setVisibility(View.GONE);
+        backdropView.setVisibility(View.VISIBLE);
         backdropView.setFocusable(false);
         backdropView.setClickable(false);
+        backdropView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        addView(backdropView, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         textureView = new TextureView(context);
         textureView.setAlpha(0f);
@@ -87,7 +90,9 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
 
         TrailerDiagnostics.log(context, "Backdrop view created; fallbackVideoId=" + safe(fallbackId)
                 + "; image=" + (imageUrl == null ? "null" : "present"));
-        // Keep the original Compose/Coil backdrop visible underneath.
+        // This AndroidView occupies the original Coil backdrop slot, so it
+        // must paint the same still image itself without adding a second layout node.
+        setBackdrop(imageUrl);
         setContentModel(model, fallbackId);
         TrailerCompose.registerView(this);
         TrailerDiagnostics.log(context, "Hero AndroidView registered for direct selection updates");
@@ -119,10 +124,49 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         return value == null ? "null" : value;
     }
 
-    /** The original Compose Coil node owns the still-image backdrop. */
+    /** Draws the original TMDB backdrop inside the original Coil layout slot. */
     public void setBackdrop(final String url) {
-        // Intentionally no-op: drawing a full-size native image here placed the
-        // AndroidView above the clearlogo/synopsis layer on Fire OS.
+        if (released) return;
+        if (url == null || url.length() == 0) {
+            backdropUrl = null;
+            imageGeneration++;
+            if (imageLoad != null) imageLoad.cancel(true);
+            backdropView.setImageDrawable(null);
+            return;
+        }
+        if (url.equals(backdropUrl) && backdropView.getDrawable() != null) return;
+        backdropUrl = url;
+        final int token = ++imageGeneration;
+        if (imageLoad != null) imageLoad.cancel(true);
+        imageLoad = imageWorker.submit(new Runnable() {
+            @Override public void run() {
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(url).openConnection();
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(12000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("User-Agent", "NexTv/3.5.0 AndroidTV");
+                    final Bitmap bitmap;
+                    try (InputStream input = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(input);
+                    }
+                    if (bitmap == null) throw new IllegalStateException("Backdrop image decode returned null");
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (!released && token == imageGeneration) {
+                                backdropView.setImageBitmap(bitmap);
+                                TrailerDiagnostics.log(getContext(), "Original backdrop image rendered in native slot");
+                            }
+                        }
+                    });
+                } catch (final Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Could not load original backdrop image", error);
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+            }
+        });
     }
 
     /** Resolves TMDB first, then uses the model's legacy YouTube ID only as fallback. */
