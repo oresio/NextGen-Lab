@@ -10,92 +10,196 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Resolves the selected NexTv VOD model to its TMDB YouTube trailer key. */
+/** Resolves a NexTv VOD model to the best available YouTube trailer key from TMDB /videos. */
 public final class TmdbTrailerResolver {
     private static final String TAG = "NexTvTrailer";
     private static final Map<String, String> CACHE = new ConcurrentHashMap<String, String>();
+    private static final String[][] LANGUAGES = new String[][] {
+        {"pt-PT", "pt", "PT"},
+        {"pt-BR", "pt", "BR"},
+        {"en-US", "en", "US"}
+    };
 
     private TmdbTrailerResolver() {}
 
     public static String resolve(Object model) {
         if (model == null) return null;
-        HttpURLConnection connection = null;
         try {
             String className = model.getClass().getName();
             final String kind;
             if ("md.c".equals(className)) kind = "movie";
             else if ("md.d".equals(className)) kind = "tv";
             else {
-                Log.w(TAG, "TMDB trailer: unsupported VOD model " + className);
+                Log.w(TAG, "TMDB /videos: unsupported model " + className);
                 return null;
             }
 
-            Object tmdbId = model.getClass().getMethod("Z").invoke(model);
-            if (tmdbId == null || !"Xc.r$b".equals(tmdbId.getClass().getName())) {
-                Log.i(TAG, "TMDB trailer: selected item has no known TMDB ID");
+            String id = readTmdbId(model);
+            if (id == null) {
+                Log.w(TAG, "TMDB /videos: no TMDB id could be read from " + className);
                 return null;
             }
-            Object value = tmdbId.getClass().getMethod("getValue").invoke(tmdbId);
-            if (!(value instanceof Number)) return null;
-            String id = String.valueOf(((Number) value).longValue());
             String cacheKey = kind + ":" + id;
             String cached = CACHE.get(cacheKey);
             if (cached != null) return cached;
 
-            // Reuse NexTv's own injected TMDB API key; never embed a second key.
             Object keyValue = Class.forName("ge.L").getMethod("d").invoke(null);
-            if (!(keyValue instanceof String) || ((String) keyValue).length() == 0) {
-                Log.e(TAG, "TMDB trailer: NexTv API key provider returned no key");
+            if (!(keyValue instanceof String) || ((String) keyValue).trim().length() == 0) {
+                Log.e(TAG, "TMDB /videos: NexTv API key provider returned no key");
                 return null;
             }
-            String apiKey = (String) keyValue;
+            String apiKey = ((String) keyValue).trim();
 
-            String[][] languages = new String[][] {
-                {"pt-PT", "pt", "PT"},
-                {"pt-BR", "pt", "BR"},
-                {"en-US", "en", "US"}
-            };
-            for (String[] language : languages) {
-                String query = "https://api.themoviedb.org/3/" + kind + "/" + id
-                        + "/videos?api_key=" + URLEncoder.encode(apiKey, "UTF-8")
-                        + "&language=" + URLEncoder.encode(language[0], "UTF-8");
-                connection = (HttpURLConnection) new URL(query).openConnection();
-                connection.setRequestMethod("GET");
-                connection.setConnectTimeout(10000);
-                connection.setReadTimeout(12000);
-                connection.setInstanceFollowRedirects(true);
-                connection.setRequestProperty("Accept", "application/json");
-                connection.setRequestProperty("User-Agent", "NexTv/3.5.0 AndroidTV");
-                int status = connection.getResponseCode();
-                if (status < 200 || status >= 300) {
-                    Log.w(TAG, "TMDB trailer request returned HTTP " + status + " for " + kind + "/" + id);
-                    connection.disconnect();
-                    connection = null;
-                    continue;
-                }
-                String body = readAll(connection.getInputStream());
-                connection.disconnect();
-                connection = null;
-                String trailer = selectTrailer(new JSONObject(body).optJSONArray("results"),
-                        language[1], language[2]);
-                if (trailer != null) {
-                    CACHE.put(cacheKey, trailer);
-                    Log.i(TAG, "TMDB trailer resolved for " + kind + "/" + id
-                            + " language=" + language[0]);
-                    return trailer;
+            List<JSONObject> videos = new ArrayList<JSONObject>();
+            // TMDB /videos is the plural endpoint. Query the preferred locales,
+            // then query without language so region/language metadata cannot hide
+            // an otherwise playable official trailer.
+            for (String[] language : LANGUAGES) {
+                JSONArray results = requestVideos(kind, id, apiKey, language[0]);
+                appendVideos(videos, results);
+                String selected = selectTrailer(videos);
+                if (selected != null && hasPreferredLanguage(videos, language[1], language[2])) {
+                    CACHE.put(cacheKey, selected);
+                    Log.i(TAG, "TMDB /videos resolved " + kind + "/" + id
+                            + " with preferred locale " + language[0] + "; key=" + selected);
+                    return selected;
                 }
             }
-            Log.i(TAG, "TMDB has no Portuguese or English YouTube trailer for " + kind + "/" + id);
+
+            appendVideos(videos, requestVideos(kind, id, apiKey, null));
+            String selected = selectTrailer(videos);
+            if (selected != null) {
+                CACHE.put(cacheKey, selected);
+                Log.i(TAG, "TMDB /videos fallback resolved " + kind + "/" + id + "; key=" + selected);
+                return selected;
+            }
+            Log.i(TAG, "TMDB /videos contains no playable YouTube Trailer for " + kind + "/" + id);
         } catch (Throwable error) {
-            Log.e(TAG, "TMDB trailer resolution failed", error);
+            Log.e(TAG, "TMDB /videos resolution failed", error);
+        }
+        return null;
+    }
+
+    private static String readTmdbId(Object model) {
+        try {
+            Object wrapped = model.getClass().getMethod("Z").invoke(model);
+            if (wrapped == null) return null;
+            Object value = wrapped;
+            try { value = wrapped.getClass().getMethod("getValue").invoke(wrapped); }
+            catch (Throwable ignored) {}
+            if (value instanceof Number) {
+                long id = ((Number) value).longValue();
+                return id > 0 ? String.valueOf(id) : null;
+            }
+            if (value instanceof String) {
+                String text = ((String) value).trim();
+                return text.matches("[0-9]{1,12}") ? text : null;
+            }
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not read TMDB id through model.Z()", error);
+        }
+        return null;
+    }
+
+    private static JSONArray requestVideos(String kind, String id, String apiKey, String language) {
+        HttpURLConnection connection = null;
+        try {
+            String query = "https://api.themoviedb.org/3/" + kind + "/" + id
+                    + "/videos?api_key=" + URLEncoder.encode(apiKey, "UTF-8");
+            if (language != null) query += "&language=" + URLEncoder.encode(language, "UTF-8");
+            connection = (HttpURLConnection) new URL(query).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "NexTv/3.5.0 AndroidTV");
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                Log.w(TAG, "TMDB /videos HTTP " + status + " for " + kind + "/" + id
+                        + (language == null ? " (no language)" : " (" + language + ")"));
+                return null;
+            }
+            JSONObject body = new JSONObject(readAll(connection.getInputStream()));
+            return body.optJSONArray("results");
+        } catch (Throwable error) {
+            Log.w(TAG, "TMDB /videos request failed for " + kind + "/" + id, error);
+            return null;
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private static void appendVideos(List<JSONObject> target, JSONArray results) {
+        if (results == null) return;
+        for (int i = 0; i < results.length(); i++) {
+            JSONObject item = results.optJSONObject(i);
+            if (item == null) continue;
+            String site = item.optString("site", "");
+            String type = item.optString("type", "");
+            String key = item.optString("key", "");
+            if (!"YouTube".equalsIgnoreCase(site) || key.trim().length() < 6) continue;
+            if (!"Trailer".equalsIgnoreCase(type) && !"Teaser".equalsIgnoreCase(type)) continue;
+            boolean duplicate = false;
+            for (JSONObject existing : target) {
+                if (key.equals(existing.optString("key", ""))) { duplicate = true; break; }
+            }
+            if (!duplicate) target.add(item);
+        }
+    }
+
+    private static boolean hasPreferredLanguage(List<JSONObject> videos, String language, String country) {
+        for (JSONObject item : videos) {
+            if (!"Trailer".equalsIgnoreCase(item.optString("type", ""))) continue;
+            String iso = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
+            String region = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
+            if (language.equals(iso) && (region.length() == 0 || country.equals(region))) return true;
+        }
+        return false;
+    }
+
+    private static String selectTrailer(List<JSONObject> videos) {
+        if (videos.isEmpty()) return null;
+        List<JSONObject> ranked = new ArrayList<JSONObject>(videos);
+        Collections.sort(ranked, new Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                return Integer.compare(score(b), score(a));
+            }
+        });
+        for (JSONObject item : ranked) {
+            if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) {
+                String key = item.optString("key", "");
+                if (key.length() >= 6) return key;
+            }
+        }
+        for (JSONObject item : ranked) {
+            String key = item.optString("key", "");
+            if (key.length() >= 6) return key;
+        }
         return null;
+    }
+
+    private static int score(JSONObject item) {
+        int score = 0;
+        String language = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
+        String region = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
+        if ("pt".equals(language) && "PT".equals(region)) score += 5000;
+        else if ("pt".equals(language) && "BR".equals(region)) score += 4000;
+        else if ("pt".equals(language)) score += 3500;
+        else if ("en".equals(language)) score += 2500;
+        if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) score += 1000;
+        if (item.optBoolean("official", false)) score += 500;
+        score += Math.min(2160, item.optInt("size", 0)) / 20;
+        score += item.optString("published_at", "").hashCode() & 0x7f;
+        return score;
     }
 
     private static String readAll(InputStream input) throws Exception {
@@ -106,37 +210,5 @@ public final class TmdbTrailerResolver {
             while ((line = reader.readLine()) != null) result.append(line);
         }
         return result.toString();
-    }
-
-    private static String selectTrailer(JSONArray results, String language, String country) {
-        if (results == null) return null;
-        JSONObject best = null;
-        int bestScore = Integer.MIN_VALUE;
-        String bestDate = "";
-        for (int i = 0; i < results.length(); i++) {
-            JSONObject item = results.optJSONObject(i);
-            if (item == null) continue;
-            if (!"YouTube".equalsIgnoreCase(item.optString("site"))
-                    || !"Trailer".equalsIgnoreCase(item.optString("type"))) continue;
-            String key = item.optString("key", "");
-            if (key.length() < 6) continue;
-            String iso = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
-            String region = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
-            if (!language.equals(iso)) continue;
-            if (!"en".equals(language) && country.length() > 0 && region.length() > 0
-                    && !country.equals(region)) continue;
-
-            int score = 0;
-            if (country.equals(region)) score += 1000;
-            if (item.optBoolean("official", false)) score += 100;
-            score += Math.min(2160, item.optInt("size", 0)) / 20;
-            String date = item.optString("published_at", "");
-            if (score > bestScore || (score == bestScore && date.compareTo(bestDate) > 0)) {
-                best = item;
-                bestScore = score;
-                bestDate = date;
-            }
-        }
-        return best == null ? null : best.optString("key", null);
     }
 }
