@@ -4,6 +4,7 @@ on:
       - '.github/workflows/nextv-3.5.0-hero-trailer-test15.yml'
       - 'tools/nextv350-patches/patch_home_hero_trailer.py'
       - 'tools/nextv350-patches/src/app/nextv/trailer/**'
+      - 'tools/nextv350-patches/media3-runtime-pom.xml'
   workflow_dispatch:
 
 permissions:
@@ -162,7 +163,7 @@ jobs:
           tag="nextv-3.5.0-teste-23"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 23 - original layout" \
-              --notes "Teste 23: repõe os limites originais do clearlogo e mantém intacta a composição original de sinopse/metadados; corrige a leitura do ID TMDB e acrescenta diagnóstico da resolução."
+              --notes "Teste 23: mantém o Coil e os elementos originais do banner; acrescenta apenas uma camada de vídeo transparente nas páginas VOD; inclui AndroidX Media3 ExoPlayer/HLS 1.6.1 e impede a sobreposição no Live TV."
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_22.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_22.apk.sha256" --clobber
           else
             gh release create "$tag" \
