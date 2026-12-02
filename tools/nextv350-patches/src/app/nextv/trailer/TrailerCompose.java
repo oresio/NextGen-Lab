@@ -8,7 +8,7 @@ import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Compose bridge replacing only the original backdrop image layout node. */
+/** Compose bridge adding a transparent trailer overlay above the original backdrop. */
 public final class TrailerCompose {
     private static final int FUNCTION_CACHE_LIMIT = 8;
     private static volatile java.lang.ref.WeakReference<TrailerBannerView> ACTIVE_VIEW =
@@ -142,36 +142,42 @@ public final class TrailerCompose {
             String fallbackId = null;
             Object model = null;
             String screenClass = "unknown";
+            boolean allowed = false;
             if (state != null) {
                 Object screen = state.getClass().getMethod("j").invoke(state);
                 if (screen != null) {
                     screenClass = screen.getClass().getName();
-                    boolean allowed = "tc.j$e$b".equals(screenClass);
+                    allowed = "tc.j$e$b".equals(screenClass);
                     if ("tc.j$e$c".equals(screenClass)) {
                         Object group = screen.getClass().getMethod("b").invoke(screen);
                         allowed = Class.forName("fd.g").isInstance(group);
                     }
-                    if (allowed) {
-                        Object identifier = background.getClass().getMethod("a").invoke(background);
-                        TrailerDiagnostics.log(null, "Hero identifier class="
-                                + (identifier == null ? "null" : identifier.getClass().getName())
-                                + "; key=" + String.valueOf(identifier));
-                        model = TrailerSelectionRegistry.findModel(identifier);
-                        fallbackId = TrailerSelectionRegistry.find(identifier);
-                        if (model == null && fallbackId == null) {
-                            TrailerDiagnostics.log(null, "Hero registry miss; trying legacy selected-content state lookup");
-                            fallbackId = videoId(state, identifier);
-                        }
-                    }
                 }
+            }
+            // This bridge is injected into a shared scaffold-background function.
+            // Never create an AndroidView on Live TV, EPG or other screens: doing
+            // so covers the original channel logo and its artwork.
+            if (!allowed) {
+                TrailerDiagnostics.log(null, "Hero overlay skipped for non-VOD screen=" + screenClass);
+                return;
+            }
+            Object identifier = background.getClass().getMethod("a").invoke(background);
+            TrailerDiagnostics.log(null, "Hero identifier class="
+                    + (identifier == null ? "null" : identifier.getClass().getName())
+                    + "; key=" + String.valueOf(identifier));
+            model = TrailerSelectionRegistry.findModel(identifier);
+            fallbackId = TrailerSelectionRegistry.find(identifier);
+            if (model == null && fallbackId == null) {
+                TrailerDiagnostics.log(null, "Hero registry miss; trying legacy selected-content state lookup");
+                fallbackId = videoId(state, identifier);
             }
             TrailerDiagnostics.log(null, "Hero backdrop; screen=" + screenClass
                     + "; tmdbModel=" + (model == null ? "none" : model.getClass().getName())
                     + "; fallbackTrailer=" + (fallbackId == null ? "none" : "present")
                     + "; backdrop=" + (imageUrl == null ? "null" : "present"));
-            // Coil remains responsible for the original backdrop. This native
-            // layer is transparent until the first video frame and therefore
-            // cannot cover the original clearlogo, synopsis or metadata.
+            // The original Coil image stays in the composition. This AndroidView
+            // contains only a transparent video surface and is added as an overlay;
+            // it never downloads or paints a second landscape image.
             renderAndroidView(imageUrl, model, fallbackId, modifier, composer);
 
             // AndroidView's update lambda is not reliably re-run by NexTv's
@@ -182,7 +188,6 @@ public final class TrailerCompose {
                 TrailerDiagnostics.log(null, "Direct hero update; model="
                         + (model == null ? "none" : model.getClass().getName())
                         + "; fallback=" + (fallbackId == null ? "none" : "present"));
-                current.setBackdrop(imageUrl);
                 current.setContentModel(model, fallbackId);
             } else {
                 TrailerDiagnostics.log(null, "Direct hero update skipped: no active AndroidView yet");
@@ -243,7 +248,6 @@ public final class TrailerCompose {
                 if (args[0] instanceof TrailerBannerView) {
                     TrailerBannerView view = (TrailerBannerView) args[0];
                     try {
-                        view.setBackdrop(imageUrl);
                         view.setContentModel(model, fallbackId);
                     } catch (Throwable error) {
                         TrailerDiagnostics.error(view.getContext(), "Backdrop update failed", error);
