@@ -68,7 +68,7 @@ if hero_call not in method:
     # Keep Coil and append a video-only transparent overlay in the same
     # scaffold background composition. TrailerCompose.hero filters non-VOD
     # screens, so Live TV channel artwork is never covered by this view.
-    method = method[:match.end()] + "\\n" + hero + method[match.end():]
+    method = method[:match.end()] + "\n" + hero + method[match.end():]
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
