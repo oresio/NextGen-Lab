@@ -64,13 +64,13 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
+        // The original Coil backdrop remains in the Compose layer below this
+        // transparent AndroidView. Do not paint a second full-size image here:
+        // it was the layer that obscured NexTv's clearlogo and synopsis.
         backdropView = new ImageView(context);
-        backdropView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdropView.setBackgroundColor(Color.TRANSPARENT);
+        backdropView.setVisibility(View.GONE);
         backdropView.setFocusable(false);
         backdropView.setClickable(false);
-        addView(backdropView, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         textureView = new TextureView(context);
         textureView.setAlpha(0f);
@@ -81,92 +81,45 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         textureView.setOpaque(false);
         textureView.setSurfaceTextureListener(this);
         addView(textureView, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
+                android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL));
 
         TrailerDiagnostics.log(context, "Backdrop view created; fallbackVideoId=" + safe(fallbackId)
                 + "; image=" + (imageUrl == null ? "null" : "present"));
-        setBackdrop(imageUrl);
+        // Keep the original Compose/Coil backdrop visible underneath.
         setContentModel(model, fallbackId);
         clearFocus();
         textureView.clearFocus();
         backdropView.clearFocus();
     }
 
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        if (width <= 0 || textureView == null) return;
+        int videoWidth = Math.max(1, Math.round(width * 0.58f));
+        android.view.ViewGroup.LayoutParams raw = textureView.getLayoutParams();
+        if (raw instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) raw;
+            if (params.width != videoWidth || params.height != LayoutParams.MATCH_PARENT) {
+                params.width = videoWidth;
+                params.height = LayoutParams.MATCH_PARENT;
+                params.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
+                textureView.setLayoutParams(params);
+            }
+        }
+        TrailerDiagnostics.log(getContext(), "Hero video viewport resized to right 58%; "
+                + videoWidth + "x" + height);
+    }
+
     private static String safe(String value) {
         return value == null ? "null" : value;
     }
 
+    /** The original Compose Coil node owns the still-image backdrop. */
     public void setBackdrop(final String url) {
-        if (released || (url == null ? backdropUrl == null : url.equals(backdropUrl))) return;
-        backdropUrl = url;
-        final int token = ++imageGeneration;
-        if (imageLoad != null) imageLoad.cancel(true);
-        backdropView.setImageDrawable(null);
-        if (url == null || url.length() == 0) {
-            imageAspectRatio = 16f / 9f;
-            requestLayout();
-            TrailerDiagnostics.log(getContext(), "Backdrop URL empty; using neutral fallback");
-            return;
-        }
-        imageLoad = imageWorker.submit(new Runnable() {
-            @Override public void run() {
-                Bitmap bitmap = null;
-                HttpURLConnection connection = null;
-                try {
-                    connection = (HttpURLConnection) new URL(url).openConnection();
-                    connection.setConnectTimeout(10000);
-                    connection.setReadTimeout(15000);
-                    connection.setInstanceFollowRedirects(true);
-                    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12; Android TV)");
-                    BitmapFactory.Options bounds = new BitmapFactory.Options();
-                    bounds.inJustDecodeBounds = true;
-                    try (InputStream input = connection.getInputStream()) {
-                        BitmapFactory.decodeStream(input, null, bounds);
-                    }
-                    connection.disconnect();
-                    connection = null;
-
-                    int targetW = Math.max(640, getResources().getDisplayMetrics().widthPixels * 2);
-                    int targetH = Math.max(360, getResources().getDisplayMetrics().heightPixels * 2);
-                    int sample = 1;
-                    while (bounds.outWidth / (sample * 2) >= targetW
-                            && bounds.outHeight / (sample * 2) >= targetH) sample *= 2;
-
-                    connection = (HttpURLConnection) new URL(url).openConnection();
-                    connection.setConnectTimeout(10000);
-                    connection.setReadTimeout(15000);
-                    connection.setInstanceFollowRedirects(true);
-                    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12; Android TV)");
-                    BitmapFactory.Options options = new BitmapFactory.Options();
-                    options.inSampleSize = sample;
-                    options.inPreferredConfig = Bitmap.Config.RGB_565;
-                    try (InputStream input = connection.getInputStream()) {
-                        bitmap = BitmapFactory.decodeStream(input, null, options);
-                    }
-                } catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "Backdrop image load failed", error);
-                } finally {
-                    if (connection != null) connection.disconnect();
-                }
-                final Bitmap result = bitmap;
-                if (result != null && !Thread.currentThread().isInterrupted()) {
-                    main.post(new Runnable() {
-                        @Override public void run() {
-                            if (released || token != imageGeneration || !url.equals(backdropUrl)) {
-                                result.recycle();
-                                return;
-                            }
-                            imageAspectRatio = result.getHeight() == 0 ? 16f / 9f
-                                    : (float) result.getWidth() / (float) result.getHeight();
-                            backdropView.setImageBitmap(result);
-                            requestLayout();
-                            TrailerDiagnostics.log(getContext(), "Backdrop image loaded "
-                                    + result.getWidth() + "x" + result.getHeight());
-                        }
-                    });
-                }
-            }
-        });
+        // Intentionally no-op: drawing a full-size native image here placed the
+        // AndroidView above the clearlogo/synopsis layer on Fire OS.
     }
 
     /** Resolves TMDB first, then uses the model's legacy YouTube ID only as fallback. */
