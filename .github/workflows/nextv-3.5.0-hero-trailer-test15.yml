@@ -89,20 +89,20 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_19_unsigned.apk"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_19_unsigned.apk" classes6.dex)
-          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_19_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_19_aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_19_aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk"
-          test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_20_unsigned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_20_unsigned.apk" classes6.dex)
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_20_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_20_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_20_aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk"
+          test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           echo "Project test certificate: $test_cert"
           test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" >/dev/null
-          unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" | grep 'classes6.dex'
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" >/dev/null
+          unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" | grep 'classes6.dex'
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk.sha256"
 
-      - name: Upload NexTv hero test 19 to Cloudflare R2
+      - name: Upload NexTv hero test 20 to Cloudflare R2
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -111,11 +111,11 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" \
-            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_19.apk \
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_20.apk \
             --endpoint-url "$endpoint" --region auto --only-show-errors
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk.sha256" \
-            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_19.apk.sha256 \
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk.sha256" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_20.apk.sha256 \
             --endpoint-url "$endpoint" --region auto --only-show-errors
 
       - name: Publish hero test APK as a GitHub release
@@ -123,15 +123,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-19"
+          tag="nextv-3.5.0-teste-20"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 19 - hero trailers" \
-              --notes "Teste 18: corrige a consulta TMDB /videos com fallback sem idioma e prioridade PT-PT, PT-BR e inglês; corrige a associação do modelo VOD ao identificador do banner; aplica o aumento do clearlogo sem alterar os detalhes; mantém o vídeo à direita."
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk.sha256" --clobber
+              --notes "Teste 20: corrige a atualização direta do modelo selecionado na vista AndroidView, evitando que o Compose reutilize a vista sem atualizar o trailer; mantém o clearlogo e o layout original."
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk.sha256" --clobber
           else
             gh release create "$tag" \
-              "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk" \
-              "$RUNNER_TEMP/NexTv_3.5.0_teste_19.apk.sha256" \
+              "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk" \
+              "$RUNNER_TEMP/NexTv_3.5.0_teste_20.apk.sha256" \
               --title "NexTv 3.5.0 teste 19 - hero trailers" \
-              --notes "Teste 18: corrige a consulta TMDB /videos com fallback sem idioma e prioridade PT-PT, PT-BR e inglês; aplica o aumento do clearlogo no banner sem alterar o ecrã de detalhes; mantém o vídeo à direita e o patch de navegação por foco."
+              --notes "Teste 20: corrige a atualização direta do modelo selecionado na vista AndroidView, evitando que o Compose reutilize a vista sem atualizar o trailer; mantém o clearlogo e o layout original."
           fi
