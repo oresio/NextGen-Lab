@@ -5,6 +5,12 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
 import android.os.Build;
 import android.os.Handler;
@@ -41,6 +47,7 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     private boolean released;
     private long autoplayAt;
     private float videoAspectRatio = 16f / 9f;
+    private final Paint mediaMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId) {
         super(context);
@@ -82,14 +89,18 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         if (width <= 0 || textureView == null) return;
+        // Keep the original clearlogo and synopsis composition untouched:
+        // the independent video viewport is confined to the upper-right 58%.
         int videoWidth = Math.max(1, Math.round(width * 0.58f));
+        int videoHeight = Math.max(1, Math.round(height * 0.58f));
         android.view.ViewGroup.LayoutParams raw = textureView.getLayoutParams();
         if (raw instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) raw;
-            if (params.width != videoWidth || params.height != LayoutParams.MATCH_PARENT) {
+            if (params.width != videoWidth || params.height != videoHeight
+                    || params.gravity != (android.view.Gravity.RIGHT | android.view.Gravity.TOP)) {
                 params.width = videoWidth;
-                params.height = LayoutParams.MATCH_PARENT;
-                params.gravity = android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL;
+                params.height = videoHeight;
+                params.gravity = android.view.Gravity.RIGHT | android.view.Gravity.TOP;
                 textureView.setLayoutParams(params);
             }
         }
@@ -98,6 +109,31 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         });
         TrailerDiagnostics.log(getContext(), "Hero video viewport resized to right 58%; "
                 + videoWidth + "x" + height);
+    }
+
+    /**
+     * Applies the same alpha-mask principle as Compose BlendMode.DstIn:
+     * the video remains fully opaque through most of its viewport, then
+     * dissolves to transparent at the lower edge so the original Coil
+     * backdrop and the original content below remain visible.
+     */
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (getWidth() <= 0 || getHeight() <= 0 || getChildCount() == 0) {
+            super.dispatchDraw(canvas);
+            return;
+        }
+        int save = canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null);
+        super.dispatchDraw(canvas);
+        float fadeStart = getHeight() * 0.58f * 0.65f;
+        mediaMaskPaint.setShader(new LinearGradient(
+                0f, fadeStart, 0f, getHeight() * 0.58f,
+                Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+        mediaMaskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        canvas.drawRect(0f, 0f, getWidth(), getHeight(), mediaMaskPaint);
+        mediaMaskPaint.setXfermode(null);
+        mediaMaskPaint.setShader(null);
+        canvas.restoreToCount(save);
     }
 
     private static String safe(String value) {
