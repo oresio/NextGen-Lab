@@ -81,6 +81,7 @@ public final class TmdbTrailerResolver {
                 Log.i(TAG, "TMDB /videos fallback resolved " + kind + "/" + id + "; key=" + selected);
                 return selected;
             }
+            TrailerDiagnostics.log(null, "TMDB /videos returned no YouTube trailer for " + kind + "/" + id);
             Log.i(TAG, "TMDB /videos contains no playable YouTube Trailer for " + kind + "/" + id);
         } catch (Throwable error) {
             Log.e(TAG, "TMDB /videos resolution failed", error);
@@ -90,23 +91,57 @@ public final class TmdbTrailerResolver {
 
     private static String readTmdbId(Object model) {
         try {
-            Object wrapped = model.getClass().getMethod("Z").invoke(model);
-            if (wrapped == null) return null;
-            Object value = wrapped;
-            try { value = wrapped.getClass().getMethod("getValue").invoke(wrapped); }
-            catch (Throwable ignored) {}
+            Object wrapped = invokeNoArg(model, "Z");
+            TrailerDiagnostics.log(null, "TMDB model ID accessor returned "
+                    + (wrapped == null ? "null" : wrapped.getClass().getName()));
+            Object value = unwrapValue(wrapped, 0);
             if (value instanceof Number) {
                 long id = ((Number) value).longValue();
-                return id > 0 ? String.valueOf(id) : null;
+                if (id > 0) return String.valueOf(id);
             }
             if (value instanceof String) {
                 String text = ((String) value).trim();
-                return text.matches("[0-9]{1,12}") ? text : null;
+                if (text.matches("[0-9]{1,12}")) return text;
             }
+            TrailerDiagnostics.log(null, "TMDB model ID could not be unwrapped; value="
+                    + String.valueOf(value));
         } catch (Throwable error) {
-            Log.w(TAG, "Could not read TMDB id through model.Z()", error);
+            TrailerDiagnostics.error(null, "Could not read TMDB ID from VOD model", error);
         }
         return null;
+    }
+
+    private static Object invokeNoArg(Object target, String name) throws Exception {
+        if (target == null) return null;
+        try { return target.getClass().getMethod(name).invoke(target); }
+        catch (NoSuchMethodException missing) {
+            java.lang.reflect.Method method = target.getClass().getDeclaredMethod(name);
+            method.setAccessible(true);
+            return method.invoke(target);
+        }
+    }
+
+    private static Object unwrapValue(Object value, int depth) {
+        if (value == null || depth > 3) return value;
+        if (value instanceof Number || value instanceof String) return value;
+        String[] accessors = new String[] {"getValue", "unbox-impl", "component1"};
+        for (String accessor : accessors) {
+            try {
+                Object nested = invokeNoArg(value, accessor);
+                if (nested != null && nested != value) return unwrapValue(nested, depth + 1);
+            } catch (Throwable ignored) {}
+        }
+        for (java.lang.reflect.Field field : value.getClass().getDeclaredFields()) {
+            try {
+                if (field.getType().isPrimitive() || Number.class.isAssignableFrom(field.getType())
+                        || String.class.equals(field.getType())) {
+                    field.setAccessible(true);
+                    Object nested = field.get(value);
+                    if (nested != null && nested != value) return unwrapValue(nested, depth + 1);
+                }
+            } catch (Throwable ignored) {}
+        }
+        return value;
     }
 
     private static JSONArray requestVideos(String kind, String id, String apiKey, String language) {
