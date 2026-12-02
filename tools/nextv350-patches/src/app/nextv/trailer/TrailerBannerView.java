@@ -295,15 +295,26 @@ public final class TrailerBannerView extends FrameLayout {
         clearFocus();
         webView.clearFocus();
         TrailerDiagnostics.log(getContext(), "IFrame hero attached to window");
-        if (contentKey != null && videoId != null && isTelevision()) {
-            final int token = generation;
-            autoplayAt = System.currentTimeMillis() + 5000L;
-            cueSelectedVideo(videoId, token);
+        if (contentKey != null && isTelevision()) {
+            if (videoId != null) {
+                final int token = generation;
+                playbackStarted = false;
+                autoplayAt = System.currentTimeMillis() + 5000L;
+                cueSelectedVideo(videoId, token);
+            } else {
+                // A detach can cancel a TMDB lookup before it returns. Restart it
+                // when the same hero view is attached again.
+                final Object currentModel = contentModel;
+                final String currentFallback = fallbackVideoId;
+                contentKey = null;
+                setContentModel(currentModel, currentFallback);
+            }
         }
     }
 
     @Override protected void onDetachedFromWindow() {
         generation++;
+        playbackStarted = false;
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         try { runJs("pauseVideo();"); } catch (Throwable ignored) {}
