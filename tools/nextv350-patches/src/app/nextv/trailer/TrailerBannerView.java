@@ -88,6 +88,8 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
                 + "; image=" + (imageUrl == null ? "null" : "present"));
         // Keep the original Compose/Coil backdrop visible underneath.
         setContentModel(model, fallbackId);
+        TrailerCompose.registerView(this);
+        TrailerDiagnostics.log(context, "Hero AndroidView registered for direct selection updates");
         clearFocus();
         textureView.clearFocus();
         backdropView.clearFocus();
@@ -131,9 +133,13 @@ public final class TrailerBannerView extends FrameLayout implements TextureView.
         } else {
             nextKey = "legacy:" + String.valueOf(fallbackId);
         }
-        if (nextKey.equals(contentKey)
+        boolean sameContent = nextKey.equals(contentKey)
                 && ((fallbackId == null && this.fallbackVideoId == null)
-                    || (fallbackId != null && fallbackId.equals(this.fallbackVideoId)))) return;
+                    || (fallbackId != null && fallbackId.equals(this.fallbackVideoId)));
+        TrailerDiagnostics.log(getContext(), "Hero content update received; key=" + nextKey
+                + "; sameContent=" + sameContent + "; model="
+                + (model == null ? "none" : model.getClass().getName()));
+        if (sameContent) return;
 
         contentKey = nextKey;
         contentModel = model;
