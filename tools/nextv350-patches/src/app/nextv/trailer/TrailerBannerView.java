@@ -23,7 +23,7 @@ import java.util.concurrent.Future;
 
 /**
  * Inline YouTube IFrame API player for the NexTv hero banner.
- * The original Compose/Coil backdrop remains underneath this transparent layer.
+ * A clipped native FrameLayout box contains the backdrop image and the YouTube iframe.
  */
 public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -103,7 +103,7 @@ public final class TrailerBannerView extends FrameLayout {
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         webView.setAlpha(1f);
 
-        TrailerDiagnostics.log(context, "IFrame hero view created; image remains in original Coil layer; fallback="
+        TrailerDiagnostics.log(context, "Clipped hero box created; poster and IFrame share one viewport; fallback="
                 + (fallbackId == null ? "none" : "available"));
         webView.loadDataWithBaseURL("https://www.youtube.com",
                 buildHtml(imageUrl), "text/html", "UTF-8", null);
