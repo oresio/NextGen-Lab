@@ -51,12 +51,22 @@ hero_call = "TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lan
 if hero_call not in method:
     if coil_call not in method:
         raise SystemExit("Could not locate original Coil landscape image call")
-    method = method.replace(
-        coil_call,
-        coil_call + "\n"
-        "    invoke-static {p1, p2, v14, v18}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V",
-        1,
+    if ".locals 39" not in method:
+        raise SystemExit("Unexpected ScaffoldBackground local-register layout")
+    # Grow the local frame by four registers. Convert any explicit v39-v44
+    # references to parameter aliases first, preserving their meaning after
+    # the parameter window moves from v39-v44 to v43-v48.
+    for index in range(6):
+        method = re.sub(r"\\bv" + str(39 + index) + r"\\b", "p" + str(index), method)
+    method = method.replace(".locals 39", ".locals 43", 1)
+    bridge = (
+        "    move-object/from16 v39, p1\n"
+        "    move-object/from16 v40, p2\n"
+        "    move-object/from16 v41, v14\n"
+        "    move-object/from16 v42, v18\n"
+        "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
+    method = method.replace(coil_call, coil_call + "\n" + bridge, 1)
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
