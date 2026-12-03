@@ -55,10 +55,14 @@ public final class TmdbTrailerResolver {
             String apiKey = ((String) keyValue).trim();
 
             List<JSONObject> videos = new ArrayList<JSONObject>();
-            // English only. The unfiltered request is used only to discover
-            // English entries omitted by TMDB's locale-filtered response.
+            // Fetch details and videos together first. Keep the dedicated /videos
+            // requests as a compatibility fallback because TMDB may omit appended
+            // results for some locales or media records.
+            appendVideos(videos, requestAppendedVideos(kind, id, apiKey, ENGLISH_LOCALE));
+            appendVideos(videos, requestAppendedVideos(kind, id, apiKey, null));
             appendVideos(videos, requestVideos(kind, id, apiKey, ENGLISH_LOCALE));
             appendVideos(videos, requestVideos(kind, id, apiKey, null));
+            logCandidates(kind, id, videos);
             String selected = selectTrailer(videos);
             if (selected != null) {
                 CACHE.put(cacheKey, selected);
@@ -129,6 +133,39 @@ public final class TmdbTrailerResolver {
         return value;
     }
 
+    private static JSONArray requestAppendedVideos(String kind, String id, String apiKey, String language) {
+        HttpURLConnection connection = null;
+        try {
+            String query = "https://api.themoviedb.org/3/" + kind + "/" + id
+                    + "?append_to_response=videos&api_key=" + URLEncoder.encode(apiKey, "UTF-8");
+            if (language != null) query += "&language=" + URLEncoder.encode(language, "UTF-8");
+            connection = (HttpURLConnection) new URL(query).openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "NexTv/3.5.0 AndroidTV");
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                Log.w(TAG, "TMDB append_to_response=videos HTTP " + status + " for "
+                        + kind + "/" + id + (language == null ? " (no language)" : " (" + language + ")"));
+                return null;
+            }
+            JSONObject body = new JSONObject(readAll(connection.getInputStream()));
+            JSONObject videos = body.optJSONObject("videos");
+            JSONArray results = videos == null ? null : videos.optJSONArray("results");
+            Log.i(TAG, "TMDB append_to_response=videos returned "
+                    + (results == null ? 0 : results.length()) + " entries for " + kind + "/" + id);
+            return results;
+        } catch (Throwable error) {
+            Log.w(TAG, "TMDB append_to_response=videos request failed for " + kind + "/" + id, error);
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     private static JSONArray requestVideos(String kind, String id, String apiKey, String language) {
         HttpURLConnection connection = null;
         try {
@@ -174,6 +211,18 @@ public final class TmdbTrailerResolver {
                 if (key.equals(existing.optString("key", ""))) { duplicate = true; break; }
             }
             if (!duplicate) target.add(item);
+        }
+    }
+
+    private static void logCandidates(String kind, String id, List<JSONObject> videos) {
+        for (JSONObject item : videos) {
+            Log.d(TAG, "TMDB candidate " + kind + "/" + id
+                    + " key=" + item.optString("key", "")
+                    + " name=" + item.optString("name", "")
+                    + " type=" + item.optString("type", "")
+                    + " site=" + item.optString("site", "")
+                    + " language=" + item.optString("iso_639_1", "")
+                    + " official=" + item.optBoolean("official", false));
         }
     }
 
