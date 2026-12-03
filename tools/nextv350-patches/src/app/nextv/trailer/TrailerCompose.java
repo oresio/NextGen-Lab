@@ -155,8 +155,7 @@ public final class TrailerCompose {
                 }
             }
             // This bridge is injected into a shared scaffold-background function.
-            // Never create an AndroidView on Live TV, EPG or other screens: doing
-            // so covers the original channel logo and its artwork.
+            // First restrict it to the supported hero screen family.
             if (!allowed) {
                 TrailerDiagnostics.log(null, "Hero overlay skipped for non-VOD screen=" + screenClass);
                 return;
@@ -171,6 +170,22 @@ public final class TrailerCompose {
                 TrailerDiagnostics.log(null, "Hero registry miss; trying legacy selected-content state lookup");
                 fallbackId = videoId(state, identifier);
             }
+
+            // The shared scaffold is also used while Live TV/EPG has focus.
+            // A non-null background or playlist identifier is not proof of a VOD
+            // selection. Only a resolved movie/series model may create the player.
+            boolean validVodModel = false;
+            if (model != null) {
+                String modelName = model.getClass().getName();
+                validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
+            }
+            if (!validVodModel) {
+                TrailerDiagnostics.log(null, "Hero overlay skipped: no valid movie/series model; screen="
+                        + screenClass + "; identifier=" + String.valueOf(identifier)
+                        + "; model=" + (model == null ? "none" : model.getClass().getName()));
+                return;
+            }
+
             TrailerDiagnostics.log(null, "Hero backdrop; screen=" + screenClass
                     + "; tmdbModel=" + (model == null ? "none" : model.getClass().getName())
                     + "; fallbackTrailer=" + (fallbackId == null ? "none" : "present")
