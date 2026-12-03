@@ -1,6 +1,12 @@
 name: NexTv 3.5.0 - test 34 delayed English-only YouTube hero
 
 on:
+  push:
+    branches:
+      - nextv-3.5.0-test34-banner-alignment
+    paths:
+      - '.github/workflows/nextv-3.5.0-hero-trailer-test34.yml'
+      - 'tools/nextv350-patches/**'
   workflow_dispatch:
 permissions:
   contents: write
