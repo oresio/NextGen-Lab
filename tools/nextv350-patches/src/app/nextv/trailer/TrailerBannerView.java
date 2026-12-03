@@ -36,6 +36,8 @@ import java.util.concurrent.Future;
 
 /** YouTube banner player backed by android-youtube-player. The library owns its internal WebView. */
 public final class TrailerBannerView extends FrameLayout {
+    private static final int POSTER_WIDTH_RATIO = 1440;
+    private static final int POSTER_HEIGHT_RATIO = 705;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService resolverWorker = Executors.newSingleThreadExecutor();
     private final MaskedViewport viewport;
@@ -289,13 +291,28 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0 && height > 0) {
+        if (width > 0) {
+            // Keep the video surface inside the exact landscape poster ratio (1440:705),
+            // anchored to the top-right of the AndroidView's available area.
+            int posterHeight = (width * POSTER_HEIGHT_RATIO + POSTER_WIDTH_RATIO / 2)
+                    / POSTER_WIDTH_RATIO;
+            FrameLayout.LayoutParams viewportParams =
+                    (FrameLayout.LayoutParams) viewport.getLayoutParams();
+            if (viewportParams.width != LayoutParams.MATCH_PARENT
+                    || viewportParams.height != posterHeight
+                    || viewportParams.gravity != (android.view.Gravity.TOP | android.view.Gravity.RIGHT)) {
+                viewportParams.width = LayoutParams.MATCH_PARENT;
+                viewportParams.height = posterHeight;
+                viewportParams.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
+                viewport.setLayoutParams(viewportParams);
+            }
             playerView.setPivotX(width / 2f);
-            playerView.setPivotY(height / 2f);
+            playerView.setPivotY(posterHeight / 2f);
             playerView.setScaleX(1.0f);
             playerView.setScaleY(1.0f);
-            viewport.updateMask(width, height);
-            TrailerDiagnostics.log(getContext(), "Library player clipped to original poster slot " + width + "x" + height);
+            viewport.updateMask(width, posterHeight);
+            TrailerDiagnostics.log(getContext(), "Library player constrained to poster ratio 1440:705; viewport="
+                    + width + "x" + posterHeight + "; gravity=TOP|RIGHT");
         }
     }
 
