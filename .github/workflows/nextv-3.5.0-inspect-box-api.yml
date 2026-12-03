@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract Box composable signatures and original banner call
+      - name: Extract exact Box and AndroidView signatures
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -29,15 +29,21 @@ jobs:
           "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
           apktool d -f -o "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/test28.apk" >/dev/null
           {
-            echo "=== ABSTRACTC2219F SOURCE ==="
-            sed -n '1,260p' "$RUNNER_TEMP/jadx-out/sources/F/AbstractC2219f.java"
-            echo "=== BOX POLICY AND CALL SITES ==="
-            grep -R -n -E 'AbstractC2219f\.g\(|Box\(' "$RUNNER_TEMP/jadx-out/sources" | head -150 || true
+            echo "=== BOX CORE SOURCE ==="
+            sed -n '1,280p' "$RUNNER_TEMP/jadx-out/sources/F/AbstractC2219f.java"
+            echo "=== BOX SCOPE/COMPOSABLE RELATED CLASSES ==="
+            sed -n '1,300p' "$RUNNER_TEMP/jadx-out/sources/F/AbstractC2222i.java" 2>/dev/null || true
+            grep -R -l -E 'Box.kt:|BoxScope|BoxChildDataElement' "$RUNNER_TEMP/jadx-out/sources" | head -80
+            echo "=== ANDROIDVIEW IMPLEMENTATION ==="
+            for f in "$RUNNER_TEMP/jadx-out/sources/u1/h.java" "$RUNNER_TEMP/jadx-out/sources/u1/AbstractC6584b.java" "$RUNNER_TEMP/jadx-out/sources/u1/AbstractC6587e.java"; do
+              if [ -f "$f" ]; then echo "--- $f"; sed -n '1,300p' "$f"; fi
+            done
+            echo "=== COMPOSE ANDROIDVIEW SMALI DESCRIPTOR ==="
+            grep -R -n -E '^\.method.*\ba\(' "$RUNNER_TEMP/decoded/smali/u1" | head -100 || true
+            echo "=== BOX CHILD DATA SMALI ==="
+            grep -R -n -B 8 -A 18 'BoxChildDataElement' "$RUNNER_TEMP/decoded/smali" | head -200 || true
             echo "=== ORIGINAL IMAGE CALL CONTEXT ==="
-            grep -n -B 50 -A 30 'Lx/k;->a(' "$RUNNER_TEMP/decoded/smali/wc/g.smali" | head -120
-            echo "=== ANDROIDVIEW API SOURCE ==="
-            find "$RUNNER_TEMP/jadx-out/sources/u1" -maxdepth 2 -type f -print
-            sed -n '1,260p' "$RUNNER_TEMP/jadx-out/sources/u1/e.java"
-            echo "=== MATCH PARENT SIZE IMPLEMENTATION ==="
-            grep -R -n -B 8 -A 18 'BoxChildDataElement' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout" | head -200 || true
+            grep -n -B 70 -A 35 'Lx/k;->a(' "$RUNNER_TEMP/decoded/smali/wc/g.smali" | head -150
+            echo "=== IMAGE API SIGNATURE ==="
+            grep -n -E '^\.method.*\ba\(' "$RUNNER_TEMP/decoded/smali/x/k.smali" | head -30
           } | tee "$RUNNER_TEMP/box-api-inspect.txt"
