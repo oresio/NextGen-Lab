@@ -189,9 +189,9 @@ public final class TrailerBannerView extends FrameLayout {
         resolution = resolverWorker.submit(new Runnable() {
             @Override public void run() {
                 try {
+                    // Only play a trailer explicitly returned by TMDB as an English
+                    // YouTube Trailer. Do not silently substitute the legacy model URL. 
                     String selected = model == null ? null : normalizeYouTubeId(TmdbTrailerResolver.resolve(model));
-                    // Use the model's existing YouTube key only when TMDB has no valid English trailer.
-                    if (selected == null) selected = normalizeYouTubeId(fallbackId);
                     if (Thread.currentThread().isInterrupted()) return;
                     final String resolved = selected;
                     main.post(new Runnable() {
