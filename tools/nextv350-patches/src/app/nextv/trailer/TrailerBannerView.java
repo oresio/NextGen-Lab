@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
+import android.view.LayoutInflater;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -82,7 +83,9 @@ public final class TrailerBannerView extends FrameLayout {
         addView(viewport, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        playerView = new YouTubePlayerView(context);
+        playerView = (YouTubePlayerView) LayoutInflater.from(context).inflate(
+                com.pierfrancescosoffritti.androidyoutubeplayer.R$layout.nextv_youtube_player,
+                viewport, false);
         playerView.setEnableAutomaticInitialization(false);
         playerView.setBackgroundColor(Color.TRANSPARENT);
         playerView.setFocusable(false);
