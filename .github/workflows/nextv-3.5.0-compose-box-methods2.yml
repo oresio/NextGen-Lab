@@ -39,6 +39,21 @@ jobs:
                   print("\\n".join(f"{n+1}: {lines[n]}" for n in range(lo,hi)))
                   print("-----")
           PY
+          echo "===== FOUNDATION LAYOUT CLASSES ====="
+          find "$RUNNER_TEMP/decoded"/smali* -type f -path '*/androidx/compose/foundation/layout/*' -printf '%p\\n' | sort | head -240
+          echo "===== BOX API SYMBOLS ====="
+          grep -R -n -E 'BoxChildDataElement|matchParentSize|BoxScope|BoxKt|Box\          grep -R -n -E 'BoxScope|matchParentSize|BoxKt|Function3' "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout 2>/dev/null | head -240 || true
+          for file in "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout/{a,b,c,d,e,f}.smali; do
+            [ -f "$file" ] || continue
+            echo "===== $file ====="
+            grep -E '^\.class |^\.super |^\.implements |^\.method ' "$file" || true
+            grep -n -E 'Function3|BoxScope|Box|matchParentSize' "$file" | head -80 || true
+          done
+ "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -240 || true
+          echo "===== BOX CHILD DATA ELEMENT ====="
+          for file in "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout/BoxChildDataElement.smali; do
+            [ -f "$file" ] && sed -n '1,240p' "$file"
+          done
           echo "===== BOX / MATCH-PARENT-SIZE API REFERENCES ====="
           grep -R -n -E 'BoxScope|matchParentSize|BoxKt|Function3' "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout 2>/dev/null | head -240 || true
           for file in "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout/{a,b,c,d,e,f}.smali; do
