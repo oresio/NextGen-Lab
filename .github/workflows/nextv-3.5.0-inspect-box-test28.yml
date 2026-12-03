@@ -1,6 +1,9 @@
 name: NexTv 3.5.0 - inspect Compose Box bytecode
 
 on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-inspect-box-test28.yml'
   workflow_dispatch:
 
 jobs:
