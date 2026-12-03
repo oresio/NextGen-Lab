@@ -24,6 +24,23 @@ jobs:
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
           aws s3 cp s3://nextgen-lab/sources/nextv/3.5.0/NexTv_3.5.0_original.apk "$RUNNER_TEMP/original.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          echo "===== ORIGINAL SCAFFOLD BACKDROP COMPOSABLE ====="
+          python3 - "$RUNNER_TEMP/decoded/smali/wc/g.smali" <<'PY'
+          import sys
+          p=sys.argv[1]
+          s=open(p,encoding="utf-8").read()
+          sig=".method public static final f(Landroidx/compose/ui/e;Ltc/j;Ltc/j$c;Lh0/l;II)V"
+          a=s.find(sig); b=s.find(".end method",a)
+          if a<0 or b<0: raise SystemExit("Scaffold method not found")
+          lines=s[a:b].splitlines()
+          for i,line in enumerate(lines):
+              if "Lf5/u;->a(" in line or "Lx/k;->a(" in line or "Image" in line or "Box" in line:
+                  lo=max(0,i-24); hi=min(len(lines),i+24)
+                  print("\\n".join(f"{n+1}: {lines[n]}" for n in range(lo,hi)))
+                  print("-----")
+          PY
+          echo "===== BOX / MATCH-PARENT-SIZE API REFERENCES ====="
+          grep -R -n -E 'BoxScope|matchParentSize|BoxKt|Function3' "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout 2>/dev/null | head -240 || true
           for file in "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout/{a,b,c,d,e,f}.smali; do
             [ -f "$file" ] || continue
             echo "===== $file ====="
