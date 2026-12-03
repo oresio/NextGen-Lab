@@ -89,4 +89,4 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-28"
-          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk.sha256" --title "NexTv 3.5.0 teste 28 - original restaurado" --notes "Base original NexTv 3.5.0 com o patch já validado de navegação por foco nos botões do menu superior. Sem patches de trailer e sem alterações de layout, logos, clearlogo ou sinopse."
+          gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk.sha256" --clobber
