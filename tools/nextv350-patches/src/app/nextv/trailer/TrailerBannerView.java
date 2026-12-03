@@ -101,31 +101,45 @@ public final class TrailerBannerView extends FrameLayout {
         });
         videoViewport.addView(webView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        webView.setAlpha(0f);
+        webView.setAlpha(1f);
 
         TrailerDiagnostics.log(context, "IFrame hero view created; image remains in original Coil layer; fallback="
                 + (fallbackId == null ? "none" : "available"));
         webView.loadDataWithBaseURL("https://www.youtube.com",
-                buildHtml(), "text/html", "UTF-8", null);
+                buildHtml(imageUrl), "text/html", "UTF-8", null);
         setContentModel(model, fallbackId);
         TrailerCompose.registerView(this);
         clearFocus();
         webView.clearFocus();
     }
 
-    private String buildHtml() {
+    private String buildHtml(String imageUrl) {
+        String posterUrl = imageUrl == null ? "" : imageUrl
+                .replace("&", "&amp;").replace("'", "%27")
+                .replace("<", "%3C").replace(">", "%3E");
+        String poster = posterUrl.length() == 0 ? ""
+                : "<img id='poster' src='" + posterUrl + "' alt=''>";
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
                 + "initial-scale=1,maximum-scale=1,user-scalable=no'>"
                 + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;"
-                + "background:transparent}#player{position:absolute;inset:0;width:100%;height:100%;"
-                + "overflow:hidden;-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 28%),"
+                + "background:transparent}#box{position:absolute;inset:0;width:100%;height:100%;"
+                + "overflow:hidden;background:transparent}#poster{position:absolute;inset:0;"
+                + "width:100%;height:100%;object-fit:cover;object-position:center}"
+                + "#player{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;"
+                + "opacity:0;transition:opacity .45s ease;"
+                + "-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 28%),"
                 + "linear-gradient(to bottom,#000 0%,#000 65%,transparent 100%);"
                 + "-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,#000 28%),"
                 + "linear-gradient(to bottom,#000 0%,#000 65%,transparent 100%);mask-composite:intersect}"
-                + "iframe{position:absolute;top:50%;left:50%;width:177.78vh;height:100vh;"
-                + "min-width:100%;min-height:100%;transform:translate(-50%,-50%);border:0}"
-                + "</style></head><body><div id='player'></div><script>"
-                + "var ytPlayer=null;function onYouTubeIframeAPIReady(){ytPlayer=new YT.Player('player',{"
+                + "#player iframe{position:absolute!important;top:50%!important;left:50%!important;"
+                + "width:177.78vh!important;height:100vh!important;"
+                + "transform:translate(-50%,-50%) scale(1.25)!important;border:0}"
+                + "</style></head><body><div id='box'>" + poster
+                + "<div id='player'></div></div><script>"
+                + "var ytPlayer=null;function hideVideo(){var p=document.getElementById('player');"
+                + "if(p)p.style.opacity='0';}function showVideo(){var p=document.getElementById('player');"
+                + "if(p)p.style.opacity='1';}"
+                + "function onYouTubeIframeAPIReady(){ytPlayer=new YT.Player('player',{"
                 + "width:'100%',height:'100%',videoId:'',playerVars:{autoplay:0,controls:0,disablekb:1,"
                 + "fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,enablejsapi:1,"
                 + "origin:'https://www.youtube.com',loop:1},events:{onReady:function(){"
@@ -180,8 +194,7 @@ public final class TrailerBannerView extends FrameLayout {
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
-        webView.animate().alpha(0f).setDuration(180L).start();
-        runJs("stopVideo();");
+        runJs("hideVideo();stopVideo();");
         TrailerDiagnostics.log(getContext(), "IFrame content changed; resolving TMDB trailer; key=" + nextKey);
 
         if (!isTelevision()) {
@@ -278,7 +291,7 @@ public final class TrailerBannerView extends FrameLayout {
                 @Override public void run() {
                     if (released) return;
                     if (state == 1) {
-                        webView.animate().alpha(1f).setDuration(450L).start();
+                        runJs("showVideo();");
                         TrailerDiagnostics.log(getContext(), "YouTube IFrame state=PLAYING; video visible");
                     } else {
                         TrailerDiagnostics.log(getContext(), "YouTube IFrame state=" + state);
