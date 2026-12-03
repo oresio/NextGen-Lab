@@ -65,3 +65,5 @@ for base in ("TmdbTrailerResolver", "TrailerDiagnostics"):
     if not list(target.glob(base+".smali")):
         raise SystemExit("Replacement class not copied: "+base)
 print("Test37: iframe document reset to top-right with no margins; resolver and diagnostics smali replaced.")
+
+# Build trigger: test37 workflow consumes this exact patch against the test34 APK.
