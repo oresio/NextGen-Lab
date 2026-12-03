@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/apply_focus_navigation.py "$RUNNER_TEMP/decoded"
-          grep -q 'LFb/NexTvFocusNavigate;' "$RUNNER_TEMP/decoded/smali/Fb/y\\$a.smali"
+          grep -q 'LFb/NexTvFocusNavigate;' "$RUNNER_TEMP/decoded/smali/Fb/y\$a.smali"
           test -s "$RUNNER_TEMP/decoded/smali/Fb/NexTvFocusNavigate.smali"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_28_unsigned.apk"
 
