@@ -1,9 +1,4 @@
 on:
-  push:
-    paths:
-      - '.github/workflows/nextv-3.5.0-hero-trailer-test26.yml'
-      - 'tools/nextv350-patches/patch_home_hero_trailer.py'
-      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
   workflow_dispatch:
 
 permissions:
