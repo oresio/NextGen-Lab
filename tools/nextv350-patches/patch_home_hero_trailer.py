@@ -36,11 +36,9 @@ if register_call not in method:
     src = src[:start] + method + src[end:]
     tc.write_text(src, encoding="utf-8")
 
-# Keep the original Coil backdrop call unchanged. Add only a transparent video
-# AndroidView immediately after it; the original logo/synopsis/metadata calls that
-# follow remain in their original order and are drawn above the video layer.
-# The hero bridge filters out Live TV/EPG before creating any native view.
-
+# Replace the original Coil composable node with a helper that emits a real
+# Compose Box. The Box uses the exact original image Modifier; original Coil
+# and transparent AndroidView are sibling matchParentSize children.
 src = wc.read_text(encoding="utf-8")
 sig = ".method public static final f(Landroidx/compose/ui/e;Ltc/j;Ltc/j$c;Lh0/l;II)V"
 start = src.find(sig)
@@ -48,42 +46,40 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
-hero_call = "Lapp/nextv/trailer/TrailerCompose;->hero"
-if hero_call not in method:
+helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
+if helper_call not in method:
     if ".locals 39" not in method:
         raise SystemExit("Unexpected ScaffoldBackground local-register layout")
-    method = method.replace(".locals 39", ".locals 43", 1)
+    method = method.replace(".locals 39", ".locals 49", 1)
     import re
-    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v32\}, Lf5/u;->a\(.*?\)V"
-    match = re.search(pattern, method, re.DOTALL)
+    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
+    match = re.search(pattern, method)
     if not match:
-        raise SystemExit("Could not locate complete original Coil backdrop instruction")
-    hero = (
-        "    move-object/from16 v39, p1\n"
-        "    move-object/from16 v40, p2\n"
-        "    move-object/from16 v41, v15\n"
-        "    move-object/from16 v42, v5\n"
-        "    invoke-static/range {v39 .. v42}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
+        raise SystemExit("Could not locate the original Coil landscape image call")
+    bridge = (
+        "    move-object/from16 v39, p1\\n"
+        "    move-object/from16 v40, p2\\n"
+        "    move-object/from16 v41, v13\\n"
+        "    move-object/from16 v42, v14\\n"
+        "    move-object/from16 v43, v15\\n"
+        "    move-object/from16 v44, v16\\n"
+        "    move-object/from16 v45, v17\\n"
+        "    move-object/from16 v46, v18\\n"
+        "    move/from16 v47, v19\\n"
+        "    move/from16 v48, v20\\n"
+        "    invoke-static/range {v39 .. v48}, Lapp/nextv/trailer/TrailerCompose;->heroBox(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II)V"
     )
-    # Keep Coil and append a video-only transparent overlay in the same
-    # scaffold background composition. TrailerCompose.hero filters non-VOD
-    # screens, so Live TV channel artwork is never covered by this view.
-    method = method[:match.end()] + "\n" + hero + method[match.end():]
+    method = method[:match.start()] + bridge + method[match.end():]
     src = src[:start] + method + src[end:]
     wc.write_text(src, encoding="utf-8")
 
 patched = wc.read_text(encoding="utf-8")
 method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
-if patched_method.count(hero_call) != 1:
-    raise SystemExit("Expected exactly one in-place hero backdrop node")
-coil_pos = patched_method.find("Lf5/u;->a(")
-hero_pos = patched_method.find(hero_call)
-if coil_pos < 0:
-    raise SystemExit("Original Coil backdrop call was removed")
-if hero_pos < coil_pos:
-    raise SystemExit("Transparent video overlay must be composed above the original Coil backdrop")
-if "Lx/k;->a(" in patched_method and hero_pos > patched_method.find("Lx/k;->a("):
-    raise SystemExit("Hero video overlay must be inserted before clearlogo/metadata composition")
-
-print("Preserved original Coil backdrop and inserted video-only overlay before clearlogo/metadata.")
+if patched_method.count(helper_call) != 1:
+    raise SystemExit("Expected exactly one real Compose Box hero call")
+if "Lx/k;->a(" in patched_method:
+    raise SystemExit("Original Coil call must be owned by TrailerCompose inside the Box content lambda")
+if "TrailerCompose;->hero(" in patched_method:
+    raise SystemExit("Legacy sibling overlay call must not remain in ScaffoldBackground")
+print("Replaced Coil node with a real Compose Box; original Coil and AndroidView are layered Box children.")
