@@ -97,24 +97,28 @@ html = html.replace(
 layout_dir = res / "layout"
 layout_dir.mkdir(parents=True, exist_ok=True)
 (layout_dir / "nextv_youtube_player.xml").write_text(
-    '<?xml version="1.0" encoding="utf-8"?>\\n'
+    '<?xml version="1.0" encoding="utf-8"?>\n'
     '<com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView '
     'xmlns:android="http://schemas.android.com/apk/res/android" '
     'xmlns:app="http://schemas.android.com/apk/res-auto" '
     'android:layout_width="match_parent" android:layout_height="match_parent" '
     'app:nextvAypEnableAutomaticInitialization="false" '
-    'app:nextvAypAutoPlay="false" app:nextvAypHandleNetworkEvents="false" />\\n',
+    'app:nextvAypAutoPlay="false" app:nextvAypHandleNetworkEvents="false" />\n',
     encoding="utf-8")
 
 
-# Generate the two resource holder classes expected by the compiled AAR.
+# Generate the resource holder classes expected by the compiled AAR.
 out = Path(sys.argv[1]).parent / "ayp-r-classes" / "com" / "pierfrancescosoffritti" / "androidyoutubeplayer"
 out.mkdir(parents=True, exist_ok=True)
 (out / "R$raw.java").write_text(
     "package com.pierfrancescosoffritti.androidyoutubeplayer;\n"
     "public final class R$raw { public static final int ayp_youtube_player = 0x%08x; }\n" % raw_id,
     encoding="utf-8")
-(out / "R$layout.java").write_text(\n    "package com.pierfrancescosoffritti.androidyoutubeplayer;\\n"\n    "public final class R$layout { public static final int nextv_youtube_player = 0x%08x; }\\n" % layout_id,\n    encoding="utf-8")\n(out / "R$styleable.java").write_text(
+(out / "R$layout.java").write_text(
+    "package com.pierfrancescosoffritti.androidyoutubeplayer;\n"
+    "public final class R$layout { public static final int nextv_youtube_player = 0x%08x; }\n" % layout_id,
+    encoding="utf-8")
+(out / "R$styleable.java").write_text(
     "package com.pierfrancescosoffritti.androidyoutubeplayer;\n"
     "public final class R$styleable {\n"
     " public static final int[] YouTubePlayerView = new int[] { %s };\n"
