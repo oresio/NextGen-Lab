@@ -18,7 +18,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y openjdk-17-jdk awscli curl
+          sudo apt-get install -y openjdk-17-jdk awscli curl unzip python3
           mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
           unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
@@ -30,6 +30,7 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
 
       - name: Download and verify untouched original NexTv 3.5.0
         env:
@@ -44,7 +45,16 @@ jobs:
           echo "9fa0b0477d690cb3a0e8ad4086eafc36628601c5c1187590e9751425629fc2a6  $RUNNER_TEMP/original.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/original.apk" >/dev/null
 
-      - name: Re-sign original APK without decoding or patching its files
+      - name: Apply only the existing top-navigation focus fix
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/original.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/apply_focus_navigation.py "$RUNNER_TEMP/decoded"
+          grep -q 'LFb/NexTvFocusNavigate;' "$RUNNER_TEMP/decoded/smali/Fb/y\\$a.smali"
+          test -s "$RUNNER_TEMP/decoded/smali/Fb/NexTvFocusNavigate.smali"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_28_unsigned.apk"
+
+      - name: Sign focused original APK
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -53,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          zipalign -f -p 4 "$RUNNER_TEMP/original.apk" "$RUNNER_TEMP/NexTv_3.5.0_original_restaurado_aligned.apk"
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_28_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_original_restaurado_aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk" "$RUNNER_TEMP/NexTv_3.5.0_original_restaurado_aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk"
           cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
@@ -79,4 +89,4 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-28"
-          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk.sha256" --title "NexTv 3.5.0 teste 28 - original restaurado" --notes "Base original NexTv 3.5.0 restaurada. APK re-alinhado e re-assinado com a chave de teste; sem patch de trailer, sem alterações de layout ou logos."
+          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_28.apk.sha256" --title "NexTv 3.5.0 teste 28 - original restaurado" --notes "Base original NexTv 3.5.0 com o patch já validado de navegação por foco nos botões do menu superior. Sem patches de trailer e sem alterações de layout, logos, clearlogo ou sinopse."
