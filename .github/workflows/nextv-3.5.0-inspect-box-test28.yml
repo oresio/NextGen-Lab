@@ -20,13 +20,14 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y awscli curl unzip
+          sudo apt-get install -y awscli curl unzip apktool
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
           aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_28.apk "$RUNNER_TEMP/test28.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
           curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
           mkdir "$RUNNER_TEMP/jadx"
           unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
           "$RUNNER_TEMP/jadx/bin/jadx" -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
+          apktool d -f -o "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/test28.apk" >/dev/null
           echo "===== WC SOURCE INVENTORY ====="
           find "$RUNNER_TEMP/jadx-out/sources/wc" -maxdepth 2 -type f -print | sort
           echo "===== WC/G ORIGINAL IMAGE COMPOSABLE ====="
@@ -36,6 +37,9 @@ jobs:
           echo "===== X/K SOURCE ====="
           sed -n '1,420p' "$RUNNER_TEMP/jadx-out/sources/x/k.java"
           echo "===== ORIGINAL IMAGE LAMBDA SMALI CLASS ====="
-          find "$RUNNER_TEMP/decoded/smali"* -path '*wc/a.smali' -o -path '*wc/a$*.smali' | head -20
+          echo "===== IMAGE LAMBDA REFERENCES IN SMALI ====="
+          grep -R -n -E 'Lx/k;->a\(|Lwc/g;->f\(' "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -100 || true
+          echo "===== WC CLASSES IN DECODED APK ====="
+          find "$RUNNER_TEMP/decoded"/smali* -type f -path '*/wc/*' -print | sort | head -100
           echo "===== BOX COMPOSABLE REFERENCES ====="
           grep -R -n -E 'C2220g|f6141a|f6142b|BoxMeasurePolicy' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -200 || true
