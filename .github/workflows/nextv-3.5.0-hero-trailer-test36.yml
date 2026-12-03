@@ -3,7 +3,7 @@ name: NexTv 3.5.0 - test 36 delayed English-only YouTube hero
 on:
   push:
     branches:
-      - nextv-3.5.0-test36-banner-alignment
+      - nextv-3.5.0-test36-tmdb-append-videos
     paths:
       - '.github/workflows/nextv-3.5.0-hero-trailer-test36.yml'
       - 'tools/nextv350-patches/**'
@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test28.apk" -o "$RUNNER_TEMP/decoded"
-          python3 tools/nextv350-patches/patch_home_hero_trailer_test36.py "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/patch_home_hero_trailer_test34.py "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_youtube_player_resources.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/ayp/extracted"
           grep -q 'TrailerSelectionRegistry;->register' "$RUNNER_TEMP/decoded/smali/tc/j.smali"
           grep -q 'TrailerCompose;->hero(' "$RUNNER_TEMP/decoded/smali/wc/g.smali"
