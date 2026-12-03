@@ -128,8 +128,8 @@ jobs:
           for name in YouTubePlayerView LegacyYouTubePlayerView WebViewYouTubePlayer; do
             grep -a -F -q "core/player/views/$name" "$RUNNER_TEMP/classes6.dex"
           done
-          grep -a -F -q 'R$raw' "$RUNNER_TEMP/classes6.dex"
-          grep -a -F -q 'R$styleable' "$RUNNER_TEMP/classes6.dex"
+          grep -a -F -q 'ayp_youtube_player' "$RUNNER_TEMP/classes6.dex"
+          grep -a -F -q 'YouTubePlayerView_enableAutomaticInitialization' "$RUNNER_TEMP/classes6.dex"
           echo "Bridge + android-youtube-player classes compiled into classes6.dex."
 
       - name: Rebuild, append classes6.dex, align and sign
