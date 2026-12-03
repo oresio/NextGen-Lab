@@ -2,6 +2,7 @@ package app.nextv.trailer;
 
 import android.app.UiModeManager;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -18,6 +19,8 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+
+import androidx.lifecycle.LifecycleOwner;
 
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants;
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer;
@@ -86,6 +89,13 @@ public final class TrailerBannerView extends FrameLayout {
         playerView.setFocusableInTouchMode(false);
         playerView.setClickable(false);
         playerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LifecycleOwner lifecycleOwner = findLifecycleOwner(context);
+        if (lifecycleOwner != null) {
+            lifecycleOwner.getLifecycle().addObserver(playerView);
+            TrailerDiagnostics.log(context, "YouTubePlayerView registered with host lifecycle");
+        } else {
+            TrailerDiagnostics.log(context, "Host context is not a LifecycleOwner; player will be released with view");
+        }
         viewport.addView(playerView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -95,6 +105,21 @@ public final class TrailerBannerView extends FrameLayout {
         setContentModel(model, fallbackId);
         clearFocus();
         playerView.clearFocus();
+    }
+
+    private static LifecycleOwner findLifecycleOwner(Context context) {
+        Context current = context;
+        for (int depth = 0; depth < 8 && current != null; depth++) {
+            if (current instanceof LifecycleOwner) return (LifecycleOwner) current;
+            if (current instanceof ContextWrapper) {
+                Context next = ((ContextWrapper) current).getBaseContext();
+                if (next == current) break;
+                current = next;
+            } else {
+                break;
+            }
+        }
+        return null;
     }
 
     private void initializePlayer() {
