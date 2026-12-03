@@ -98,8 +98,8 @@ jobs:
           CP="$RUNNER_TEMP/ayp/extracted/classes.jar:$RUNNER_TEMP/ayp/lifecycle-common.jar:$RUNNER_TEMP/ayp/kotlin-stdlib.jar:$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar:$RUNNER_TEMP/ayp/annotation.jar"
           javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$CP" \
             -d "$RUNNER_TEMP/trailer-classes" \
-            "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R$raw.java" \
-            "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R$styleable.java" \
+            "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R\$raw.java" \
+            "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R\$styleable.java" \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java \
             tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java \
