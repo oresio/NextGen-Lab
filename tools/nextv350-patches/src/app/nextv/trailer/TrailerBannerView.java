@@ -56,6 +56,7 @@ public final class TrailerBannerView extends FrameLayout {
             if (released || !isTelevision() || player == null || videoId == null || playbackStarted) return;
             playbackStarted = true;
             try {
+                viewport.setVisibility(View.VISIBLE);
                 player.play();
                 TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second delay");
             } catch (Throwable error) {
@@ -104,7 +105,7 @@ public final class TrailerBannerView extends FrameLayout {
 
         TrailerCompose.registerView(this);
         TrailerDiagnostics.log(context, "android-youtube-player view created; library manages internal WebView");
-        if (isTelevision()) initializePlayer();
+        viewport.setVisibility(View.INVISIBLE);
         setContentModel(model, fallbackId);
         clearFocus();
         playerView.clearFocus();
@@ -177,7 +178,8 @@ public final class TrailerBannerView extends FrameLayout {
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
-        TrailerDiagnostics.log(getContext(), "Library player content changed; resolving TMDB; key=" + nextKey);
+        viewport.setVisibility(View.INVISIBLE);
+        TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving English TMDB trailer before creating player; key=" + nextKey);
 
         if (!isTelevision()) {
             TrailerDiagnostics.log(getContext(), "Mobile device: YouTube trailer autoplay disabled");
@@ -188,33 +190,39 @@ public final class TrailerBannerView extends FrameLayout {
                 try {
                     String selected = model == null ? null : TmdbTrailerResolver.resolve(model);
                     if (Thread.currentThread().isInterrupted()) return;
-                    if (selected == null || selected.length() == 0) {
-                        selected = fallbackId;
-                        TrailerDiagnostics.log(getContext(), selected == null
-                                ? "TMDB returned no trailer and no legacy fallback exists"
-                                : "TMDB empty; using legacy YouTube trailer ID");
-                    }
                     final String resolved = selected;
                     main.post(new Runnable() {
                         @Override public void run() {
                             if (released || token != generation) return;
                             if (resolved == null || resolved.length() == 0) {
-                                TrailerDiagnostics.log(getContext(), "No YouTube trailer ID selected");
+                                videoId = null;
+                                viewport.setVisibility(View.INVISIBLE);
+                                TrailerDiagnostics.log(getContext(), "No English YouTube trailer: player was not initialized; original banner remains visible");
                                 return;
                             }
                             videoId = resolved;
-                            TrailerDiagnostics.log(getContext(), "TMDB selected YouTube ID=" + resolved);
-                            cueSelectedVideo(resolved, token);
+                            TrailerDiagnostics.log(getContext(), "English TMDB trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
+                            long remaining = Math.max(0L, autoplayAt - System.currentTimeMillis());
+                            if (playerReady && player != null) {
+                                cueSelectedVideo(resolved, token);
+                            } else {
+                                main.postDelayed(new Runnable() {
+                                    @Override public void run() {
+                                        if (released || token != generation || videoId == null) return;
+                                        initializePlayer();
+                                    }
+                                }, remaining);
+                            }
                         }
                     });
                 } catch (Throwable error) {
                     TrailerDiagnostics.error(getContext(), "TMDB library-player lookup failed", error);
-                    final String fallback = fallbackId;
                     main.post(new Runnable() {
                         @Override public void run() {
-                            if (released || token != generation || fallback == null) return;
-                            videoId = fallback;
-                            cueSelectedVideo(fallback, token);
+                            if (released || token != generation) return;
+                            videoId = null;
+                            viewport.setVisibility(View.INVISIBLE);
+                            TrailerDiagnostics.log(getContext(), "TMDB trailer lookup failed; no player created and hero artwork retained");
                         }
                     });
                 }
@@ -254,8 +262,8 @@ public final class TrailerBannerView extends FrameLayout {
         if (width > 0 && height > 0) {
             playerView.setPivotX(width / 2f);
             playerView.setPivotY(height / 2f);
-            playerView.setScaleX(1.25f);
-            playerView.setScaleY(1.25f);
+            playerView.setScaleX(1.0f);
+            playerView.setScaleY(1.0f);
             viewport.updateMask(width, height);
             TrailerDiagnostics.log(getContext(), "Library player clipped to original poster slot " + width + "x" + height);
         }
@@ -278,6 +286,7 @@ public final class TrailerBannerView extends FrameLayout {
     @Override protected void onDetachedFromWindow() {
         main.removeCallbacks(autoplay);
         playbackStarted = false;
+        viewport.setVisibility(View.INVISIBLE);
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         try { if (player != null) player.pause(); } catch (Throwable ignored) {}

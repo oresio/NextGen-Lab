@@ -22,11 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class TmdbTrailerResolver {
     private static final String TAG = "NexTvTrailer";
     private static final Map<String, String> CACHE = new ConcurrentHashMap<String, String>();
-    private static final String[][] LANGUAGES = new String[][] {
-        {"pt-PT", "pt", "PT"},
-        {"pt-BR", "pt", "BR"},
-        {"en-US", "en", "US"}
-    };
+    private static final String ENGLISH_LOCALE = "en-US";
 
     private TmdbTrailerResolver() {}
 
@@ -59,26 +55,15 @@ public final class TmdbTrailerResolver {
             String apiKey = ((String) keyValue).trim();
 
             List<JSONObject> videos = new ArrayList<JSONObject>();
-            // TMDB /videos is the plural endpoint. Query the preferred locales,
-            // then query without language so region/language metadata cannot hide
-            // an otherwise playable official trailer.
-            for (String[] language : LANGUAGES) {
-                JSONArray results = requestVideos(kind, id, apiKey, language[0]);
-                appendVideos(videos, results);
-                String selected = selectTrailer(videos);
-                if (selected != null && hasPreferredLanguage(videos, language[1], language[2])) {
-                    CACHE.put(cacheKey, selected);
-                    Log.i(TAG, "TMDB /videos resolved " + kind + "/" + id
-                            + " with preferred locale " + language[0] + "; key=" + selected);
-                    return selected;
-                }
-            }
-
+            // English only. The unfiltered request is used only to discover
+            // English entries omitted by TMDB's locale-filtered response.
+            appendVideos(videos, requestVideos(kind, id, apiKey, ENGLISH_LOCALE));
             appendVideos(videos, requestVideos(kind, id, apiKey, null));
             String selected = selectTrailer(videos);
             if (selected != null) {
                 CACHE.put(cacheKey, selected);
-                Log.i(TAG, "TMDB /videos fallback resolved " + kind + "/" + id + "; key=" + selected);
+                Log.i(TAG, "TMDB /videos resolved English YouTube trailer for "
+                        + kind + "/" + id + "; key=" + selected);
                 return selected;
             }
             TrailerDiagnostics.log(null, "TMDB /videos returned no YouTube trailer for " + kind + "/" + id);
@@ -182,23 +167,14 @@ public final class TmdbTrailerResolver {
             String type = item.optString("type", "");
             String key = item.optString("key", "");
             if (!"YouTube".equalsIgnoreCase(site) || key.trim().length() < 6) continue;
-            if (!"Trailer".equalsIgnoreCase(type) && !"Teaser".equalsIgnoreCase(type)) continue;
+            if (!"Trailer".equalsIgnoreCase(type)) continue;
+            if (!"en".equalsIgnoreCase(item.optString("iso_639_1", ""))) continue;
             boolean duplicate = false;
             for (JSONObject existing : target) {
                 if (key.equals(existing.optString("key", ""))) { duplicate = true; break; }
             }
             if (!duplicate) target.add(item);
         }
-    }
-
-    private static boolean hasPreferredLanguage(List<JSONObject> videos, String language, String country) {
-        for (JSONObject item : videos) {
-            if (!"Trailer".equalsIgnoreCase(item.optString("type", ""))) continue;
-            String iso = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
-            String region = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
-            if (language.equals(iso) && (region.length() == 0 || country.equals(region))) return true;
-        }
-        return false;
     }
 
     private static String selectTrailer(List<JSONObject> videos) {
@@ -225,11 +201,7 @@ public final class TmdbTrailerResolver {
     private static int score(JSONObject item) {
         int score = 0;
         String language = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
-        String region = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
-        if ("pt".equals(language) && "PT".equals(region)) score += 5000;
-        else if ("pt".equals(language) && "BR".equals(region)) score += 4000;
-        else if ("pt".equals(language)) score += 3500;
-        else if ("en".equals(language)) score += 2500;
+        if ("en".equals(language)) score += 2500;
         if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) score += 1000;
         if (item.optBoolean("official", false)) score += 500;
         score += Math.min(2160, item.optInt("size", 0)) / 20;
