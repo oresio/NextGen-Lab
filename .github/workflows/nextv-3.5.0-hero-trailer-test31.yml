@@ -105,7 +105,9 @@ jobs:
             tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerDiagnostics.java \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerSelectionRegistry.java
-          DEX_INPUTS=("$RUNNER_TEMP/ayp/extracted/classes.jar" "$RUNNER_TEMP/trailer-classes")
+          mapfile -t COMPILED_CLASSES < <(find "$RUNNER_TEMP/trailer-classes" -type f -name '*.class' -print)
+          test "${#COMPILED_CLASSES[@]}" -gt 0
+          DEX_INPUTS=("$RUNNER_TEMP/ayp/extracted/classes.jar" "${COMPILED_CLASSES[@]}")
           if ! find "$RUNNER_TEMP/decoded"/smali* -path '*/androidx/lifecycle/LifecycleEventObserver.smali' -print -quit | grep -q .; then
             echo "Lifecycle common absent from base APK; adding required lifecycle classes."
             DEX_INPUTS+=("$RUNNER_TEMP/ayp/lifecycle-common.jar")
@@ -113,6 +115,9 @@ jobs:
           if ! find "$RUNNER_TEMP/decoded"/smali* -path '*/kotlin/jvm/internal/Intrinsics.smali' -print -quit | grep -q .; then
             echo "Kotlin stdlib absent from base APK; adding library runtime."
             DEX_INPUTS+=("$RUNNER_TEMP/ayp/kotlin-stdlib.jar" "$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar")
+          fi
+          if ! find "$RUNNER_TEMP/decoded"/smali* -path '*/androidx/annotation/RestrictTo.smali' -print -quit | grep -q .; then
+            DEX_INPUTS+=("$RUNNER_TEMP/ayp/annotation.jar")
           fi
           d8 --min-api 28 --lib "$ANDROID_JAR" --output "$RUNNER_TEMP/trailer-dex" "${DEX_INPUTS[@]}"
           test -s "$RUNNER_TEMP/trailer-dex/classes.dex"
