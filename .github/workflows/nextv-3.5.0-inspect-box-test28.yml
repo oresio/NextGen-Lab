@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install tools and decode test 28
+      - name: Decode test 28 and inspect Compose call sites
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -28,20 +28,18 @@ jobs:
           curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
           mkdir "$RUNNER_TEMP/jadx"
           unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
-          echo "===== BOX MODIFIER EXTENSIONS ====="
-          sed -n '1,240p' "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/b.smali"
-          echo "===== BOX CLASS METADATA AND BOX CHILD REFERENCES ====="
-          grep -R -n -E 'BoxChildDataElement|matchParentSize|BoxScope|BoxKt|BoxMeasurePolicy' "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -400 || true
-          echo "===== DEX CLASS INVENTORY FOR FOUNDATION LAYOUT ====="
-          find "$RUNNER_TEMP/decoded"/smali* -type f | grep 'androidx/compose/foundation/layout' | sort | head -400
-          echo "===== JADX BOX DECOMPILE ====="
           "$RUNNER_TEMP/jadx/bin/jadx" -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
-          grep -R -n -E 'BoxChildDataElement|matchParentSize|BoxScope|BoxKt|BoxMeasurePolicy' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout" 2>/dev/null | head -400 || true
-          echo "===== BOX MODIFIER SOURCE ====="
-          sed -n '1,180p' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout/b.java"
-          echo "===== BOX MEASURE POLICY SOURCE ====="
-          sed -n '1,260p' "$RUNNER_TEMP/jadx-out/sources/F/g.java"
-          echo "===== BOX-RELATED DECOMPILED SOURCE INVENTORY ====="
-          grep -R -l -E 'BoxMeasurePolicy|BoxChildDataElement|matchParentSize' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -100
-          echo "===== COMPOSE RUNTIME AND COMPILER METADATA ====="
-          grep -R -n -E 'kotlinx.compose.compiler|compose-compiler|kotlin.Metadata|versionName|foundation-layout_release' "$RUNNER_TEMP/jadx-out/sources/androidx/compose" "$RUNNER_TEMP/jadx-out/resources" 2>/dev/null | head -160
+          echo "===== ORIGINAL BACKDROP COMPOSABLE ====="
+          sed -n '1,1500p' "$RUNNER_TEMP/decoded/smali/wc/g.smali" | grep -n -B 18 -A 30 -E 'Lx/k;->a\(|BoxMeasurePolicy|BoxChildDataElement'
+          echo "===== ORIGINAL COMPOSABLE DECOMPILED SOURCE ====="
+          sed -n '1,1800p' "$RUNNER_TEMP/jadx-out/sources/wc/g.java" || true
+          echo "===== BOX POLICY FILES (DISCOVER ACTUAL PATHS) ====="
+          grep -R -l -E 'BoxMeasurePolicy|BoxChildDataElement' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -80
+          echo "===== BOX POLICY REFERENCES IN SMALI ====="
+          grep -R -n -E 'BoxMeasurePolicy|BoxChildDataElement' "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -250
+          echo "===== FOUNDATION BOX HELPERS ====="
+          sed -n '1,220p' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout/b.java"
+          echo "===== BOX-RELATED COMPOSABLE METHOD SIGNATURES ====="
+          grep -R -n -E 'Composer;.*Function3|Function3;.*Composer;|BoxMeasurePolicy' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -250
+          echo "===== DEX PACKAGE INVENTORY ====="
+          find "$RUNNER_TEMP/jadx-out/sources" -type f | grep -E '/(wc/g|.*Box.*)\.java$' | head -150
