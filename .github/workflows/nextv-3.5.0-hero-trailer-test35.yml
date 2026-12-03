@@ -3,7 +3,7 @@ name: NexTv 3.5.0 - test 35 delayed English-only YouTube hero
 on:
   push:
     branches:
-      - nextv-3.5.0-test35-banner-alignment
+      - nextv-3.5.0-test35-overlay-ended
     paths:
       - '.github/workflows/nextv-3.5.0-hero-trailer-test35.yml'
       - 'tools/nextv350-patches/**'
