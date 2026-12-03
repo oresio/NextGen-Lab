@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Decode test 28 and inspect exact composable lambdas
+      - name: Decode test 28 and inspect Compose implementation
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -27,16 +27,15 @@ jobs:
           mkdir "$RUNNER_TEMP/jadx"
           unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
           "$RUNNER_TEMP/jadx/bin/jadx" -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
-          echo "===== wc.g SOURCE LINE REFERENCES ====="
-          grep -n -E 'x\.k|C4426e|wc\.a|invoke|static final void f' "$RUNNER_TEMP/jadx-out/sources/wc/g.java" | tail -100
-          echo "===== wc.a SOURCE ====="
-          sed -n '1,320p' "$RUNNER_TEMP/jadx-out/sources/wc/a.java"
-          echo "===== x.k SOURCE ====="
-          sed -n '1,360p' "$RUNNER_TEMP/jadx-out/sources/x/k.java"
-          echo "===== x PACKAGE INVENTORY ====="
-          find "$RUNNER_TEMP/jadx-out/sources/x" -maxdepth 1 -type f | sort | head -100
-          echo "===== BOX COMPOSABLE CANDIDATES BY CALLING BOX MEASURE POLICY ====="
-          grep -R -n -E 'C2220g|f6141a|f6142b' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -150
-          echo "===== COMPOSE SOURCE AROUND BACKDROP CALL ====="
-          line=$(grep -n 'x\.k' "$RUNNER_TEMP/jadx-out/sources/wc/g.java" | tail -1 | cut -d: -f1)
-          if [ -n "$line" ]; then start=$((line-90)); end=$((line+90)); sed -n "${start},${end}p" "$RUNNER_TEMP/jadx-out/sources/wc/g.java"; fi
+          echo "===== WC SOURCE INVENTORY ====="
+          find "$RUNNER_TEMP/jadx-out/sources/wc" -maxdepth 2 -type f -print | sort
+          echo "===== WC/G ORIGINAL IMAGE COMPOSABLE ====="
+          sed -n '200,490p' "$RUNNER_TEMP/jadx-out/sources/wc/g.java"
+          echo "===== X SOURCE INVENTORY ====="
+          find "$RUNNER_TEMP/jadx-out/sources/x" -maxdepth 2 -type f -print | sort | head -100
+          echo "===== X/K SOURCE ====="
+          sed -n '1,420p' "$RUNNER_TEMP/jadx-out/sources/x/k.java"
+          echo "===== ORIGINAL IMAGE LAMBDA SMALI CLASS ====="
+          find "$RUNNER_TEMP/decoded/smali"* -path '*wc/a.smali' -o -path '*wc/a$*.smali' | head -20
+          echo "===== BOX COMPOSABLE REFERENCES ====="
+          grep -R -n -E 'C2220g|f6141a|f6142b|BoxMeasurePolicy' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -200 || true
