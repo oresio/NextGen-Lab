@@ -1,0 +1,46 @@
+name: NexTv 3.5.0 - compact Compose Box signatures
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-inspect-box-compact.yml'
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract only signatures needed for the real Box overlay
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli curl unzip apktool
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_28.apk "$RUNNER_TEMP/test28.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          mkdir "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
+          apktool d -f -o "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/test28.apk" >/dev/null
+          out="$RUNNER_TEMP/box-signatures.txt"
+          {
+            echo "=== BOX CLASS PUBLIC STATIC SIGNATURES ==="
+            grep -n -E 'public static final|Box.kt:' "$RUNNER_TEMP/jadx-out/sources/F/AbstractC2219f.java" | head -80
+            echo "=== BOX CLASS SOURCE 1-190 ==="
+            sed -n '1,190p' "$RUNNER_TEMP/jadx-out/sources/F/AbstractC2219f.java"
+            echo "=== ANDROIDVIEW SMALI METHOD DESCRIPTORS ==="
+            grep -R -n -E '^\.method.*' "$RUNNER_TEMP/decoded/smali/u1" | head -80
+            echo "=== BOX MODIFIER EXTENSION DESCRIPTORS ==="
+            grep -n -E '^\.method.*' "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/b.smali" | head -100
+            echo "=== BOX CHILD DATA CLASS PATHS ==="
+            find "$RUNNER_TEMP/decoded/smali" -iname '*BoxChildData*' -o -iname '*BoxScope*' | head -50
+            echo "=== IMAGE COMPOSABLE DESCRIPTOR ==="
+            grep -n -E '^\.method.*' "$RUNNER_TEMP/decoded/smali/x/k.smali" | head -20
+          } | tee "$out"
+          cat "$out"
