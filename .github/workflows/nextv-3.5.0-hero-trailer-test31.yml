@@ -99,6 +99,7 @@ jobs:
           javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -classpath "$CP" \
             -d "$RUNNER_TEMP/trailer-classes" \
             "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R\$raw.java" \
+            "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R\$layout.java" \
             "$RUNNER_TEMP/ayp-r-classes/com/pierfrancescosoffritti/androidyoutubeplayer/R\$styleable.java" \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java \
@@ -129,6 +130,7 @@ jobs:
             grep -a -F -q "core/player/views/$name" "$RUNNER_TEMP/classes6.dex"
           done
           grep -a -F -q 'ayp_youtube_player' "$RUNNER_TEMP/classes6.dex"
+          grep -a -F -q "nextv_youtube_player" "$RUNNER_TEMP/classes6.dex"
           grep -a -F -q 'YouTubePlayerView_enableAutomaticInitialization' "$RUNNER_TEMP/classes6.dex"
           echo "Bridge + android-youtube-player classes compiled into classes6.dex."
 
