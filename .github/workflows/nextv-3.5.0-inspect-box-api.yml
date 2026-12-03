@@ -44,6 +44,17 @@ jobs:
             grep -R -n -B 8 -A 18 'BoxChildDataElement' "$RUNNER_TEMP/decoded/smali" | head -200 || true
             echo "=== ORIGINAL IMAGE CALL CONTEXT ==="
             grep -n -B 70 -A 35 'Lx/k;->a(' "$RUNNER_TEMP/decoded/smali/wc/g.smali" | head -150
+            echo "=== BOX LAYOUT EXTENSIONS AND MATCHPARENTSIZE ==="
+            for f in "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/b.smali" "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/BoxChildDataElement.smali"; do
+              if [ -f "$f" ]; then echo "--- $f"; grep -n -B 4 -A 14 -E 'BoxChildDataElement|^\.method' "$f" | head -260; fi
+            done
+            echo "=== ANDROIDVIEW COMPOSABLE ENTRY ==="
+            sed -n '1,240p' "$RUNNER_TEMP/jadx-out/sources/u1/AbstractC6587e.java"
+            echo "=== BOX COMPOSABLE CANDIDATES ==="
+            grep -R -l 'Box.kt:' "$RUNNER_TEMP/jadx-out/sources" | while read f; do
+              echo "--- $f"
+              grep -n -B 3 -A 8 'Box.kt:' "$f" | head -80
+            done
             echo "=== IMAGE API SIGNATURE ==="
             grep -n -E '^\.method.*\ba\(' "$RUNNER_TEMP/decoded/smali/x/k.smali" | head -30
           } | tee "$RUNNER_TEMP/box-api-inspect.txt"
