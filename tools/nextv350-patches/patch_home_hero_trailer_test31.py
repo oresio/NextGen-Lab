@@ -57,7 +57,7 @@ if hero_call not in method:
     # references to parameter aliases first, preserving their meaning after
     # the parameter window moves from v39-v44 to v43-v48.
     for index in range(6):
-        method = re.sub(r"\\bv" + str(39 + index) + r"\\b", "p" + str(index), method)
+        method = re.sub(r"\bv" + str(39 + index) + r"\b", "p" + str(index), method)
     method = method.replace(".locals 39", ".locals 43", 1)
     bridge = (
         "    move-object/from16 v39, p1\n"
