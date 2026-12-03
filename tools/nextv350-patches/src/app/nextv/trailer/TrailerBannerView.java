@@ -23,7 +23,7 @@ import java.util.concurrent.Future;
 
 /**
  * Inline YouTube IFrame API player for the NexTv hero banner.
- * A clipped native FrameLayout box contains the backdrop image and the YouTube iframe.
+ * The original poster is a separate Coil child in the Compose Box; this view paints only the IFrame.
  */
 public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -151,10 +151,9 @@ public final class TrailerBannerView extends FrameLayout {
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         if (width <= 0 || height <= 0) return;
-        // The AndroidView is inserted in place of NexTv's original Coil landscape-art
-        // node and receives that node's original Compose Modifier. Keep the video
-        // viewport MATCH_PARENT: do not introduce a second 58% size that shrinks the
-        // artwork slot or changes any neighbouring logo/text layout.
+        // AndroidView is a matchParentSize sibling above the original Coil poster
+        // inside the same Compose Box. Keep the IFrame viewport exactly at the
+        // poster slot size so zoom overflow is clipped without shifting other UI.
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) videoViewport.getLayoutParams();
         if (p.width != LayoutParams.MATCH_PARENT || p.height != LayoutParams.MATCH_PARENT
                 || p.gravity != (android.view.Gravity.RIGHT | android.view.Gravity.TOP)) {
