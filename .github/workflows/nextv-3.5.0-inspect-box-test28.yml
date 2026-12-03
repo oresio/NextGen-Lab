@@ -1,0 +1,38 @@
+name: NexTv 3.5.0 - inspect Compose Box bytecode
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools and decode test 28
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli curl unzip
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_28.apk "$RUNNER_TEMP/test28.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test28.apk" -o "$RUNNER_TEMP/decoded"
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          mkdir "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          echo "===== BOX MODIFIER EXTENSIONS ====="
+          sed -n '1,240p' "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/b.smali"
+          echo "===== BOX CLASS METADATA AND BOX CHILD REFERENCES ====="
+          grep -R -n -E 'BoxChildDataElement|matchParentSize|BoxScope|BoxKt|BoxMeasurePolicy' "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -400 || true
+          echo "===== DEX CLASS INVENTORY FOR FOUNDATION LAYOUT ====="
+          find "$RUNNER_TEMP/decoded"/smali* -type f | grep 'androidx/compose/foundation/layout' | sort | head -400
+          echo "===== JADX BOX DECOMPILE ====="
+          "$RUNNER_TEMP/jadx/bin/jadx" -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
+          grep -R -n -E 'BoxChildDataElement|matchParentSize|BoxScope|BoxKt|BoxMeasurePolicy' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout" 2>/dev/null | head -400 || true
+          echo "===== DECOMPILED BOX SOURCE FILES ====="
+          find "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout" -type f 2>/dev/null | sort | head -300
