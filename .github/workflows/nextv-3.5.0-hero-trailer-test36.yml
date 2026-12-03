@@ -36,7 +36,7 @@ jobs:
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
 
-      - name: Download and verify stable test 28
+      - name: Download and verify integrated test 34
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -45,9 +45,9 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_28.apk "$RUNNER_TEMP/test28.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
-          unzip -t "$RUNNER_TEMP/test28.apk" >/dev/null
-          base_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/test28.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_34.apk "$RUNNER_TEMP/test34.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          unzip -t "$RUNNER_TEMP/test34.apk" >/dev/null
+          base_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/test34.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           echo "Stable test 28 certificate: $base_cert"
           test -n "$base_cert" && test "$base_cert" = "$expected_test_cert"
@@ -68,10 +68,14 @@ jobs:
           jar tf "$RUNNER_TEMP/ayp/extracted/classes.jar" | grep -q 'core/player/views/YouTubePlayerView.class'
           echo "Library AAR and its internal IFrame HTML resource verified."
 
-      - name: Decode stable test 28 and add library resources without changing banner geometry
+      - name: Decode integrated test 34 and add library resources without changing banner geometry
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test28.apk" -o "$RUNNER_TEMP/decoded"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test34.apk" -o "$RUNNER_TEMP/decoded"
+          # test34 already contains the YouTube integration in classes6.dex.
+          # Remove its decoded smali tree so the freshly compiled DEX replaces it.
+          test -d "$RUNNER_TEMP/decoded/smali_classes6"
+          rm -rf "$RUNNER_TEMP/decoded/smali_classes6"
           python3 tools/nextv350-patches/patch_home_hero_trailer_test34.py "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_youtube_player_resources.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/ayp/extracted"
           grep -q 'TrailerSelectionRegistry;->register' "$RUNNER_TEMP/decoded/smali/tc/j.smali"
@@ -150,6 +154,10 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_36_unsigned.apk"
+          if unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_36_unsigned.apk" | grep -q "classes6.dex"; then
+            echo "::error::Unexpected existing classes6.dex; refusing to create duplicate DEX entries."
+            exit 1
+          fi
           (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_36_unsigned.apk" classes6.dex)
           zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_36_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_36_aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_36.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_36_aligned.apk"
@@ -183,7 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-36"
-          notes="Experimental test 36 rebuild using the test 34 integration sources on stable test 28. Original Coil poster remains visible immediately. TMDB details and videos are fetched with append_to_response=videos first, with dedicated /videos fallback requests. Candidate video keys, titles, language, type and official flag are logged for diagnosis. Only a valid English YouTube Trailer returned by TMDB is eligible; the legacy model trailer is not used as fallback. (iso_639_1=en); no legacy unknown-language fallback is allowed. No player initialization occurs when no English trailer exists. Player initialization and playback are deferred until the five-second hero hold has elapsed. The IFrame stays invisible until playback starts; its bounds match the poster slot without arbitrary zoom. Live TV gating is preserved. Runtime validation on Fire TV is still required."
+          notes="Experimental test 36 rebuild using the test 34 integration sources on integrated test 34. Original Coil poster remains visible immediately. TMDB details and videos are fetched with append_to_response=videos first, with dedicated /videos fallback requests. Candidate video keys, titles, language, type and official flag are logged for diagnosis. Only a valid English YouTube Trailer returned by TMDB is eligible; the legacy model trailer is not used as fallback. (iso_639_1=en); no legacy unknown-language fallback is allowed. No player initialization occurs when no English trailer exists. Player initialization and playback are deferred until the five-second hero hold has elapsed. The IFrame stays invisible until playback starts; its bounds match the poster slot without arbitrary zoom. Live TV gating is preserved. Runtime validation on Fire TV is still required."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 34 - android-youtube-player" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_36.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_36.apk.sha256" --clobber
