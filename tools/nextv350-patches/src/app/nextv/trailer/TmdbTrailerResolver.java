@@ -133,7 +133,8 @@ public final class TmdbTrailerResolver {
         HttpURLConnection connection = null;
         try {
             String query = "https://api.themoviedb.org/3/" + kind + "/" + id
-                    + "/videos?api_key=" + URLEncoder.encode(apiKey, "UTF-8");
+                    + "?api_key=" + URLEncoder.encode(apiKey, "UTF-8")
+                    + "&append_to_response=videos";
             if (language != null) query += "&language=" + URLEncoder.encode(language, "UTF-8");
             connection = (HttpURLConnection) new URL(query).openConnection();
             connection.setRequestMethod("GET");
@@ -149,7 +150,8 @@ public final class TmdbTrailerResolver {
                 return null;
             }
             JSONObject body = new JSONObject(readAll(connection.getInputStream()));
-            return body.optJSONArray("results");
+            JSONObject videos = body.optJSONObject("videos");
+            return videos == null ? null : videos.optJSONArray("results");
         } catch (Throwable error) {
             Log.w(TAG, "TMDB /videos request failed for " + kind + "/" + id, error);
             return null;
