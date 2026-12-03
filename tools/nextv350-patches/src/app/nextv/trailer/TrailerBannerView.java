@@ -143,6 +143,18 @@ public final class TrailerBannerView extends FrameLayout {
                 @Override public void onStateChange(YouTubePlayer readyPlayer,
                                                     PlayerConstants.PlayerState state) {
                     TrailerDiagnostics.log(getContext(), "android-youtube-player state=" + String.valueOf(state));
+                    if (state == PlayerConstants.PlayerState.ENDED) {
+                        main.post(new Runnable() {
+                            @Override public void run() {
+                                if (released) return;
+                                main.removeCallbacks(autoplay);
+                                playbackStarted = false;
+                                viewport.setVisibility(View.INVISIBLE);
+                                TrailerDiagnostics.log(getContext(),
+                                        "Trailer playback ended; YouTube surface hidden and original hero artwork restored");
+                            }
+                        });
+                    }
                 }
                 @Override public void onError(YouTubePlayer readyPlayer,
                                               PlayerConstants.PlayerError error) {
@@ -190,8 +202,8 @@ public final class TrailerBannerView extends FrameLayout {
             @Override public void run() {
                 try {
                     String selected = model == null ? null : normalizeYouTubeId(TmdbTrailerResolver.resolve(model));
-                    // Use the model's existing YouTube key only when TMDB has no valid English trailer.
-                    if (selected == null) selected = normalizeYouTubeId(fallbackId);
+                    // Only a TMDB-verified English trailer is eligible; do not
+                    // initialize the player for stale or unknown-language fallback URLs.
                     if (Thread.currentThread().isInterrupted()) return;
                     final String resolved = selected;
                     main.post(new Runnable() {
