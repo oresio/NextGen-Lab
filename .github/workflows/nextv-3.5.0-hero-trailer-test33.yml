@@ -1,4 +1,4 @@
-name: NexTv 3.5.0 - test 32 android-youtube-player from stable test 28
+name: NexTv 3.5.0 - test 33 delayed English-only YouTube hero
 
 on:
   push:
@@ -88,7 +88,7 @@ jobs:
             exit 1
           fi
           grep -q 'background-color: transparent' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
-          grep -q 'scale(1.25)' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
+          grep -q 'scale(1.0)' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
           grep -q 'English only' tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java
           grep -q 'player initialization delayed until 5-second' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'player was not initialized' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
