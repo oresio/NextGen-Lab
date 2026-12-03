@@ -1,0 +1,39 @@
+name: NexTv 3.5.0 - inspect Compose Layout content API
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-3.5.0-inspect-compose-layout-api.yml'
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode test 28 and inspect layout entry points
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          set -euo pipefail
+          command -v aws
+          command -v java
+          curl -fsSL https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_28.apk "$RUNNER_TEMP/test28.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test28.apk" -o "$RUNNER_TEMP/decoded" >/dev/null
+          {
+            echo "=== COMPOSE UI LAYOUT CLASSES ==="
+            find "$RUNNER_TEMP/decoded"/smali* -type f | grep -E '/(LayoutKt|Layout|SubcomposeLayout|MeasurePolicy|BoxChildDataElement)\.smali$' | head -120 || true
+            echo "=== LAYOUT COMPOSABLE DESCRIPTORS ==="
+            grep -R -n -E '^\.method public static.*(Function[1234]|Lh0/l;)' "$RUNNER_TEMP/decoded"/smali*/androidx/compose/ui/layout 2>/dev/null | head -160 || true
+            echo "=== BOX CORE METHOD DESCRIPTORS ==="
+            grep -E '^\.method ' "$RUNNER_TEMP/decoded/smali/F/AbstractC2219f.smali" || true
+            echo "=== ANDROIDVIEW ENTRY DESCRIPTORS ==="
+            grep -E '^\.method public static' "$RUNNER_TEMP/decoded/smali/u1/e.smali" 2>/dev/null || true
+            echo "=== BOX SCOPE MATCH PARENT METHOD ==="
+            grep -n -B 4 -A 18 'BoxChildDataElement' "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/b.smali" | head -100 || true
+          } | tee "$RUNNER_TEMP/layout-api.txt"
