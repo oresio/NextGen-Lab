@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upgrade the existing test34 hero integration in-place; do not reinstall YouTube library."""
+"""Upgrade the existing test34 hero integration in-place; do not reinstall YouTube library.\n\nThe base APK is test34 and already carries android-youtube-player 12.1.2."""
 from pathlib import Path
 import re
 import sys
