@@ -17,7 +17,6 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants;
@@ -87,7 +86,6 @@ public final class TrailerBannerView extends FrameLayout {
         playerView.setFocusableInTouchMode(false);
         playerView.setClickable(false);
         playerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        makeInternalWebViewsTransparent(playerView);
         viewport.addView(playerView, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -127,18 +125,6 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
-    private void makeInternalWebViewsTransparent(View view) {
-        if (view instanceof WebView) {
-            WebView web = (WebView) view;
-            web.setBackgroundColor(Color.TRANSPARENT);
-            web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) makeInternalWebViewsTransparent(group.getChildAt(i));
-        }
-    }
 
     public void setBackdrop(String url) {
         TrailerDiagnostics.log(getContext(), "Backdrop remains owned by original Coil composition");
