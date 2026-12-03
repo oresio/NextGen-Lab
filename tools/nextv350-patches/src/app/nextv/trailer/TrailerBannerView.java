@@ -114,17 +114,14 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private String buildHtml(String imageUrl) {
-        String posterUrl = imageUrl == null ? "" : imageUrl
-                .replace("&", "&amp;").replace("'", "%27")
-                .replace("<", "%3C").replace(">", "%3E");
-        String poster = posterUrl.length() == 0 ? ""
-                : "<img id='poster' src='" + posterUrl + "' alt=''>";
+        // The landscape poster is rendered once by Coil as the first child of
+        // the surrounding Compose Box. This WebView is transparent and paints
+        // only the YouTube IFrame as the second, overlaid Box child.
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
                 + "initial-scale=1,maximum-scale=1,user-scalable=no'>"
                 + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;"
                 + "background:transparent}#box{position:absolute;inset:0;width:100%;height:100%;"
-                + "overflow:hidden;background:transparent}#poster{position:absolute;inset:0;"
-                + "width:100%;height:100%;object-fit:cover;object-position:center}"
+                + "overflow:hidden;background:transparent}"
                 + "#player{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;"
                 + "opacity:0;transition:opacity .45s ease;"
                 + "-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 28%),"
@@ -134,8 +131,7 @@ public final class TrailerBannerView extends FrameLayout {
                 + "#player iframe{position:absolute!important;top:50%!important;left:50%!important;"
                 + "width:177.78vh!important;height:100vh!important;"
                 + "transform:translate(-50%,-50%) scale(1.25)!important;border:0}"
-                + "</style></head><body><div id='box'>" + poster
-                + "<div id='player'></div></div><script>"
+                + "</style></head><body><div id='box'><div id='player'></div></div><script>"
                 + "var ytPlayer=null;function hideVideo(){var p=document.getElementById('player');"
                 + "if(p)p.style.opacity='0';}function showVideo(){var p=document.getElementById('player');"
                 + "if(p)p.style.opacity='1';}"
