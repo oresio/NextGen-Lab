@@ -86,9 +86,10 @@ html = html.replace("background-color: #000000;", "background-color: transparent
 html = html.replace(
     "  <body>\n    <div id=\"youTubePlayerDOM\"></div>",
     "  <style>\n"
-    "    #youTubePlayerDOM { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }\n"
-    "    #youTubePlayerDOM iframe { position:absolute!important; left:50%!important; top:50%!important; "
-    "transform:translate(-50%,-50%) scale(1.0)!important; transform-origin:center center!important; }\n"
+    "    #youTubePlayerDOM { position:absolute; left:0; top:0; width:100%; height:100%; overflow:hidden; }\n"
+    "    #youTubePlayerDOM iframe { position:absolute!important; left:0!important; top:0!important; "
+    "width:100%!important; height:100%!important; max-width:none!important; "
+    "transform:none!important; transform-origin:top left!important; }\n"
     "  </style>\n"
     "  <body>\n    <div id=\"youTubePlayerDOM\"></div>"
 )

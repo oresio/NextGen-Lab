@@ -13,6 +13,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
 import android.os.Build;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -188,7 +189,9 @@ public final class TrailerBannerView extends FrameLayout {
         resolution = resolverWorker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    String selected = model == null ? null : TmdbTrailerResolver.resolve(model);
+                    String selected = model == null ? null : normalizeYouTubeId(TmdbTrailerResolver.resolve(model));
+                    // Use the model's existing YouTube key only when TMDB has no valid English trailer.
+                    if (selected == null) selected = normalizeYouTubeId(fallbackId);
                     if (Thread.currentThread().isInterrupted()) return;
                     final String resolved = selected;
                     main.post(new Runnable() {
@@ -243,6 +246,33 @@ public final class TrailerBannerView extends FrameLayout {
         long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
         main.removeCallbacks(autoplay);
         main.postDelayed(autoplay, delay);
+    }
+
+    /** Accept a raw YouTube key or standard YouTube URL; reject other values. */
+    private static String normalizeYouTubeId(String value) {
+        if (value == null) return null;
+        String candidate = value.trim();
+        if (candidate.matches("[A-Za-z0-9_-]{11}")) return candidate;
+        try {
+            Uri uri = Uri.parse(candidate);
+            String host = uri.getHost();
+            if (host == null) return null;
+            host = host.toLowerCase(java.util.Locale.ROOT);
+            if ("youtu.be".equals(host)) {
+                String path = uri.getLastPathSegment();
+                return path != null && path.matches("[A-Za-z0-9_-]{11}") ? path : null;
+            }
+            if (host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+                String id = uri.getQueryParameter("v");
+                if (id == null) {
+                    java.util.List<String> segments = uri.getPathSegments();
+                    if (segments.size() >= 2 && ("embed".equals(segments.get(0))
+                            || "shorts".equals(segments.get(0)) || "live".equals(segments.get(0)))) id = segments.get(1);
+                }
+                return id != null && id.matches("[A-Za-z0-9_-]{11}") ? id : null;
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 
     private boolean isTelevision() {
