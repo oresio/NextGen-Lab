@@ -195,20 +195,29 @@ public final class TmdbTrailerResolver {
         }
     }
 
+    // Keep every YouTube candidate with a usable key until diagnostics and
+    // ranking have seen its original TMDB metadata. Filtering language/type
+    // here hid valid records (including videos with a missing language field).
     private static void appendVideos(List<JSONObject> target, JSONArray results) {
         if (results == null) return;
         for (int i = 0; i < results.length(); i++) {
             JSONObject item = results.optJSONObject(i);
             if (item == null) continue;
             String site = item.optString("site", "");
-            String type = item.optString("type", "");
             String key = item.optString("key", "");
             if (!"YouTube".equalsIgnoreCase(site) || key.trim().length() < 6) continue;
-            if (!"Trailer".equalsIgnoreCase(type)) continue;
-            if (!"en".equalsIgnoreCase(item.optString("iso_639_1", ""))) continue;
             boolean duplicate = false;
             for (JSONObject existing : target) {
-                if (key.equals(existing.optString("key", ""))) { duplicate = true; break; }
+                if (key.equals(existing.optString("key", ""))) {
+                    // Prefer the record with richer metadata when duplicate
+                    // keys are returned by appended and dedicated endpoints.
+                    if (existing.optString("iso_639_1", "").length() == 0
+                            && item.optString("iso_639_1", "").length() > 0) {
+                        target.set(target.indexOf(existing), item);
+                    }
+                    duplicate = true;
+                    break;
+                }
             }
             if (!duplicate) target.add(item);
         }
@@ -216,42 +225,41 @@ public final class TmdbTrailerResolver {
 
     private static void logCandidates(String kind, String id, List<JSONObject> videos) {
         for (JSONObject item : videos) {
-            Log.d(TAG, "TMDB candidate " + kind + "/" + id
+            Log.d(TAG, "TMDB raw YouTube candidate " + kind + "/" + id
                     + " key=" + item.optString("key", "")
                     + " name=" + item.optString("name", "")
                     + " type=" + item.optString("type", "")
                     + " site=" + item.optString("site", "")
-                    + " language=" + item.optString("iso_639_1", "")
+                    + " language=" + item.optString("iso_639_1", "<null>")
+                    + " country=" + item.optString("iso_3166_1", "<null>")
                     + " official=" + item.optBoolean("official", false));
         }
     }
 
     private static String selectTrailer(List<JSONObject> videos) {
-        if (videos.isEmpty()) return null;
-        List<JSONObject> ranked = new ArrayList<JSONObject>(videos);
+        List<JSONObject> ranked = new ArrayList<JSONObject>();
+        for (JSONObject item : videos) {
+            String language = item.optString("iso_639_1", "");
+            String type = item.optString("type", "");
+            if (!"en".equalsIgnoreCase(language)) continue;
+            if (!"Trailer".equalsIgnoreCase(type) && !"Teaser".equalsIgnoreCase(type)) continue;
+            ranked.add(item);
+        }
+        if (ranked.isEmpty()) return null;
         Collections.sort(ranked, new Comparator<JSONObject>() {
             @Override public int compare(JSONObject a, JSONObject b) {
                 return Integer.compare(score(b), score(a));
             }
         });
-        for (JSONObject item : ranked) {
-            if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) {
-                String key = item.optString("key", "");
-                if (key.length() >= 6) return key;
-            }
-        }
-        for (JSONObject item : ranked) {
-            String key = item.optString("key", "");
-            if (key.length() >= 6) return key;
-        }
-        return null;
+        String selected = ranked.get(0).optString("key", "");
+        return selected.length() >= 6 ? selected : null;
     }
 
     private static int score(JSONObject item) {
         int score = 0;
-        String language = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
-        if ("en".equals(language)) score += 2500;
-        if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) score += 1000;
+        String type = item.optString("type", "").toLowerCase(Locale.ROOT);
+        if ("trailer".equals(type)) score += 2000;
+        else if ("teaser".equals(type)) score += 1000;
         if (item.optBoolean("official", false)) score += 500;
         score += Math.min(2160, item.optInt("size", 0)) / 20;
         score += item.optString("published_at", "").hashCode() & 0x7f;
