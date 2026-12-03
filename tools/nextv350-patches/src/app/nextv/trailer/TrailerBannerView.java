@@ -292,29 +292,36 @@ public final class TrailerBannerView extends FrameLayout {
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         if (width > 0 && height > 0) {
-            // The AndroidView receives the banner's full slot. Size the player from
-            // the slot's measured height so it occupies one 1440:705 poster area,
-            // not the full banner width. Keep that area flush to the top-right.
-            int posterWidth = (height * POSTER_WIDTH_RATIO + POSTER_HEIGHT_RATIO / 2)
-                    / POSTER_HEIGHT_RATIO;
-            int visibleWidth = Math.min(width, posterWidth);
+            // Fit the largest 1440:705 poster rectangle inside the measured
+            // Compose image slot; never stretch across the synopsis/banner area.
+            int visibleWidth;
+            int visibleHeight;
+            if ((long) width * POSTER_HEIGHT_RATIO > (long) height * POSTER_WIDTH_RATIO) {
+                visibleHeight = height;
+                visibleWidth = (height * POSTER_WIDTH_RATIO + POSTER_HEIGHT_RATIO / 2)
+                        / POSTER_HEIGHT_RATIO;
+            } else {
+                visibleWidth = width;
+                visibleHeight = (width * POSTER_HEIGHT_RATIO + POSTER_WIDTH_RATIO / 2)
+                        / POSTER_WIDTH_RATIO;
+            }
             FrameLayout.LayoutParams viewportParams =
                     (FrameLayout.LayoutParams) viewport.getLayoutParams();
             if (viewportParams.width != visibleWidth
-                    || viewportParams.height != height
+                    || viewportParams.height != visibleHeight
                     || viewportParams.gravity != (android.view.Gravity.TOP | android.view.Gravity.RIGHT)) {
                 viewportParams.width = visibleWidth;
-                viewportParams.height = height;
+                viewportParams.height = visibleHeight;
                 viewportParams.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
                 viewport.setLayoutParams(viewportParams);
             }
             playerView.setPivotX(visibleWidth / 2f);
-            playerView.setPivotY(height / 2f);
+            playerView.setPivotY(visibleHeight / 2f);
             playerView.setScaleX(1.0f);
             playerView.setScaleY(1.0f);
-            viewport.updateMask(visibleWidth, height);
-            TrailerDiagnostics.log(getContext(), "Library player constrained to poster ratio 1440:705; viewport="
-                    + visibleWidth + "x" + height + "; gravity=TOP|RIGHT");
+            viewport.updateMask(visibleWidth, visibleHeight);
+            TrailerDiagnostics.log(getContext(), "Library player fitted to poster ratio 1440:705; viewport="
+                    + visibleWidth + "x" + visibleHeight + "; gravity=TOP|RIGHT");
         }
     }
 
