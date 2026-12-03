@@ -3,44 +3,63 @@ package app.nextv.trailer;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ComposeShader;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Shader;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants;
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer;
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener;
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions;
+import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/**
- * Inline YouTube IFrame API player for the NexTv hero banner.
- * The original poster is a separate Coil child in the Compose Box; this view paints only the IFrame.
- */
+/** YouTube banner player backed by android-youtube-player. The library owns its internal WebView. */
 public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService resolverWorker = Executors.newSingleThreadExecutor();
-    private final FrameLayout videoViewport;
-    private final WebView webView;
+    private final MaskedViewport viewport;
+    private final YouTubePlayerView playerView;
     private Future<?> resolution;
     private Object contentModel;
     private String fallbackVideoId;
     private String contentKey;
     private String videoId;
+    private YouTubePlayer player;
     private int generation;
     private boolean playerReady;
-    private boolean pageLoaded;
     private boolean released;
     private long autoplayAt;
     private boolean playbackStarted;
+
+    private final Runnable autoplay = new Runnable() {
+        @Override public void run() {
+            if (released || !isTelevision() || player == null || videoId == null || playbackStarted) return;
+            playbackStarted = true;
+            try {
+                player.play();
+                TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second delay");
+            } catch (Throwable error) {
+                TrailerDiagnostics.error(getContext(), "android-youtube-player play failed", error);
+            }
+        }
+    };
 
     public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId) {
         super(context);
@@ -54,119 +73,73 @@ public final class TrailerBannerView extends FrameLayout {
         setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
-        videoViewport = new FrameLayout(context);
-        videoViewport.setBackgroundColor(Color.TRANSPARENT);
-        videoViewport.setClipChildren(true);
-        videoViewport.setClipToPadding(true);
-        addView(videoViewport, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
-                android.view.Gravity.RIGHT | android.view.Gravity.TOP));
-
-        webView = new WebView(context);
-        webView.setBackgroundColor(Color.TRANSPARENT);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        webView.setFocusable(false);
-        webView.setFocusableInTouchMode(false);
-        webView.setClickable(false);
-        webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setSupportZoom(false);
-        settings.setBuiltInZoomControls(false);
-        settings.setDisplayZoomControls(false);
-        settings.setLoadWithOverviewMode(true);
-        settings.setUseWideViewPort(true);
-        if (Build.VERSION.SDK_INT >= 21) {
-            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        }
-        webView.addJavascriptInterface(new PlayerBridge(), "NexTvPlayer");
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) {
-                pageLoaded = true;
-                TrailerDiagnostics.log(getContext(), "YouTube IFrame page loaded");
-                if (videoId != null) cueSelectedVideo(videoId, generation);
-            }
-            @Override public void onReceivedError(WebView view, WebResourceRequest request,
-                                                  WebResourceError error) {
-                if (request != null && request.isForMainFrame()) {
-                    TrailerDiagnostics.log(getContext(), "IFrame main-frame error: "
-                            + (error == null ? "unknown" : error.getDescription()));
-                }
-            }
-        });
-        videoViewport.addView(webView, new FrameLayout.LayoutParams(
+        viewport = new MaskedViewport(context);
+        viewport.setBackgroundColor(Color.TRANSPARENT);
+        viewport.setClipChildren(true);
+        viewport.setClipToPadding(true);
+        addView(viewport, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        webView.setAlpha(1f);
 
-        TrailerDiagnostics.log(context, "Clipped hero box created; poster and IFrame share one viewport; fallback="
-                + (fallbackId == null ? "none" : "available"));
-        webView.loadDataWithBaseURL("https://www.youtube.com",
-                buildHtml(imageUrl), "text/html", "UTF-8", null);
-        setContentModel(model, fallbackId);
+        playerView = new YouTubePlayerView(context);
+        playerView.setEnableAutomaticInitialization(false);
+        playerView.setBackgroundColor(Color.TRANSPARENT);
+        playerView.setFocusable(false);
+        playerView.setFocusableInTouchMode(false);
+        playerView.setClickable(false);
+        playerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        makeInternalWebViewsTransparent(playerView);
+        viewport.addView(playerView, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
         TrailerCompose.registerView(this);
+        TrailerDiagnostics.log(context, "android-youtube-player view created; library manages internal WebView");
+        if (isTelevision()) initializePlayer();
+        setContentModel(model, fallbackId);
         clearFocus();
-        webView.clearFocus();
+        playerView.clearFocus();
     }
 
-    private String buildHtml(String imageUrl) {
-        // The landscape poster is rendered once by Coil as the first child of
-        // the surrounding Compose Box. This WebView is transparent and paints
-        // only the YouTube IFrame as the second, overlaid Box child.
-        return "<!doctype html><html><head><meta name='viewport' content='width=device-width,"
-                + "initial-scale=1,maximum-scale=1,user-scalable=no'>"
-                + "<style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;"
-                + "background:transparent}#box{position:absolute;inset:0;width:100%;height:100%;"
-                + "overflow:hidden;background:transparent}"
-                + "#player{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;"
-                + "opacity:0;transition:opacity .45s ease;"
-                + "-webkit-mask-image:linear-gradient(to right,transparent 0%,#000 28%),"
-                + "linear-gradient(to bottom,#000 0%,#000 65%,transparent 100%);"
-                + "-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent 0%,#000 28%),"
-                + "linear-gradient(to bottom,#000 0%,#000 65%,transparent 100%);mask-composite:intersect}"
-                + "#player iframe{position:absolute!important;top:50%!important;left:50%!important;"
-                + "width:177.78vh!important;height:100vh!important;"
-                + "transform:translate(-50%,-50%) scale(1.25)!important;border:0}"
-                + "</style></head><body><div id='box'><div id='player'></div></div><script>"
-                + "var ytPlayer=null;function hideVideo(){var p=document.getElementById('player');"
-                + "if(p)p.style.opacity='0';}function showVideo(){var p=document.getElementById('player');"
-                + "if(p)p.style.opacity='1';}"
-                + "function onYouTubeIframeAPIReady(){ytPlayer=new YT.Player('player',{"
-                + "width:'100%',height:'100%',videoId:'',playerVars:{autoplay:0,controls:0,disablekb:1,"
-                + "fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,enablejsapi:1,"
-                + "origin:'https://www.youtube.com',loop:1},events:{onReady:function(){"
-                + "NexTvPlayer.onPlayerReady();},onStateChange:function(e){"
-                + "NexTvPlayer.onPlayerState(e.data);},onError:function(e){NexTvPlayer.onPlayerError(e.data);}}"
-                + "});}function cueVideo(id){if(ytPlayer){ytPlayer.cueVideoById({videoId:id});}}"
-                + "function playVideo(){if(ytPlayer){ytPlayer.playVideo();}}"
-                + "function pauseVideo(){if(ytPlayer){ytPlayer.pauseVideo();}}"
-                + "function stopVideo(){if(ytPlayer){ytPlayer.stopVideo();}}"
-                + "</script><script src='https://www.youtube.com/iframe_api'></script></body></html>";
-    }
-
-    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width <= 0 || height <= 0) return;
-        // AndroidView is a matchParentSize sibling above the original Coil poster
-        // inside the same Compose Box. Keep the IFrame viewport exactly at the
-        // poster slot size so zoom overflow is clipped without shifting other UI.
-        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) videoViewport.getLayoutParams();
-        if (p.width != LayoutParams.MATCH_PARENT || p.height != LayoutParams.MATCH_PARENT
-                || p.gravity != (android.view.Gravity.RIGHT | android.view.Gravity.TOP)) {
-            p.width = LayoutParams.MATCH_PARENT;
-            p.height = LayoutParams.MATCH_PARENT;
-            p.gravity = android.view.Gravity.RIGHT | android.view.Gravity.TOP;
-            videoViewport.setLayoutParams(p);
+    private void initializePlayer() {
+        if (released || playerReady || !isTelevision()) return;
+        try {
+            IFramePlayerOptions options = new IFramePlayerOptions.Builder()
+                    .controls(0).autoplay(0).rel(0).ivLoadPolicy(3).fullscreen(0).build();
+            playerView.initialize(new AbstractYouTubePlayerListener() {
+                @Override public void onReady(YouTubePlayer readyPlayer) {
+                    if (released) return;
+                    player = readyPlayer;
+                    playerReady = true;
+                    TrailerDiagnostics.log(getContext(), "android-youtube-player IFrame ready");
+                    cueSelectedVideo(videoId, generation);
+                }
+                @Override public void onStateChange(YouTubePlayer readyPlayer,
+                                                    PlayerConstants.PlayerState state) {
+                    TrailerDiagnostics.log(getContext(), "android-youtube-player state=" + String.valueOf(state));
+                }
+                @Override public void onError(YouTubePlayer readyPlayer,
+                                              PlayerConstants.PlayerError error) {
+                    TrailerDiagnostics.log(getContext(), "android-youtube-player error=" + String.valueOf(error));
+                }
+            }, false, options);
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not initialize android-youtube-player", error);
+            Log.e("NexTvTrailer", "Could not initialize android-youtube-player", error);
         }
-        TrailerDiagnostics.log(getContext(), "IFrame viewport matches original landscape-art slot; "
-                + width + "x" + height);
     }
 
-    /** Retained for compatibility with the existing Compose bridge. */
+    private void makeInternalWebViewsTransparent(View view) {
+        if (view instanceof WebView) {
+            WebView web = (WebView) view;
+            web.setBackgroundColor(Color.TRANSPARENT);
+            web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) makeInternalWebViewsTransparent(group.getChildAt(i));
+        }
+    }
+
     public void setBackdrop(String url) {
         TrailerDiagnostics.log(getContext(), "Backdrop remains owned by original Coil composition");
     }
@@ -184,16 +157,16 @@ public final class TrailerBannerView extends FrameLayout {
         fallbackVideoId = fallbackId;
         videoId = null;
         playbackStarted = false;
-        playerReady = playerReady && pageLoaded;
         final int token = ++generation;
+        main.removeCallbacks(autoplay);
+        if (player != null) try { player.pause(); } catch (Throwable ignored) {}
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
-        runJs("hideVideo();stopVideo();");
-        TrailerDiagnostics.log(getContext(), "IFrame content changed; resolving TMDB trailer; key=" + nextKey);
+        TrailerDiagnostics.log(getContext(), "Library player content changed; resolving TMDB; key=" + nextKey);
 
         if (!isTelevision()) {
-            TrailerDiagnostics.log(getContext(), "Mobile device: IFrame autoplay disabled");
+            TrailerDiagnostics.log(getContext(), "Mobile device: YouTube trailer autoplay disabled");
             return;
         }
         resolution = resolverWorker.submit(new Runnable() {
@@ -217,18 +190,17 @@ public final class TrailerBannerView extends FrameLayout {
                             }
                             videoId = resolved;
                             TrailerDiagnostics.log(getContext(), "TMDB selected YouTube ID=" + resolved);
-                            if (playerReady && pageLoaded) cueSelectedVideo(resolved, token);
+                            cueSelectedVideo(resolved, token);
                         }
                     });
                 } catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "TMDB IFrame trailer lookup failed", error);
+                    TrailerDiagnostics.error(getContext(), "TMDB library-player lookup failed", error);
                     final String fallback = fallbackId;
                     main.post(new Runnable() {
                         @Override public void run() {
                             if (released || token != generation || fallback == null) return;
                             videoId = fallback;
-                            TrailerDiagnostics.log(getContext(), "Using legacy YouTube fallback after TMDB error");
-                            if (playerReady && pageLoaded) cueSelectedVideo(fallback, token);
+                            cueSelectedVideo(fallback, token);
                         }
                     });
                 }
@@ -237,25 +209,18 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private void cueSelectedVideo(final String id, final int token) {
-        if (released || token != generation || id == null) return;
-        runJs("cueVideo('" + id.replace("'", "") + "');");
-        long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
-        main.postDelayed(new Runnable() {
-            @Override public void run() {
-                if (released || token != generation || !id.equals(videoId) || playbackStarted) return;
-                playbackStarted = true;
-                runJs("playVideo();");
-                TrailerDiagnostics.log(getContext(), "YouTube IFrame playVideo requested after 5-second hero delay");
-            }
-        }, delay);
-    }
-
-    private void runJs(String script) {
-        if (Build.VERSION.SDK_INT >= 19) {
-            webView.evaluateJavascript(script, null);
-        } else {
-            webView.loadUrl("javascript:" + script);
+        if (released || token != generation || id == null || player == null || !playerReady) return;
+        try {
+            player.cueVideo(id, 0f);
+            TrailerDiagnostics.log(getContext(), "YouTubePlayerView cued video ID=" + id);
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "YouTubePlayerView cueVideo failed", error);
+            return;
         }
+        if (!isTelevision()) return;
+        long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
+        main.removeCallbacks(autoplay);
+        main.postDelayed(autoplay, delay);
     }
 
     private boolean isTelevision() {
@@ -270,68 +235,39 @@ public final class TrailerBannerView extends FrameLayout {
         return model.contains("fire") || brand.contains("amazon");
     }
 
-    private final class PlayerBridge {
-        @JavascriptInterface public void onPlayerReady() {
-            main.post(new Runnable() {
-                @Override public void run() {
-                    if (released) return;
-                    playerReady = true;
-                    TrailerDiagnostics.log(getContext(), "YouTube IFrame API player ready");
-                    if (videoId != null) cueSelectedVideo(videoId, generation);
-                }
-            });
-        }
-        @JavascriptInterface public void onPlayerState(final int state) {
-            main.post(new Runnable() {
-                @Override public void run() {
-                    if (released) return;
-                    if (state == 1) {
-                        runJs("showVideo();");
-                        TrailerDiagnostics.log(getContext(), "YouTube IFrame state=PLAYING; video visible");
-                    } else {
-                        TrailerDiagnostics.log(getContext(), "YouTube IFrame state=" + state);
-                    }
-                }
-            });
-        }
-        @JavascriptInterface public void onPlayerError(final int code) {
-            TrailerDiagnostics.log(getContext(), "YouTube IFrame player error code=" + code);
+    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        if (width > 0 && height > 0) {
+            playerView.setPivotX(width / 2f);
+            playerView.setPivotY(height / 2f);
+            playerView.setScaleX(1.25f);
+            playerView.setScaleY(1.25f);
+            viewport.updateMask(width, height);
+            TrailerDiagnostics.log(getContext(), "Library player clipped to original poster slot " + width + "x" + height);
         }
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        released = false;
-        webView.onResume();
-        webView.resumeTimers();
-        clearFocus();
-        webView.clearFocus();
-        TrailerDiagnostics.log(getContext(), "IFrame hero attached to window");
-        if (contentKey != null && isTelevision()) {
-            if (videoId != null) {
-                final int token = generation;
-                playbackStarted = false;
-                autoplayAt = System.currentTimeMillis() + 5000L;
-                cueSelectedVideo(videoId, token);
-            } else {
-                // A detach can cancel a TMDB lookup before it returns. Restart it
-                // when the same hero view is attached again.
-                final Object currentModel = contentModel;
-                final String currentFallback = fallbackVideoId;
-                contentKey = null;
-                setContentModel(currentModel, currentFallback);
-            }
+        if (player != null && videoId != null && isTelevision()) {
+            playbackStarted = false;
+            autoplayAt = System.currentTimeMillis() + 5000L;
+            cueSelectedVideo(videoId, generation);
+        } else if (contentKey != null && isTelevision() && videoId == null) {
+            Object currentModel = contentModel;
+            String currentFallback = fallbackVideoId;
+            contentKey = null;
+            setContentModel(currentModel, currentFallback);
         }
     }
 
     @Override protected void onDetachedFromWindow() {
-        generation++;
+        main.removeCallbacks(autoplay);
         playbackStarted = false;
         if (resolution != null) resolution.cancel(true);
         resolution = null;
-        try { runJs("pauseVideo();"); } catch (Throwable ignored) {}
-        webView.onPause();
-        TrailerDiagnostics.log(getContext(), "IFrame hero detached; playback paused");
+        try { if (player != null) player.pause(); } catch (Throwable ignored) {}
+        TrailerDiagnostics.log(getContext(), "Library player detached; playback paused");
         super.onDetachedFromWindow();
     }
 
@@ -339,10 +275,49 @@ public final class TrailerBannerView extends FrameLayout {
         if (released) return;
         released = true;
         generation++;
+        main.removeCallbacksAndMessages(null);
         if (resolution != null) resolution.cancel(true);
         resolverWorker.shutdownNow();
-        try { webView.stopLoading(); webView.loadUrl("about:blank"); webView.removeJavascriptInterface("NexTvPlayer"); }
-        catch (Throwable ignored) {}
-        webView.destroy();
+        try { playerView.release(); } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "YouTubePlayerView release failed", error);
+        }
+        player = null;
+    }
+
+    /** Alpha-mask fades return the zoomed player to the original Coil artwork. */
+    private static final class MaskedViewport extends FrameLayout {
+        private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Shader maskShader;
+
+        MaskedViewport(Context context) {
+            super(context);
+            setWillNotDraw(false);
+            setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        }
+
+        void updateMask(int width, int height) {
+            Shader left = new LinearGradient(0f, 0f, Math.max(1f, width * 0.28f), 0f,
+                    0x00000000, 0xffffffff, Shader.TileMode.CLAMP);
+            Shader bottom = new LinearGradient(0f, height * 0.65f, 0f, height,
+                    0xffffffff, 0x00000000, Shader.TileMode.CLAMP);
+            maskShader = new ComposeShader(left, bottom, PorterDuff.Mode.MULTIPLY);
+            invalidate();
+        }
+
+        @Override protected void dispatchDraw(Canvas canvas) {
+            int width = getWidth();
+            int height = getHeight();
+            if (width <= 0 || height <= 0 || maskShader == null) {
+                super.dispatchDraw(canvas);
+                return;
+            }
+            int save = canvas.saveLayer(0f, 0f, width, height, null);
+            super.dispatchDraw(canvas);
+            maskPaint.setShader(maskShader);
+            canvas.drawRect(0f, 0f, width, height, maskPaint);
+            maskPaint.setShader(null);
+            canvas.restoreToCount(save);
+        }
     }
 }
