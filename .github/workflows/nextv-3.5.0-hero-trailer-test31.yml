@@ -1,14 +1,7 @@
 name: NexTv 3.5.0 - test 31 android-youtube-player from stable test 28
 
 on:
-  push:
-    paths:
-      - '.github/workflows/nextv-3.5.0-hero-trailer-test31.yml'
-      - 'tools/nextv350-patches/patch_home_hero_trailer_test31.py'
-      - 'tools/nextv350-patches/patch_youtube_player_resources.py'
-      - 'tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java'
   workflow_dispatch:
-
 permissions:
   contents: write
 

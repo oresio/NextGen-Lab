@@ -1,15 +1,7 @@
 name: NexTv 3.5.0 - test 33 delayed English-only YouTube hero
 
 on:
-  push:
-    paths:
-      - '.github/workflows/nextv-3.5.0-hero-trailer-test33.yml'
-      - 'tools/nextv350-patches/patch_home_hero_trailer_test33.py'
-      - 'tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java'
-      - 'tools/nextv350-patches/patch_youtube_player_resources.py'
-      - 'tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java'
   workflow_dispatch:
-
 permissions:
   contents: write
 
