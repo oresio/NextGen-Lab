@@ -88,7 +88,7 @@ html = html.replace(
     "  <style>\n"
     "    #youTubePlayerDOM { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }\n"
     "    #youTubePlayerDOM iframe { position:absolute!important; left:50%!important; top:50%!important; "
-    "transform:translate(-50%,-50%) scale(1.25)!important; transform-origin:center center!important; }\n"
+    "transform:translate(-50%,-50%) scale(1.0)!important; transform-origin:center center!important; }\n"
     "  </style>\n"
     "  <body>\n    <div id=\"youTubePlayerDOM\"></div>"
 )
