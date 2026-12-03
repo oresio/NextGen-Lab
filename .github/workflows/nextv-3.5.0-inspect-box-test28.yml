@@ -37,5 +37,11 @@ jobs:
           echo "===== JADX BOX DECOMPILE ====="
           "$RUNNER_TEMP/jadx/bin/jadx" -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/test28.apk" >/dev/null 2>&1 || true
           grep -R -n -E 'BoxChildDataElement|matchParentSize|BoxScope|BoxKt|BoxMeasurePolicy' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout" 2>/dev/null | head -400 || true
-          echo "===== DECOMPILED BOX SOURCE FILES ====="
-          find "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout" -type f 2>/dev/null | sort | head -300
+          echo "===== BOX MODIFIER SOURCE ====="
+          sed -n '1,180p' "$RUNNER_TEMP/jadx-out/sources/androidx/compose/foundation/layout/b.java"
+          echo "===== BOX MEASURE POLICY SOURCE ====="
+          sed -n '1,260p' "$RUNNER_TEMP/jadx-out/sources/F/g.java"
+          echo "===== BOX-RELATED DECOMPILED SOURCE INVENTORY ====="
+          grep -R -l -E 'BoxMeasurePolicy|BoxChildDataElement|matchParentSize' "$RUNNER_TEMP/jadx-out/sources" 2>/dev/null | head -100
+          echo "===== COMPOSE RUNTIME AND COMPILER METADATA ====="
+          grep -R -n -E 'kotlinx.compose.compiler|compose-compiler|kotlin.Metadata|versionName|foundation-layout_release' "$RUNNER_TEMP/jadx-out/sources/androidx/compose" "$RUNNER_TEMP/jadx-out/resources" 2>/dev/null | head -160
