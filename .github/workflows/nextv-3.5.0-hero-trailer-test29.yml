@@ -128,13 +128,13 @@ jobs:
           set -euo pipefail
           tag="nextv-3.5.0-teste-29"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 27 - clipped hero Box + 1.25x iframe zoom" \
-              --notes "Teste 29: caixa nativa recortada no espaço original do poster; poster e vídeo no mesmo viewport; iframe ampliado 1,25x em X/Y; fade esquerdo e inferior preservados. Sem alterações às posições do clearlogo, sinopse ou restantes logos. O branding do YouTube pode continuar visível. O branding do YouTube pode continuar visível e não pode ser removido de forma garantida. TMDB mantém a seleção do trailer; não usa extractor próprio nem Media3 para reproduzir o trailer."
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 29 - poster/video Box + 1.25x zoom" \
+              --notes "Teste 29: poster e vídeo partilham a mesma caixa nativa recortada no espaço original do poster. Iframe ampliado 1,25x em X/Y. Fade esquerdo e inferior mantidos. Sem alterações às posições ou dimensões dos logos, clearlogo e sinopse. Autoplay Fire TV após 5 segundos; mobile sem autoplay. Branding do YouTube pode continuar visível. TMDB mantém a seleção do trailer."
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_29.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_29.apk.sha256" --clobber
           else
             gh release create "$tag" \
               "$RUNNER_TEMP/NexTv_3.5.0_teste_29.apk" \
               "$RUNNER_TEMP/NexTv_3.5.0_teste_29.apk.sha256" \
-              --title "NexTv 3.5.0 teste 27 - YouTube IFrame prototype" \
-              --notes "Teste 26: usa YouTube IFrame Player API numa WebView transparente na zona superior direita do banner, com controlos ocultos e fade inferior. O branding do YouTube pode continuar visível e não pode ser removido de forma garantida. TMDB mantém a seleção do trailer; não usa extractor próprio nem Media3 para reproduzir o trailer."
+              --title "NexTv 3.5.0 teste 29 - poster/video Box + 1.25x zoom" \
+              --notes "Teste 29: poster e vídeo partilham a mesma caixa nativa recortada no espaço original do poster. Iframe ampliado 1,25x em X/Y. Fade esquerdo e inferior mantidos. Sem alterações às posições ou dimensões dos logos, clearlogo e sinopse. Autoplay Fire TV após 5 segundos; mobile sem autoplay. Branding do YouTube pode continuar visível. TMDB mantém a seleção do trailer."
           fi
