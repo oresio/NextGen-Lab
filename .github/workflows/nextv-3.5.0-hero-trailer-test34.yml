@@ -141,17 +141,17 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_33_unsigned.apk"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_33_unsigned.apk" classes6.dex)
-          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_33_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_33_aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_33_aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk"
-          test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_34_unsigned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/NexTv_3.5.0_teste_34_unsigned.apk" classes6.dex)
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_34_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_34_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_34_aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk"
+          test_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" >/dev/null
-          unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" | grep 'classes6.dex'
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" >/dev/null
+          unzip -l "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" | grep 'classes6.dex'
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk.sha256"
 
       - name: Upload test34 to Cloudflare R2
         env:
@@ -162,11 +162,11 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" \
-            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_33.apk \
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_34.apk \
             --endpoint-url "$endpoint" --region auto --only-show-errors
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk.sha256" \
-            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_33.apk.sha256 \
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk.sha256" \
+            s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_34.apk.sha256 \
             --endpoint-url "$endpoint" --region auto --only-show-errors
 
       - name: Publish test34 release
@@ -174,12 +174,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-33"
+          tag="nextv-3.5.0-teste-34"
           notes="Experimental build based directly on visually stable test 28. Original Coil poster remains visible immediately. TMDB must return an English YouTube Trailer (iso_639_1=en); no legacy unknown-language fallback is allowed. No player initialization occurs when no English trailer exists. Player initialization and playback are deferred until the five-second hero hold has elapsed. The IFrame stays invisible until playback starts; its bounds match the poster slot without arbitrary zoom. Live TV gating is preserved. Runtime validation on Fire TV is still required."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 33 - android-youtube-player" --notes "$notes"
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk.sha256" --clobber
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 34 - android-youtube-player" --notes "$notes"
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_33.apk.sha256" \
-              --title "NexTv 3.5.0 teste 33 - android-youtube-player" --notes "$notes"
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_34.apk.sha256" \
+              --title "NexTv 3.5.0 teste 34 - android-youtube-player" --notes "$notes"
           fi
