@@ -57,16 +57,16 @@ if helper_call not in method:
     if not match:
         raise SystemExit("Could not locate the original Coil landscape image call")
     bridge = (
-        "    move-object/from16 v39, p1\\n"
-        "    move-object/from16 v40, p2\\n"
-        "    move-object/from16 v41, v13\\n"
-        "    move-object/from16 v42, v14\\n"
-        "    move-object/from16 v43, v15\\n"
-        "    move-object/from16 v44, v16\\n"
-        "    move-object/from16 v45, v17\\n"
-        "    move-object/from16 v46, v18\\n"
-        "    move/from16 v47, v19\\n"
-        "    move/from16 v48, v20\\n"
+        "    move-object/from16 v39, p1\n"
+        "    move-object/from16 v40, p2\n"
+        "    move-object/from16 v41, v13\n"
+        "    move-object/from16 v42, v14\n"
+        "    move-object/from16 v43, v15\n"
+        "    move-object/from16 v44, v16\n"
+        "    move-object/from16 v45, v17\n"
+        "    move-object/from16 v46, v18\n"
+        "    move/from16 v47, v19\n"
+        "    move/from16 v48, v20\n"
         "    invoke-static/range {v39 .. v48}, Lapp/nextv/trailer/TrailerCompose;->heroBox(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II)V"
     )
     method = method[:match.start()] + bridge + method[match.end():]
