@@ -58,10 +58,10 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ayp"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/com/pierfrancescosoffritti/androidyoutubeplayer/core/12.1.2/core-12.1.2.aar -o "$RUNNER_TEMP/ayp/core.aar"
-          curl -fL --retry 3 https://repo.maven.apache.org/maven2/androidx/lifecycle/lifecycle-common/2.6.0/lifecycle-common-2.6.0.jar -o "$RUNNER_TEMP/ayp/lifecycle-common.jar"
+          curl -fL --retry 3 https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common/2.6.0/lifecycle-common-2.6.0.jar -o "$RUNNER_TEMP/ayp/lifecycle-common.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.8.0/kotlin-stdlib-1.8.0.jar -o "$RUNNER_TEMP/ayp/kotlin-stdlib.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.8.0/kotlin-stdlib-jdk8-1.8.0.jar -o "$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar"
-          curl -fL --retry 3 https://repo.maven.apache.org/maven2/androidx/annotation/annotation/1.6.0/annotation-1.6.0.jar -o "$RUNNER_TEMP/ayp/annotation.jar"
+          curl -fL --retry 3 https://dl.google.com/dl/android/maven2/androidx/annotation/annotation/1.6.0/annotation-1.6.0.jar -o "$RUNNER_TEMP/ayp/annotation.jar"
           mkdir -p "$RUNNER_TEMP/ayp/extracted"
           unzip -q "$RUNNER_TEMP/ayp/core.aar" -d "$RUNNER_TEMP/ayp/extracted"
           test -s "$RUNNER_TEMP/ayp/extracted/classes.jar"
