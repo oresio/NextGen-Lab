@@ -291,28 +291,30 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0) {
-            // Keep the video surface inside the exact landscape poster ratio (1440:705),
-            // anchored to the top-right of the AndroidView's available area.
-            int posterHeight = (width * POSTER_HEIGHT_RATIO + POSTER_WIDTH_RATIO / 2)
-                    / POSTER_WIDTH_RATIO;
+        if (width > 0 && height > 0) {
+            // The AndroidView receives the banner's full slot. Size the player from
+            // the slot's measured height so it occupies one 1440:705 poster area,
+            // not the full banner width. Keep that area flush to the top-right.
+            int posterWidth = (height * POSTER_WIDTH_RATIO + POSTER_HEIGHT_RATIO / 2)
+                    / POSTER_HEIGHT_RATIO;
+            int visibleWidth = Math.min(width, posterWidth);
             FrameLayout.LayoutParams viewportParams =
                     (FrameLayout.LayoutParams) viewport.getLayoutParams();
-            if (viewportParams.width != LayoutParams.MATCH_PARENT
-                    || viewportParams.height != posterHeight
+            if (viewportParams.width != visibleWidth
+                    || viewportParams.height != height
                     || viewportParams.gravity != (android.view.Gravity.TOP | android.view.Gravity.RIGHT)) {
-                viewportParams.width = LayoutParams.MATCH_PARENT;
-                viewportParams.height = posterHeight;
+                viewportParams.width = visibleWidth;
+                viewportParams.height = height;
                 viewportParams.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
                 viewport.setLayoutParams(viewportParams);
             }
-            playerView.setPivotX(width / 2f);
-            playerView.setPivotY(posterHeight / 2f);
+            playerView.setPivotX(visibleWidth / 2f);
+            playerView.setPivotY(height / 2f);
             playerView.setScaleX(1.0f);
             playerView.setScaleY(1.0f);
-            viewport.updateMask(width, posterHeight);
+            viewport.updateMask(visibleWidth, height);
             TrailerDiagnostics.log(getContext(), "Library player constrained to poster ratio 1440:705; viewport="
-                    + width + "x" + posterHeight + "; gravity=TOP|RIGHT");
+                    + visibleWidth + "x" + height + "; gravity=TOP|RIGHT");
         }
     }
 
