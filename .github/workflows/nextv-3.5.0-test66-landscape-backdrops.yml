@@ -38,7 +38,8 @@ jobs:
           echo "=== TEST 65 APK SHA-256 ==="
           sha256sum "$APK"
           apktool d -f "$APK" -o "$RUNNER_TEMP/decoded"
-          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK"
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
+          test -d "$RUNNER_TEMP/jadx"
           echo "=== MATCHING DECOMPILED FILES ==="
           rg -l -i 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/jadx" | head -100 || true
           echo "=== TMDB / BACKDROP / LANGUAGE REFERENCES ==="
