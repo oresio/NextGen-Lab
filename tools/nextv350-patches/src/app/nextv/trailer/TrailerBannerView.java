@@ -2,66 +2,78 @@ package app.nextv.trailer;
 
 import android.app.UiModeManager;
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.content.res.Configuration;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.ComposeShader;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.Shader;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 import android.view.View;
-import android.view.LayoutInflater;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.lifecycle.LifecycleOwner;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.Renderer;
+import androidx.media3.exoplayer.hls.HlsMediaSource;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.MergingMediaSource;
+import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.PlayerConstants;
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer;
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.listeners.AbstractYouTubePlayerListener;
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.options.IFramePlayerOptions;
-import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTubePlayerView;
-
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** YouTube banner player backed by android-youtube-player. The library owns its internal WebView. */
+/** Inline ExoPlayer trailer renderer in the existing hero-video slot. */
+@UnstableApi
 public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService resolverWorker = Executors.newSingleThreadExecutor();
-    private final MaskedViewport viewport;
-    private final YouTubePlayerView playerView;
-    private Future<?> resolution;
-    private Object contentModel;
-    private String fallbackVideoId;
-    private String contentKey;
-    private String videoId;
-    private YouTubePlayer player;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final FrameLayout viewport;
+    private final SurfaceView surface;
+    private boolean surfaceAvailable;
+    private final SurfaceHolder.Callback surfaceCallback = new SurfaceHolder.Callback() {
+        @Override public void surfaceCreated(SurfaceHolder holder) {
+            surfaceAvailable = true;
+            attachVideoSurface();
+        }
+        @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+            surfaceAvailable = true;
+            attachVideoSurface();
+        }
+        @Override public void surfaceDestroyed(SurfaceHolder holder) {
+            surfaceAvailable = false;
+            if (player != null) {
+                try { player.setVideoSurface(null); }
+                catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "ExoPlayer surface clear failed", error);
+                }
+            }
+        }
+    };
+    private Future<?> task;
+    private Object model;
+    private String fallbackId, contentKey, videoId;
+    private ExoPlayer player;
     private int generation;
-    private boolean playerReady;
-    private boolean released;
+    private boolean released, started;
     private long autoplayAt;
-    private boolean playbackStarted;
 
     private final Runnable autoplay = new Runnable() {
         @Override public void run() {
-            if (released || !isTelevision() || player == null || videoId == null || playbackStarted) return;
-            playbackStarted = true;
-            try {
-                viewport.setVisibility(View.VISIBLE);
-                player.play();
-                TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second delay");
-            } catch (Throwable error) {
-                TrailerDiagnostics.error(getContext(), "android-youtube-player play failed", error);
-            }
+            if (released || player == null || videoId == null || started || !isTelevision()) return;
+            started = true;
+            player.setPlayWhenReady(true);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer autoplay after 5-second hero hold");
         }
     };
 
@@ -76,271 +88,236 @@ public final class TrailerBannerView extends FrameLayout {
         setClickable(false);
         setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-
-        viewport = new MaskedViewport(context);
+        viewport = new FrameLayout(context);
         viewport.setBackgroundColor(Color.TRANSPARENT);
         viewport.setClipChildren(true);
         viewport.setClipToPadding(true);
-        addView(viewport, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-
-        playerView = (YouTubePlayerView) LayoutInflater.from(context).inflate(
-                com.pierfrancescosoffritti.androidyoutubeplayer.R$layout.nextv_youtube_player,
-                viewport, false);
-        playerView.setEnableAutomaticInitialization(false);
-        playerView.setBackgroundColor(Color.TRANSPARENT);
-        playerView.setFocusable(false);
-        playerView.setFocusableInTouchMode(false);
-        playerView.setClickable(false);
-        playerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LifecycleOwner lifecycleOwner = findLifecycleOwner(context);
-        if (lifecycleOwner != null) {
-            lifecycleOwner.getLifecycle().addObserver(playerView);
-            TrailerDiagnostics.log(context, "YouTubePlayerView registered with host lifecycle");
-        } else {
-            TrailerDiagnostics.log(context, "Host context is not a LifecycleOwner; player will be released with view");
-        }
-        viewport.addView(playerView, new FrameLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-
-        TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "android-youtube-player view created; library manages internal WebView");
         viewport.setVisibility(View.INVISIBLE);
+        addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        surface = new SurfaceView(context);
+        surface.setZOrderOnTop(false);
+        surface.setFocusable(false);
+        surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        surface.getHolder().addCallback(surfaceCallback);
+        viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        TrailerCompose.registerView(this);
+        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot");
         setContentModel(model, fallbackId);
         clearFocus();
-        playerView.clearFocus();
     }
-
-    private static LifecycleOwner findLifecycleOwner(Context context) {
-        Context current = context;
-        for (int depth = 0; depth < 8 && current != null; depth++) {
-            if (current instanceof LifecycleOwner) return (LifecycleOwner) current;
-            if (current instanceof ContextWrapper) {
-                Context next = ((ContextWrapper) current).getBaseContext();
-                if (next == current) break;
-                current = next;
-            } else {
-                break;
-            }
-        }
-        return null;
-    }
-
-    private void initializePlayer() {
-        if (released || playerReady || !isTelevision()) return;
-        try {
-            IFramePlayerOptions options = new IFramePlayerOptions.Builder()
-                    .controls(0).autoplay(0).rel(0).ivLoadPolicy(3).fullscreen(0).build();
-            playerView.initialize(new AbstractYouTubePlayerListener() {
-                @Override public void onReady(YouTubePlayer readyPlayer) {
-                    if (released) return;
-                    player = readyPlayer;
-                    playerReady = true;
-                    TrailerDiagnostics.log(getContext(), "android-youtube-player IFrame ready");
-                    cueSelectedVideo(videoId, generation);
-                }
-                @Override public void onStateChange(YouTubePlayer readyPlayer,
-                                                    PlayerConstants.PlayerState state) {
-                    TrailerDiagnostics.log(getContext(), "android-youtube-player state=" + String.valueOf(state));
-                }
-                @Override public void onError(YouTubePlayer readyPlayer,
-                                              PlayerConstants.PlayerError error) {
-                    TrailerDiagnostics.log(getContext(), "android-youtube-player error=" + String.valueOf(error));
-                }
-            }, false, options);
-        } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "Could not initialize android-youtube-player", error);
-            Log.e("NexTvTrailer", "Could not initialize android-youtube-player", error);
-        }
-    }
-
 
     public void setBackdrop(String url) {
         TrailerDiagnostics.log(getContext(), "Backdrop remains owned by original Coil composition");
     }
 
-    public void setContentModel(final Object model, final String fallbackId) {
+    public void setContentModel(final Object nextModel, final String nextFallback) {
         if (released) return;
-        final String nextKey = model == null ? "legacy:" + String.valueOf(fallbackId)
-                : model.getClass().getName() + ":" + String.valueOf(model.hashCode());
-        if (nextKey.equals(contentKey)
-                && ((fallbackId == null && fallbackVideoId == null)
-                || (fallbackId != null && fallbackId.equals(fallbackVideoId)))) return;
-
-        contentKey = nextKey;
-        contentModel = model;
-        fallbackVideoId = fallbackId;
-        videoId = null;
-        playbackStarted = false;
+        String key = nextModel == null ? "legacy:" + String.valueOf(nextFallback)
+                : nextModel.getClass().getName() + ":" + nextModel.hashCode();
+        if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
+        contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
+        started = false;
         final int token = ++generation;
         main.removeCallbacks(autoplay);
-        if (player != null) try { player.pause(); } catch (Throwable ignored) {}
-        if (resolution != null) resolution.cancel(true);
-        resolution = null;
-        autoplayAt = System.currentTimeMillis() + 5000L;
+        if (task != null) task.cancel(true);
+        releasePlayer();
         viewport.setVisibility(View.INVISIBLE);
-        TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving English TMDB trailer before creating player; key=" + nextKey);
-
+        autoplayAt = System.currentTimeMillis() + 5000L;
+        TrailerDiagnostics.log(getContext(), "Hero artwork retained; resolving TMDB trailer for ExoPlayer; key=" + key);
         if (!isTelevision()) {
-            TrailerDiagnostics.log(getContext(), "Mobile device: YouTube trailer autoplay disabled");
+            TrailerDiagnostics.log(getContext(), "Mobile autoplay disabled");
             return;
         }
-        resolution = resolverWorker.submit(new Runnable() {
+        task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    String selected = model == null ? null : TmdbTrailerResolver.resolve(model);
+                    final String id = nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel);
                     if (Thread.currentThread().isInterrupted()) return;
-                    final String resolved = selected;
                     main.post(new Runnable() {
                         @Override public void run() {
                             if (released || token != generation) return;
-                            if (resolved == null || resolved.length() == 0) {
-                                videoId = null;
-                                viewport.setVisibility(View.INVISIBLE);
-                                TrailerDiagnostics.log(getContext(), "No English YouTube trailer: player was not initialized; original banner remains visible");
+                            if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
+                                TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube trailer; artwork retained");
                                 return;
                             }
-                            videoId = resolved;
-                            TrailerDiagnostics.log(getContext(), "English TMDB trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
-                            long remaining = Math.max(0L, autoplayAt - System.currentTimeMillis());
-                            if (playerReady && player != null) {
-                                cueSelectedVideo(resolved, token);
-                            } else {
-                                main.postDelayed(new Runnable() {
-                                    @Override public void run() {
-                                        if (released || token != generation || videoId == null) return;
-                                        initializePlayer();
-                                    }
-                                }, remaining);
-                            }
+                            videoId = id;
+                            TrailerDiagnostics.log(getContext(), "TMDB trailer selected; extracting stream; videoId=" + id);
+                            createPlayer(token);
+                            extractAndPrepare(id, token);
                         }
                     });
                 } catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "TMDB library-player lookup failed", error);
-                    main.post(new Runnable() {
-                        @Override public void run() {
-                            if (released || token != generation) return;
-                            videoId = null;
-                            viewport.setVisibility(View.INVISIBLE);
-                            TrailerDiagnostics.log(getContext(), "TMDB trailer lookup failed; no player created and hero artwork retained");
-                        }
-                    });
+                    TrailerDiagnostics.error(getContext(), "TMDB trailer resolution failed", error);
                 }
             }
         });
     }
 
-    private void cueSelectedVideo(final String id, final int token) {
-        if (released || token != generation || id == null || player == null || !playerReady) return;
+    private void createPlayer(final int token) {
         try {
-            player.cueVideo(id, 0f);
-            TrailerDiagnostics.log(getContext(), "YouTubePlayerView cued video ID=" + id);
+            // The original NexTv APK already contains an older Media3 ImageOutput in classes3.dex.
+            // Disable the optional image renderer: this trailer player only needs video/audio,
+            // and constructing ImageRenderer links against the incompatible old ImageOutput.NO_OP.
+            DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(getContext()) {
+                @Override
+                protected void buildImageRenderers(Context context, ArrayList<Renderer> out) {
+                    TrailerDiagnostics.log(context, "Media3 image renderer disabled; trailer playback uses video/audio only");
+                }
+            };
+            player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
+            // The base APK contains an older Media3 Player interface without
+            // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
+            // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
+            attachVideoSurface();
+            player.setVolume(1f);
+            player.setRepeatMode(Player.REPEAT_MODE_OFF);
+            player.addListener(new Player.Listener() {
+                @Override public void onRenderedFirstFrame() {
+                    if (released || token != generation) return;
+                    viewport.setVisibility(View.VISIBLE);
+                    TrailerDiagnostics.log(getContext(), "ExoPlayer first video frame rendered in hero slot");
+                }
+                @Override public void onPlaybackStateChanged(int state) {
+                    String value = state == Player.STATE_BUFFERING ? "BUFFERING" :
+                            state == Player.STATE_READY ? "READY" :
+                            state == Player.STATE_ENDED ? "ENDED" : "IDLE";
+                    TrailerDiagnostics.log(getContext(), "ExoPlayer state=" + value + " videoId=" + videoId);
+                    if (state == Player.STATE_ENDED) {
+                        viewport.setVisibility(View.INVISIBLE);
+                        TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
+                    }
+                }
+                @Override public void onPlayerError(PlaybackException error) {
+                    viewport.setVisibility(View.INVISIBLE);
+                    TrailerDiagnostics.error(getContext(), "ExoPlayer error videoId=" + videoId, error);
+                }
+            });
+            TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized");
         } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "YouTubePlayerView cueVideo failed", error);
-            return;
+            TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
+            releasePlayer();
         }
-        if (!isTelevision()) return;
-        long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
-        main.removeCallbacks(autoplay);
-        main.postDelayed(autoplay, delay);
+    }
+
+    private void attachVideoSurface() {
+        if (player == null || !surfaceAvailable) return;
+        try {
+            Surface output = surface.getHolder().getSurface();
+            if (output != null && output.isValid()) {
+                player.setVideoSurface(output);
+                TrailerDiagnostics.log(getContext(), "ExoPlayer attached compatible Surface output");
+            }
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "ExoPlayer surface attach failed", error);
+        }
+    }
+
+    private void extractAndPrepare(final String id, final int token) {
+        task = worker.submit(new Runnable() {
+            @Override public void run() {
+                try {
+                    final TrailerPlaybackSourceV2 source = SidstugaCompatibleExtractor.extract(id, 1080, true);
+                    if (Thread.currentThread().isInterrupted()) return;
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || token != generation || player == null) return;
+                            try {
+                                MediaSource media = makeSource(source);
+                                player.setMediaSource(media);
+                                player.prepare();
+                                player.setPlayWhenReady(false);
+                                TrailerDiagnostics.log(getContext(), "Source prepared id=" + id
+                                        + " height=" + source.height + " hls=" + source.hls
+                                        + " separateAudio=" + source.hasSeparateAudio()
+                                        + " videoMime=" + source.videoMimeType
+                                        + " audioMime=" + source.audioMimeType);
+                                main.postDelayed(autoplay, Math.max(0L, autoplayAt - System.currentTimeMillis()));
+                            } catch (Throwable error) {
+                                TrailerDiagnostics.error(getContext(), "ExoPlayer source preparation failed", error);
+                            }
+                        }
+                    });
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Sidstuga extractor failed for " + id, error);
+                }
+            }
+        });
+    }
+
+    private MediaSource makeSource(TrailerPlaybackSourceV2 source) {
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent("Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 Chrome/133.0.0.0 Safari/537.36")
+                .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
+                .setAllowCrossProtocolRedirects(true);
+        DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), http);
+        if (source.hls) {
+            return new HlsMediaSource.Factory(data).createMediaSource(
+                    new MediaItem.Builder().setUri(source.videoUrl).build());
+        }
+        MediaSource video = new ProgressiveMediaSource.Factory(data)
+                .createMediaSource(MediaItem.fromUri(source.videoUrl));
+        if (!source.hasSeparateAudio()) return video;
+        MediaSource audio = new ProgressiveMediaSource.Factory(data)
+                .createMediaSource(MediaItem.fromUri(source.audioUrl));
+        return new MergingMediaSource(video, audio);
     }
 
     private boolean isTelevision() {
         try {
             UiModeManager manager = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
             if (manager != null && manager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
-        } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "TV mode detection failed", error);
-        }
+        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "TV mode detection failed", error); }
         String model = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
         String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(java.util.Locale.ROOT);
         return model.contains("fire") || brand.contains("amazon");
     }
 
-    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0 && height > 0) {
-            playerView.setPivotX(width / 2f);
-            playerView.setPivotY(height / 2f);
-            playerView.setScaleX(1.0f);
-            playerView.setScaleY(1.0f);
-            viewport.updateMask(width, height);
-            TrailerDiagnostics.log(getContext(), "Library player clipped to original poster slot " + width + "x" + height);
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w > 0 && h > 0) {
+            surface.setPivotX(w / 2f); surface.setPivotY(h / 2f);
+            surface.setScaleX(1f); surface.setScaleY(1f);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer surface retains original slot " + w + "x" + h);
         }
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (player != null && videoId != null && isTelevision()) {
-            playbackStarted = false;
-            autoplayAt = System.currentTimeMillis() + 5000L;
-            cueSelectedVideo(videoId, generation);
-        } else if (contentKey != null && isTelevision() && videoId == null) {
-            Object currentModel = contentModel;
-            String currentFallback = fallbackVideoId;
-            contentKey = null;
-            setContentModel(currentModel, currentFallback);
+            started = false; autoplayAt = System.currentTimeMillis() + 5000L;
+            player.seekTo(0L); player.setPlayWhenReady(false);
+            main.removeCallbacks(autoplay); main.postDelayed(autoplay, 5000L);
+        } else if (contentKey != null && videoId == null && isTelevision()) {
+            Object m = model; String f = fallbackId; contentKey = null; setContentModel(m, f);
         }
     }
 
     @Override protected void onDetachedFromWindow() {
         main.removeCallbacks(autoplay);
-        playbackStarted = false;
-        viewport.setVisibility(View.INVISIBLE);
-        if (resolution != null) resolution.cancel(true);
-        resolution = null;
-        try { if (player != null) player.pause(); } catch (Throwable ignored) {}
-        TrailerDiagnostics.log(getContext(), "Library player detached; playback paused");
+        started = false; viewport.setVisibility(View.INVISIBLE);
+        if (task != null) task.cancel(true);
+        task = null;
+        if (player != null) player.pause();
+        TrailerDiagnostics.log(getContext(), "ExoPlayer detached; playback paused");
         super.onDetachedFromWindow();
+    }
+
+    private void releasePlayer() {
+        if (player != null) {
+            try { player.setVideoSurface(null); } catch (Throwable ignored) {}
+            try { player.release(); } catch (Throwable error) {
+                TrailerDiagnostics.error(getContext(), "ExoPlayer release failed", error);
+            }
+            player = null;
+        }
     }
 
     public void release() {
         if (released) return;
-        released = true;
-        generation++;
+        released = true; generation++;
         main.removeCallbacksAndMessages(null);
-        if (resolution != null) resolution.cancel(true);
-        resolverWorker.shutdownNow();
-        try { playerView.release(); } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "YouTubePlayerView release failed", error);
-        }
-        player = null;
-    }
-
-    /** Alpha-mask fades return the zoomed player to the original Coil artwork. */
-    private static final class MaskedViewport extends FrameLayout {
-        private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private Shader maskShader;
-
-        MaskedViewport(Context context) {
-            super(context);
-            setWillNotDraw(false);
-            setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        }
-
-        void updateMask(int width, int height) {
-            Shader left = new LinearGradient(0f, 0f, Math.max(1f, width * 0.28f), 0f,
-                    0x00000000, 0xffffffff, Shader.TileMode.CLAMP);
-            Shader bottom = new LinearGradient(0f, height * 0.65f, 0f, height,
-                    0xffffffff, 0x00000000, Shader.TileMode.CLAMP);
-            maskShader = new ComposeShader(left, bottom, PorterDuff.Mode.MULTIPLY);
-            invalidate();
-        }
-
-        @Override protected void dispatchDraw(Canvas canvas) {
-            int width = getWidth();
-            int height = getHeight();
-            if (width <= 0 || height <= 0 || maskShader == null) {
-                super.dispatchDraw(canvas);
-                return;
-            }
-            int save = canvas.saveLayer(0f, 0f, width, height, null);
-            super.dispatchDraw(canvas);
-            maskPaint.setShader(maskShader);
-            canvas.drawRect(0f, 0f, width, height, maskPaint);
-            maskPaint.setShader(null);
-            canvas.restoreToCount(save);
-        }
+        if (task != null) task.cancel(true);
+        worker.shutdownNow();
+        releasePlayer();
     }
 }
