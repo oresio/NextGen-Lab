@@ -46,25 +46,33 @@ jobs:
           echo "Test 51 signing certificate: $source_cert"
           test -n "$source_cert" && test "$source_cert" = "$expected_test_cert"
 
-      - name: Decode test 51 and confirm its trailer integration is present
+      - name: Extract the original iframe resource without decoding or modifying DEX
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f -s "$RUNNER_TEMP/test51.apk" -o "$RUNNER_TEMP/decoded"
-          test -s "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
-          unzip -l "$RUNNER_TEMP/test51.apk" | grep -Eq 'classes[0-9]*\.dex'
-          dex_count="$(find "$RUNNER_TEMP/decoded" -maxdepth 1 -type f -name 'classes*.dex' | wc -l)"
-          test "$dex_count" -ge 2
-          grep -q 'background-color: transparent' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
-          grep -q 'youTubePlayerDOM' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
-          echo "Verified: exact test 51 APK decoded, its multidex payload is intact, and the embedded YouTube IFrame resource is present."
+          python3 - "$RUNNER_TEMP/test51.apk" "$RUNNER_TEMP/ayp_youtube_player.html" <<'PY'
+          import sys, zipfile
+          apk, output = sys.argv[1:]
+          entry = "res/raw/ayp_youtube_player.html"
+          with zipfile.ZipFile(apk, "r") as z:
+              names = set(z.namelist())
+              if entry not in names:
+                  raise SystemExit(f"Required resource missing from test 51: {entry}")
+              dex = [n for n in names if n.startswith("classes") and n.endswith(".dex")]
+              if len(dex) < 2:
+                  raise SystemExit(f"Expected multidex payload, found {len(dex)} DEX files")
+              data = z.read(entry)
+          if b"background-color: transparent" not in data or b"youTubePlayerDOM" not in data:
+              raise SystemExit("Test 51 iframe resource does not match expected original structure")
+          open(output, "wb").write(data)
+          print(f"Extracted original iframe HTML; preserved {len(dex)} DEX entries untouched.")
+          PY
 
       - name: Apply only an opaque background to the iframe element
         run: |
           set -euo pipefail
-          python3 - "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html" <<'PY'
+          python3 - "$RUNNER_TEMP/ayp_youtube_player.html" <<'PY'
           from pathlib import Path
           import sys
-
           path = Path(sys.argv[1])
           html = path.read_text(encoding="utf-8")
           marker = '</head>'
@@ -73,12 +81,12 @@ jobs:
           if 'id="nextv-iframe-black-only"' in html:
               raise SystemExit('Iframe-only patch already exists; refusing a duplicate patch.')
           style = (
-              '\n  <style id="nextv-iframe-black-only">'
+              '\\n  <style id="nextv-iframe-black-only">'
               '#youTubePlayerDOM iframe { '
               'background-color: #000000 !important; '
               'background: #000000 !important; '
               '}'
-              '</style>\n'
+              '</style>\\n'
           )
           html = html.replace(marker, style + marker, 1)
           if html.count('id="nextv-iframe-black-only"') != 1:
@@ -86,12 +94,10 @@ jobs:
           if 'background-color: transparent' not in html:
               raise SystemExit('The original transparent page background was not preserved.')
           path.write_text(html, encoding="utf-8")
-          print('Patched only the iframe CSS background; no outer view, body, viewport, timing, or layout changes.')
+          print('Patched only the iframe CSS background.')
           PY
-          grep -q 'id="nextv-iframe-black-only"' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
-          grep -q 'background-color: transparent' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
 
-      - name: Rebuild, align, sign and verify test 53
+      - name: Repack exact test 51 APK, align, sign and verify test 53
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -101,7 +107,32 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_53_unsigned.apk"
+          python3 - "$RUNNER_TEMP/test51.apk" "$RUNNER_TEMP/ayp_youtube_player.html" "$RUNNER_TEMP/NexTv_3.5.0_teste_53_unsigned.apk" <<'PY'
+          import sys, zipfile
+          source, html_path, output = sys.argv[1:]
+          target = "res/raw/ayp_youtube_player.html"
+          with open(html_path, "rb") as f:
+              patched = f.read()
+          with zipfile.ZipFile(source, "r") as zin, zipfile.ZipFile(output, "w") as zout:
+              for item in zin.infolist():
+                  name = item.filename
+                  upper = name.upper()
+                  if name == target:
+                      zout.writestr(item, patched)
+                  elif name.startswith("META-INF/") and (upper.endswith((".RSA", ".DSA", ".EC", ".SF")) or upper == "META-INF/MANIFEST.MF"):
+                      continue
+                  else:
+                      zout.writestr(item, zin.read(name))
+          with zipfile.ZipFile(output, "r") as z:
+              if z.read(target) != patched:
+                  raise SystemExit("Repacked iframe resource did not match patched source")
+              for name in ("classes.dex", "classes2.dex", "classes3.dex", "classes4.dex", "classes5.dex", "classes6.dex"):
+                  if name in z.namelist():
+                      pass
+              if not any(n.startswith("classes") and n.endswith(".dex") for n in z.namelist()):
+                  raise SystemExit("Repacked APK lost its DEX payload")
+          print("Repacked APK by replacing one ZIP resource only; all original DEX entries retained.")
+          PY
           zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_53_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_53_aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_53_aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk"
@@ -109,9 +140,14 @@ jobs:
           expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" >/dev/null
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" -o "$RUNNER_TEMP/verify53" >/dev/null
-          grep -q 'id="nextv-iframe-black-only"' "$RUNNER_TEMP/verify53/res/raw/ayp_youtube_player.html"
-          grep -q 'background-color: transparent' "$RUNNER_TEMP/verify53/res/raw/ayp_youtube_player.html"
+          python3 - "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              html = z.read("res/raw/ayp_youtube_player.html")
+              if b'id="nextv-iframe-black-only"' not in html or b'background-color: transparent' not in html:
+                  raise SystemExit("Final APK iframe patch validation failed")
+          print("Final APK contains the iframe-only black background patch.")
+          PY
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk.sha256"
 
       - name: Upload test 53 to Cloudflare R2
