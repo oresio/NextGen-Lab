@@ -1,4 +1,5 @@
 name: NexTv 3.5.0 - test 37 player size and TMDB URL
+# Retry after correcting the Baksmali util dependency
 
 on:
   push:
