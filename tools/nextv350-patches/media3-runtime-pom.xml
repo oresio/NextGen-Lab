@@ -4,17 +4,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <groupId>app.nextv.build</groupId>
-  <artifactId>nextv-trailer-media3-runtime</artifactId>
+  <artifactId>nextv-trailer-runtime</artifactId>
   <version>1.0.0</version>
   <repositories>
-    <repository>
-      <id>google</id>
-      <url>https://maven.google.com</url>
-    </repository>
-    <repository>
-      <id>central</id>
-      <url>https://repo.maven.apache.org/maven2</url>
-    </repository>
+    <repository><id>google</id><url>https://maven.google.com</url></repository>
+    <repository><id>central</id><url>https://repo.maven.apache.org/maven2</url></repository>
+    <repository><id>jitpack</id><url>https://jitpack.io</url></repository>
   </repositories>
   <dependencies>
     <dependency>
@@ -22,12 +17,17 @@
       <artifactId>media3-exoplayer</artifactId>
       <type>aar</type>
       <version>1.6.1</version>
-      </dependency>
+    </dependency>
     <dependency>
       <groupId>androidx.media3</groupId>
       <artifactId>media3-exoplayer-hls</artifactId>
       <type>aar</type>
       <version>1.6.1</version>
-      </dependency>
+    </dependency>
+    <dependency>
+      <groupId>com.github.TeamNewPipe</groupId>
+      <artifactId>NewPipeExtractor</artifactId>
+      <version>v0.26.5</version>
+    </dependency>
   </dependencies>
 </project>
