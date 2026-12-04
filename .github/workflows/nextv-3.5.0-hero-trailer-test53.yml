@@ -33,10 +33,12 @@ jobs:
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
 
       - name: Download and verify the exact test 51 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          url="https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-teste-51/NexTv_3.5.0_teste_51.apk"
-          curl -fL --retry 3 "$url" -o "$RUNNER_TEMP/test51.apk"
+          gh release download nextv-3.5.0-teste-51 --repo oresio/NextGen-Lab --pattern NexTv_3.5.0_teste_51.apk --dir "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" "$RUNNER_TEMP/test51.apk"
           echo "c1f34d1b61a383b69037567cda812565aee12fe2441d001f133bfc0f1b51903f  $RUNNER_TEMP/test51.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/test51.apk" >/dev/null
           source_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/test51.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
