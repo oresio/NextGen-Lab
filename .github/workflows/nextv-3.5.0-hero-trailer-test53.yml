@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test28.apk" -o "$RUNNER_TEMP/decoded"
-          python3 tools/nextv350-patches/patch_home_hero_trailer_test53.py "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/patch_home_hero_trailer_test33.py "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_youtube_player_resources.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/ayp/extracted"
           grep -q 'TrailerSelectionRegistry;->register' "$RUNNER_TEMP/decoded/smali/tc/j.smali"
           grep -q 'TrailerCompose;->hero(' "$RUNNER_TEMP/decoded/smali/wc/g.smali"
