@@ -289,40 +289,53 @@ public final class TrailerBannerView extends FrameLayout {
         return model.contains("fire") || brand.contains("amazon");
     }
 
-    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0 && height > 0) {
-            // Fit the largest 1440:705 poster rectangle inside the measured
-            // Compose image slot; never stretch across the synopsis/banner area.
-            int visibleWidth;
-            int visibleHeight;
-            if ((long) width * POSTER_HEIGHT_RATIO > (long) height * POSTER_WIDTH_RATIO) {
-                visibleHeight = height;
-                visibleWidth = (height * POSTER_WIDTH_RATIO + POSTER_HEIGHT_RATIO / 2)
-                        / POSTER_HEIGHT_RATIO;
-            } else {
-                visibleWidth = width;
-                visibleHeight = (width * POSTER_HEIGHT_RATIO + POSTER_WIDTH_RATIO / 2)
-                        / POSTER_WIDTH_RATIO;
-            }
-            FrameLayout.LayoutParams viewportParams =
-                    (FrameLayout.LayoutParams) viewport.getLayoutParams();
-            if (viewportParams.width != visibleWidth
-                    || viewportParams.height != visibleHeight
-                    || viewportParams.gravity != (android.view.Gravity.TOP | android.view.Gravity.RIGHT)) {
-                viewportParams.width = visibleWidth;
-                viewportParams.height = visibleHeight;
-                viewportParams.gravity = android.view.Gravity.TOP | android.view.Gravity.RIGHT;
-                viewport.setLayoutParams(viewportParams);
-            }
-            playerView.setPivotX(visibleWidth / 2f);
-            playerView.setPivotY(visibleHeight / 2f);
-            playerView.setScaleX(1.0f);
-            playerView.setScaleY(1.0f);
-            viewport.updateMask(visibleWidth, visibleHeight);
-            TrailerDiagnostics.log(getContext(), "Library player fitted to poster ratio 1440:705; viewport="
-                    + visibleWidth + "x" + visibleHeight + "; gravity=TOP|RIGHT");
+    private int fittedPlayerWidth;
+    private int fittedPlayerHeight;
+
+    /**
+     * AndroidView receives the full Compose poster-slot constraints. Measure
+     * the actual video viewport independently so its bounds are guaranteed
+     * to use the 1440:705 ratio rather than relying on a deferred LayoutParams
+     * update from onSizeChanged.
+     */
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        int availableWidth = getMeasuredWidth();
+        int availableHeight = getMeasuredHeight();
+        fittedPlayerWidth = 0;
+        fittedPlayerHeight = 0;
+        if (availableWidth <= 0 || availableHeight <= 0) return;
+
+        if ((long) availableWidth * POSTER_HEIGHT_RATIO
+                > (long) availableHeight * POSTER_WIDTH_RATIO) {
+            fittedPlayerHeight = availableHeight;
+            fittedPlayerWidth = (int) (((long) availableHeight * POSTER_WIDTH_RATIO
+                    + POSTER_HEIGHT_RATIO / 2) / POSTER_HEIGHT_RATIO);
+        } else {
+            fittedPlayerWidth = availableWidth;
+            fittedPlayerHeight = (int) (((long) availableWidth * POSTER_HEIGHT_RATIO
+                    + POSTER_WIDTH_RATIO / 2) / POSTER_WIDTH_RATIO);
         }
+
+        int exactWidth = MeasureSpec.makeMeasureSpec(fittedPlayerWidth, MeasureSpec.EXACTLY);
+        int exactHeight = MeasureSpec.makeMeasureSpec(fittedPlayerHeight, MeasureSpec.EXACTLY);
+        viewport.measure(exactWidth, exactHeight);
+        playerView.setPivotX(fittedPlayerWidth / 2f);
+        playerView.setPivotY(fittedPlayerHeight / 2f);
+        playerView.setScaleX(1.0f);
+        playerView.setScaleY(1.0f);
+        viewport.updateMask(fittedPlayerWidth, fittedPlayerHeight);
+    }
+
+    /** Place the measured player at the top-right edge of the original slot. */
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (fittedPlayerWidth <= 0 || fittedPlayerHeight <= 0) return;
+        int childLeft = getMeasuredWidth() - fittedPlayerWidth;
+        viewport.layout(childLeft, 0, childLeft + fittedPlayerWidth, fittedPlayerHeight);
+        TrailerDiagnostics.log(getContext(), "Player container enforced in onMeasure/onLayout; slot="
+                + getMeasuredWidth() + "x" + getMeasuredHeight() + "; viewport="
+                + fittedPlayerWidth + "x" + fittedPlayerHeight + "; ratio=1440:705; gravity=TOP|RIGHT");
     }
 
     @Override protected void onAttachedToWindow() {
