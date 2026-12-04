@@ -1,4 +1,4 @@
-name: NexTv 3.5.0 - test 51 trailer player and TMDB
+name: NexTv 3.5.0 - test 52 trailer background
 # Retry after correcting the Baksmali util dependency
 
 on:
@@ -122,7 +122,7 @@ jobs:
           grep -q 'playerInitializationStarted' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           echo "Updated app bridge smali; retained original YouTube library DEX and resources from test36."
 
-      - name: Rebuild, sign and verify test 51
+      - name: Rebuild, sign and verify test 52
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -132,16 +132,16 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_51_unsigned.apk"
-          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_51_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_51_aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_51_aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_52_unsigned.apk"
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_52_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_52_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_52_aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk.sha256"
 
-      - name: Upload test51 to Cloudflare R2
+      - name: Upload test52 to Cloudflare R2
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -150,19 +150,19 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_51.apk --endpoint-url "$endpoint" --region auto --only-show-errors
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk.sha256" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_51.apk.sha256 --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_52.apk --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk.sha256" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_52.apk.sha256 --endpoint-url "$endpoint" --region auto --only-show-errors
 
-      - name: Publish test51 release
+      - name: Publish test52 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-51"
-          notes="Test 51 based on stable test 36. Fixes trailer class packaging by replacing the complete compiled trailer package, including all generated inner classes, as one batch. Keeps the original banner composition and android-youtube-player. Configures the embedded WebView DOM storage, media playback and third-party cookies; records actual WebView provider/User-Agent without spoofing it; prevents duplicate player initialization; resolves trailers through the dedicated TMDB /videos endpoint and validates 11-character YouTube IDs. Diagnostic build removes the Canvas alpha mask and manual viewport fitting to isolate Fire OS WebView surface rendering; fade must be reintroduced as a separate overlay after video visibility is confirmed."
+          notes="Test 51 based on stable test 36. Fixes trailer class packaging by replacing the complete compiled trailer package, including all generated inner classes, as one batch. Keeps the original banner composition and android-youtube-player. Configures the embedded WebView DOM storage, media playback and third-party cookies; records actual WebView provider/User-Agent without spoofing it; prevents duplicate player initialization; resolves trailers through the dedicated TMDB /videos endpoint and validates 11-character YouTube IDs. Changes only the player background from transparent to opaque black. Preserves existing player visibility, five-second cue delay, playback, fade-out, banner layout, and all poster/clearlogo/synopsis geometry."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 51" --notes "$notes"
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk.sha256" --clobber
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_51.apk.sha256" --title "NexTv 3.5.0 teste 51" --notes "$notes"
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_52.apk.sha256" --title "NexTv 3.5.0 teste 51" --notes "$notes"
           fi
