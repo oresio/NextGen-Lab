@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/nextv-3.5.0-hero-trailer-test54.yml'
       - 'tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java'
+      - 'tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java'
   workflow_dispatch:
 permissions:
   contents: write
