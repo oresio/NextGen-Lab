@@ -186,6 +186,9 @@ public final class TrailerBannerView extends FrameLayout {
             playerView.initialize(new AbstractYouTubePlayerListener() {
                 @Override public void onReady(YouTubePlayer readyPlayer) {
                     if (released) return;
+                    // Fire OS may create the library-owned WebView only during initialize().
+                    // Apply playback, storage and cookie settings after that WebView exists.
+                    configureEmbeddedWebViews(playerView, getContext());
                     player = readyPlayer;
                     playerReady = true;
                     TrailerDiagnostics.log(getContext(), "android-youtube-player IFrame ready");
