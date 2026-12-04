@@ -23,7 +23,7 @@ public final class TmdbTrailerResolver {
     private static final String TAG = "NexTvTrailer";
     private static final Map<String, String> CACHE = new ConcurrentHashMap<String, String>();
     private static final String DETAILS_LOCALE = "pt-PT";
-    private static final String VIDEO_LANGUAGES = "pt-PT,pt-BR,en,null";
+    private static final String VIDEO_LANGUAGES = "pt,en,null";
 
     private TmdbTrailerResolver() {}
 
@@ -56,8 +56,19 @@ public final class TmdbTrailerResolver {
             String apiKey = ((String) keyValue).trim();
 
             List<JSONObject> videos = new ArrayList<JSONObject>();
-            // Portuguese metadata with explicit fallback video languages.
+            // Keep metadata in Portuguese, but retry video discovery with ISO-639-1
+            // language codes and then without a metadata-language restriction.
             appendVideos(videos, requestVideos(kind, id, apiKey, DETAILS_LOCALE));
+            if (videos.isEmpty()) {
+                Log.i(TAG, "TMDB /videos empty for pt-PT; retrying metadata language en-US");
+                appendVideos(videos, requestVideos(kind, id, apiKey, "en-US"));
+            }
+            if (videos.isEmpty()) {
+                Log.i(TAG, "TMDB /videos empty for en-US; retrying without language");
+                appendVideos(videos, requestVideos(kind, id, apiKey, null));
+            }
+            Log.i(TAG, "TMDB /videos accepted candidates=" + videos.size()
+                    + " for " + kind + "/" + id);
             String selected = selectTrailer(videos);
             if (selected != null) {
                 CACHE.put(cacheKey, selected);
@@ -66,7 +77,7 @@ public final class TmdbTrailerResolver {
                 return selected;
             }
             TrailerDiagnostics.log(null, "TMDB /videos returned no YouTube trailer for " + kind + "/" + id);
-            Log.i(TAG, "TMDB /videos contains no playable YouTube Trailer for " + kind + "/" + id);
+            Log.i(TAG, "TMDB /videos contains no playable YouTube Trailer/Teaser after all language fallbacks for " + kind + "/" + id);
         } catch (Throwable error) {
             Log.e(TAG, "TMDB /videos resolution failed", error);
         }
