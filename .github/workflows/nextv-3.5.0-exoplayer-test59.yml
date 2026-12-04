@@ -95,7 +95,7 @@ jobs:
           (target/"runtime-dex-names.txt").write_text("\n".join(names)+"\n")
           print("New runtime dex files:", ", ".join(names))
           PY
-          for name in 'androidx/media3/exoplayer/ExoPlayer' 'androidx/media3/exoplayer/source/MergingMediaSource' 'androidx/media3/exoplayer/source/HlsMediaSource' 'app/nextv/trailer/SidstugaCompatibleExtractor'; do
+          for name in 'androidx/media3/exoplayer/ExoPlayer' 'androidx/media3/exoplayer/source/MergingMediaSource' 'androidx/media3/exoplayer/hls/HlsMediaSource' 'app/nextv/trailer/SidstugaCompatibleExtractor'; do
             grep -a -F -q "$name" "$RUNNER_TEMP"/classes*.dex
           done
 
