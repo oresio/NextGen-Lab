@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y openjdk-17-jdk awscli curl unzip zip python3
+          sudo apt-get install -y openjdk-17-jdk curl unzip zip python3
           mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
           unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
@@ -38,16 +38,13 @@ jobs:
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
 
-      - name: Download and verify test 36 base APK
+      - name: Download and verify test 36 base APK from GitHub Release
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_36.apk "$RUNNER_TEMP/test36.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
+          gh release download nextv-3.5.0-teste-36 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_36.apk" --dir "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/NexTv_3.5.0_teste_36.apk" "$RUNNER_TEMP/test36.apk"
           unzip -t "$RUNNER_TEMP/test36.apk" >/dev/null
           base_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/test36.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
