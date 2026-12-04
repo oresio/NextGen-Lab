@@ -169,6 +169,10 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-63"
-          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_63.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_63.apk.sha256" \
-            --title "NexTv 3.5.0 teste 63 - Media3 1.6.1 sem duplicação" \
-            --notes "Base binária exata do teste 50. Substitui apenas o dex do trailer: sai YouTube iframe/WebView, entra Media3 ExoPlayer inline com extractor Sidstuga, vídeo/áudio separados e HLS. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. Diagnóstico de extração, resolução, estados do player e primeiro frame."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_63.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_63.apk.sha256" --clobber
+          else
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_63.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_63.apk.sha256" \
+              --title "NexTv 3.5.0 teste 63 - Media3 1.6.1 sem duplicação" \
+              --notes "Base binária exata do teste 50. Substitui apenas o dex do trailer: sai YouTube iframe/WebView, entra Media3 ExoPlayer inline com extractor Sidstuga, vídeo/áudio separados e HLS. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. Diagnóstico de extração, resolução, estados do player e primeiro frame."
+          fi
