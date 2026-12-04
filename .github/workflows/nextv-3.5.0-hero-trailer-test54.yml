@@ -102,10 +102,14 @@ jobs:
             tools/nextv350-patches/src/app/nextv/trailer/TrailerDiagnostics.java \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerSelectionRegistry.java
           mapfile -t COMPILED_CLASSES < <(find "$RUNNER_TEMP/trailer-classes" -type f -name '*.class' -print)
-          DEX_INPUTS=("$RUNNER_TEMP/ayp/extracted/classes.jar" "${COMPILED_CLASSES[@]}")
-          if ! grep -q 'Landroidx/lifecycle/LifecycleEventObserver;' "$RUNNER_TEMP/base-dexdump.txt"; then DEX_INPUTS+=("$RUNNER_TEMP/ayp/lifecycle-common.jar"); fi
-          if ! grep -q 'Lkotlin/jvm/internal/Intrinsics;' "$RUNNER_TEMP/base-dexdump.txt"; then DEX_INPUTS+=("$RUNNER_TEMP/ayp/kotlin-stdlib.jar" "$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar"); fi
-          if ! grep -q 'Landroidx/annotation/RestrictTo;' "$RUNNER_TEMP/base-dexdump.txt"; then DEX_INPUTS+=("$RUNNER_TEMP/ayp/annotation.jar"); fi
+          # classes6.dex in test 51 contains the complete runtime dependencies.
+          # Rebuild that DEX with the same dependency JARs, even when those classes
+          # also occur in another DEX; the comparison is specifically against DEX 6.
+          DEX_INPUTS=("$RUNNER_TEMP/ayp/extracted/classes.jar" "${COMPILED_CLASSES[@]}" \
+            "$RUNNER_TEMP/ayp/lifecycle-common.jar" \
+            "$RUNNER_TEMP/ayp/kotlin-stdlib.jar" \
+            "$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar" \
+            "$RUNNER_TEMP/ayp/annotation.jar")
           d8 --min-api 28 --lib "$ANDROID_JAR" --output "$RUNNER_TEMP/trailer-dex" "${DEX_INPUTS[@]}"
           test -s "$RUNNER_TEMP/trailer-dex/classes.dex"
           "$DEXDUMP" -f "$RUNNER_TEMP/classes6.dex" > "$RUNNER_TEMP/old-classset.txt"
