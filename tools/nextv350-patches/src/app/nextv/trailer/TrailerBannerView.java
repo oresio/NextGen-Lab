@@ -133,7 +133,8 @@ public final class TrailerBannerView extends FrameLayout {
         if (released || playerReady || !isTelevision()) return;
         try {
             IFramePlayerOptions options = new IFramePlayerOptions.Builder()
-                    .controls(0).autoplay(0).rel(0).ivLoadPolicy(3).fullscreen(0).build();
+                    .controls(0).autoplay(1).rel(0).ivLoadPolicy(3).fullscreen(0)
+                    .origin("https://www.youtube.com").build();
             playerView.initialize(new AbstractYouTubePlayerListener() {
                 @Override public void onReady(YouTubePlayer readyPlayer) {
                     if (released) return;
@@ -182,7 +183,7 @@ public final class TrailerBannerView extends FrameLayout {
         resolution = null;
         autoplayAt = System.currentTimeMillis() + 5000L;
         viewport.setVisibility(View.INVISIBLE);
-        TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving English TMDB trailer before creating player; key=" + nextKey);
+        TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving TMDB trailer with language fallbacks before creating player; key=" + nextKey);
 
         if (!isTelevision()) {
             TrailerDiagnostics.log(getContext(), "Mobile device: YouTube trailer autoplay disabled");
@@ -192,7 +193,7 @@ public final class TrailerBannerView extends FrameLayout {
             @Override public void run() {
                 try {
                     String selected = model == null ? null : normalizeYouTubeId(TmdbTrailerResolver.resolve(model));
-                    // Use the model's existing YouTube key only when TMDB has no valid English trailer.
+                    // Use the model's existing YouTube key only when TMDB has no valid trailer.
                     if (selected == null) selected = normalizeYouTubeId(fallbackId);
                     if (Thread.currentThread().isInterrupted()) return;
                     final String resolved = selected;
@@ -202,11 +203,11 @@ public final class TrailerBannerView extends FrameLayout {
                             if (resolved == null || resolved.length() == 0) {
                                 videoId = null;
                                 viewport.setVisibility(View.INVISIBLE);
-                                TrailerDiagnostics.log(getContext(), "No English YouTube trailer: player was not initialized; original banner remains visible");
+                                TrailerDiagnostics.log(getContext(), "No YouTube Trailer/Teaser found after TMDB fallbacks; original banner remains visible");
                                 return;
                             }
                             videoId = resolved;
-                            TrailerDiagnostics.log(getContext(), "English TMDB trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
+                            TrailerDiagnostics.log(getContext(), "TMDB YouTube trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
                             long remaining = Math.max(0L, autoplayAt - System.currentTimeMillis());
                             if (playerReady && player != null) {
                                 cueSelectedVideo(resolved, token);
@@ -238,8 +239,8 @@ public final class TrailerBannerView extends FrameLayout {
     private void cueSelectedVideo(final String id, final int token) {
         if (released || token != generation || id == null || player == null || !playerReady) return;
         try {
-            player.cueVideo(id, 0f);
-            TrailerDiagnostics.log(getContext(), "YouTubePlayerView cued video ID=" + id);
+            player.loadVideo(id, 0f);
+            TrailerDiagnostics.log(getContext(), "YouTubePlayerView loadVideo started ID=" + id);
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "YouTubePlayerView cueVideo failed", error);
             return;
