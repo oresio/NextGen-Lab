@@ -1,5 +1,4 @@
 name: NexTv 3.5.0 - APK analysis
-# Re-run on the active test branch to inspect the horizontal-card TMDB image pipeline.
 
 on:
   workflow_dispatch:
