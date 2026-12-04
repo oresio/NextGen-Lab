@@ -140,9 +140,18 @@ public final class TrailerBannerView extends FrameLayout {
             WebView webView = (WebView) root;
             try {
                 WebSettings settings = webView.getSettings();
+                String originalUserAgent = settings.getUserAgentString();
                 settings.setJavaScriptEnabled(true);
                 settings.setDomStorageEnabled(true);
                 settings.setMediaPlaybackRequiresUserGesture(false);
+                if (isAmazonFireOS()) {
+                    // Fire OS 8 uses Amazon System WebView. Present a standard Android TV
+                    // Chromium UA to the embedded YouTube IFrame for compatibility testing.
+                    settings.setUserAgentString("Mozilla/5.0 (Linux; Android 11; SHIELD Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+                    if (Build.VERSION.SDK_INT >= 21) {
+                        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                    }
+                }
                 webView.setFocusable(false);
                 webView.setFocusableInTouchMode(false);
                 webView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
@@ -160,9 +169,12 @@ public final class TrailerBannerView extends FrameLayout {
                     if (info != null) provider = info.packageName + " " + info.versionName;
                 }
                 TrailerDiagnostics.log(context, "YouTube embedded WebView configured; provider=" + provider
+                        + "; fireOS=" + isAmazonFireOS()
                         + "; DOMStorage=" + settings.getDomStorageEnabled()
                         + "; thirdPartyCookies=" + thirdPartyCookies
-                        + "; userAgent=" + settings.getUserAgentString());
+                        + "; mixedContentMode=" + (Build.VERSION.SDK_INT >= 21 ? settings.getMixedContentMode() : -1)
+                        + "; originalUserAgent=" + originalUserAgent
+                        + "; effectiveUserAgent=" + settings.getUserAgentString());
             } catch (Throwable error) {
                 TrailerDiagnostics.error(context, "Could not configure embedded YouTube WebView", error);
             }
@@ -176,6 +188,14 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
+    private static boolean isAmazonFireOS() {
+        String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(java.util.Locale.ROOT);
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        String model = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
+        return brand.contains("amazon") || manufacturer.contains("amazon")
+                || model.contains("aft") || model.contains("fire tv") || model.contains("firestick");
+    }
+
     private void initializePlayer() {
         if (released || playerReady || playerInitializationStarted || !isTelevision()) return;
         playerInitializationStarted = true;
@@ -187,7 +207,7 @@ public final class TrailerBannerView extends FrameLayout {
                 @Override public void onReady(YouTubePlayer readyPlayer) {
                     if (released) return;
                     // Fire OS may create the library-owned WebView only during initialize().
-                    // Apply playback, storage and cookie settings after that WebView exists.
+                    // Reapply Amazon WebView compatibility settings once the IFrame is ready.
                     configureEmbeddedWebViews(playerView, getContext());
                     player = readyPlayer;
                     playerReady = true;
