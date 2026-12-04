@@ -82,7 +82,8 @@ if not raw_source.exists():
 raw_dir = res / "raw"
 raw_dir.mkdir(parents=True, exist_ok=True)
 html = raw_source.read_text(encoding="utf-8")
-html = html.replace("background-color: #000000;", "background-color: transparent;")
+html = html.replace("background-color: transparent;", "background-color: #000000;")
+html = html.replace("background-color: #000000;", "background-color: #000000;")
 html = html.replace(
     "  <body>\n    <div id=\"youTubePlayerDOM\"></div>",
     "  <style>\n"
