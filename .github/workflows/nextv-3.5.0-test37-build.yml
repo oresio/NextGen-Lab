@@ -41,6 +41,7 @@ jobs:
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/smali/util/2.5.2/util-2.5.2.jar -o "$RUNNER_TEMP/smali-util.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/com/beust/jcommander/1.64/jcommander-1.64.jar -o "$RUNNER_TEMP/jcommander.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/com/google/guava/guava/27.1-android/guava-27.1-android.jar -o "$RUNNER_TEMP/guava.jar"
+          curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/smali/dexlib2/2.5.2/dexlib2-2.5.2.jar -o "$RUNNER_TEMP/dexlib2.jar"
 
       - name: Download and verify test 36 base APK from GitHub Release
         env:
@@ -91,7 +92,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/new-dex"
           jar cf "$RUNNER_TEMP/bridge-classes.jar" -C "$RUNNER_TEMP/classes" .
           d8 --min-api 28 --lib "$ANDROID_HOME/platforms/android-35/android.jar" --output "$RUNNER_TEMP/new-dex" "$RUNNER_TEMP/bridge-classes.jar"
-          java -cp "$RUNNER_TEMP/baksmali.jar:$RUNNER_TEMP/smali-util.jar:$RUNNER_TEMP/jcommander.jar:$RUNNER_TEMP/guava.jar" org.jf.baksmali.Main disassemble "$RUNNER_TEMP/new-dex/classes.dex" -o "$RUNNER_TEMP/new-smali"
+          java -cp "$RUNNER_TEMP/baksmali.jar:$RUNNER_TEMP/smali-util.jar:$RUNNER_TEMP/jcommander.jar:$RUNNER_TEMP/guava.jar:$RUNNER_TEMP/dexlib2.jar" org.jf.baksmali.Main disassemble "$RUNNER_TEMP/new-dex/classes.dex" -o "$RUNNER_TEMP/new-smali"
           # Replace only the five app-owned classes in the existing classes6 smali tree.
           target="$RUNNER_TEMP/decoded/smali_classes6/app/nextv/trailer"
           test -d "$target"
