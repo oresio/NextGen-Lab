@@ -361,53 +361,24 @@ public final class TrailerBannerView extends FrameLayout {
         return model.contains("fire") || brand.contains("amazon");
     }
 
-    private int fittedPlayerWidth;
-    private int fittedPlayerHeight;
-
     /**
-     * AndroidView receives the full Compose poster-slot constraints. Measure
-     * the actual video viewport independently so its bounds are guaranteed
-     * to use the 1440:705 ratio rather than relying on a deferred LayoutParams
-     * update from onSizeChanged.
+     * Keep the WebView-backed player at the exact AndroidView bounds.
+     *
+     * The previous implementation applied a DST_IN alpha mask from a hardware
+     * layer and manually re-laid out the viewport. WebView video can be composed
+     * in a separate surface on Fire OS, which bypasses parent Canvas masking and
+     * can leave a detached-looking video rectangle. This diagnostic build removes
+     * that extra compositing/layout path so the player uses the native full slot.
      */
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        int availableWidth = getMeasuredWidth();
-        int availableHeight = getMeasuredHeight();
-        fittedPlayerWidth = 0;
-        fittedPlayerHeight = 0;
-        if (availableWidth <= 0 || availableHeight <= 0) return;
-
-        if ((long) availableWidth * POSTER_HEIGHT_RATIO
-                > (long) availableHeight * POSTER_WIDTH_RATIO) {
-            fittedPlayerHeight = availableHeight;
-            fittedPlayerWidth = (int) (((long) availableHeight * POSTER_WIDTH_RATIO
-                    + POSTER_HEIGHT_RATIO / 2) / POSTER_HEIGHT_RATIO);
-        } else {
-            fittedPlayerWidth = availableWidth;
-            fittedPlayerHeight = (int) (((long) availableWidth * POSTER_HEIGHT_RATIO
-                    + POSTER_WIDTH_RATIO / 2) / POSTER_WIDTH_RATIO);
-        }
-
-        int exactWidth = MeasureSpec.makeMeasureSpec(fittedPlayerWidth, MeasureSpec.EXACTLY);
-        int exactHeight = MeasureSpec.makeMeasureSpec(fittedPlayerHeight, MeasureSpec.EXACTLY);
-        viewport.measure(exactWidth, exactHeight);
-        playerView.setPivotX(fittedPlayerWidth / 2f);
-        playerView.setPivotY(fittedPlayerHeight / 2f);
-        playerView.setScaleX(1.0f);
-        playerView.setScaleY(1.0f);
-        viewport.updateMask(fittedPlayerWidth, fittedPlayerHeight);
+        TrailerDiagnostics.log(getContext(), "Native WebView viewport measured; slot="
+                + getMeasuredWidth() + "x" + getMeasuredHeight()
+                + "; masking=disabled; childLayout=match-parent");
     }
 
-    /** Place the measured player at the top-right edge of the original slot. */
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (fittedPlayerWidth <= 0 || fittedPlayerHeight <= 0) return;
-        int childLeft = getMeasuredWidth() - fittedPlayerWidth;
-        viewport.layout(childLeft, 0, childLeft + fittedPlayerWidth, fittedPlayerHeight);
-        TrailerDiagnostics.log(getContext(), "Player container enforced in onMeasure/onLayout; slot="
-                + getMeasuredWidth() + "x" + getMeasuredHeight() + "; viewport="
-                + fittedPlayerWidth + "x" + fittedPlayerHeight + "; ratio=1440:705; gravity=TOP|RIGHT");
     }
 
     @Override protected void onAttachedToWindow() {
@@ -448,40 +419,13 @@ public final class TrailerBannerView extends FrameLayout {
         player = null;
     }
 
-    /** Alpha-mask fades return the zoomed player to the original Coil artwork. */
+    /** Plain clipping viewport: no Canvas alpha mask over the WebView surface. */
     private static final class MaskedViewport extends FrameLayout {
-        private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private Shader maskShader;
-
         MaskedViewport(Context context) {
             super(context);
-            setWillNotDraw(false);
-            setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        }
-
-        void updateMask(int width, int height) {
-            Shader left = new LinearGradient(0f, 0f, Math.max(1f, width * 0.28f), 0f,
-                    0x00000000, 0xffffffff, Shader.TileMode.CLAMP);
-            Shader bottom = new LinearGradient(0f, height * 0.65f, 0f, height,
-                    0xffffffff, 0x00000000, Shader.TileMode.CLAMP);
-            maskShader = new ComposeShader(left, bottom, PorterDuff.Mode.MULTIPLY);
-            invalidate();
-        }
-
-        @Override protected void dispatchDraw(Canvas canvas) {
-            int width = getWidth();
-            int height = getHeight();
-            if (width <= 0 || height <= 0 || maskShader == null) {
-                super.dispatchDraw(canvas);
-                return;
-            }
-            int save = canvas.saveLayer(0f, 0f, width, height, null);
-            super.dispatchDraw(canvas);
-            maskPaint.setShader(maskShader);
-            canvas.drawRect(0f, 0f, width, height, maskPaint);
-            maskPaint.setShader(null);
-            canvas.restoreToCount(save);
+            setClipChildren(true);
+            setClipToPadding(true);
+            setLayerType(View.LAYER_TYPE_NONE, null);
         }
     }
 }
