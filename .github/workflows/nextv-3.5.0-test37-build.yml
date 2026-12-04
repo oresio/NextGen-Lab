@@ -144,9 +144,9 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-39"
-          notes="Build 38 based on test 36. Trailer player viewport enforced at 1440:705 top-right, with TMDB append_to_response=videos URL. Build based on test36. Existing android-youtube-player classes and resources are preserved from test 36; no Compose Box path."
+          notes="Test 39 based on test 36. TMDB video lookup retries pt-PT, en-US and unfiltered metadata language with ISO video language codes. YouTube player uses loadVideo and an explicit IFrame origin. Original YouTube library and test36 resources are preserved. Banner placement still requires on-device confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 38" --notes "$notes"
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 39" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_39.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_39.apk.sha256" --clobber
           else
             gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_39.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_39.apk.sha256" --title "NexTv 3.5.0 teste 38" --notes "$notes"
