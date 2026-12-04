@@ -161,7 +161,7 @@ public final class TrailerBannerView extends FrameLayout {
             DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(getContext()) {
                 @Override
                 protected void buildImageRenderers(ArrayList<Renderer> out) {
-                    TrailerDiagnostics.log(context, "Media3 image renderer disabled; trailer playback uses video/audio only");
+                    TrailerDiagnostics.log(TrailerBannerView.this.getContext(), "Media3 image renderer disabled; trailer playback uses video/audio only");
                 }
             };
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
