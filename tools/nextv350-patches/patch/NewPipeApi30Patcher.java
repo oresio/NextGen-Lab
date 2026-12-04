@@ -27,7 +27,7 @@ public final class NewPipeApi30Patcher {
             throw new IllegalStateException("No Android-incompatible Charset overloads found");
         }
         Files.move(temp, jar, StandardCopyOption.REPLACE_EXISTING);
-        System.out.println("Android 11 compatibility patch rewrote " + patched + " URLDecoder/URLEncoder calls");
+        System.out.println("Android 11 compatibility patch rewrote " + patched + " URLDecoder/URLEncoder/String.isBlank calls");
     }
     private static byte[] patchClass(byte[] input) {
         ClassReader reader = new ClassReader(input);
@@ -37,6 +37,14 @@ public final class NewPipeApi30Patcher {
                 MethodVisitor delegate = super.visitMethod(access, name, desc, sig, ex);
                 return new MethodVisitor(Opcodes.ASM9, delegate) {
                     @Override public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
+                        if (opcode == Opcodes.INVOKEVIRTUAL && owner.equals("java/lang/String")
+                                && method.equals("isBlank") && desc.equals("()Z")) {
+                            // String.isBlank is not available on the Fire OS 8 / API 30 runtime.
+                            super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/String", "trim", "()Ljava/lang/String;", false);
+                            super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/lang/String", "isEmpty", "()Z", false);
+                            patched++;
+                            return;
+                        }
                         boolean target = (owner.equals("java/net/URLDecoder") && method.equals("decode"))
                                 || (owner.equals("java/net/URLEncoder") && method.equals("encode"));
                         String oldDesc = "(Ljava/lang/String;Ljava/nio/charset/Charset;)Ljava/lang/String;";
