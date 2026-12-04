@@ -160,7 +160,7 @@ public final class TrailerBannerView extends FrameLayout {
             // and constructing ImageRenderer links against the incompatible old ImageOutput.NO_OP.
             DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(getContext()) {
                 @Override
-                protected void buildImageRenderers(Context context, ArrayList<Renderer> out) {
+                protected void buildImageRenderers(ArrayList<Renderer> out) {
                     TrailerDiagnostics.log(context, "Media3 image renderer disabled; trailer playback uses video/audio only");
                 }
             };
