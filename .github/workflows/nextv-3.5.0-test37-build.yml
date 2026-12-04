@@ -4,7 +4,7 @@ name: NexTv 3.5.0 - test 45 trailer player and TMDB
 on:
   push:
     branches:
-      - nextv-3.5.0-test45-fireos-useragent
+      - nextv-3.5.0-test44-fireos-useragent
     paths:
       - '.github/workflows/nextv-3.5.0-test37-build.yml'
       - 'tools/nextv350-patches/src/app/nextv/trailer/**'
