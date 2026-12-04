@@ -64,8 +64,11 @@ public final class TrailerBannerView extends FrameLayout {
             playbackStarted = true;
             try {
                 viewport.setVisibility(View.VISIBLE);
+                viewport.setAlpha(0f);
+                viewport.setTranslationY(14f);
+                viewport.animate().alpha(1f).translationY(0f).setDuration(650L).start();
                 player.play();
-                TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second delay");
+                TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second silent cue; 650ms fade-in");
             } catch (Throwable error) {
                 TrailerDiagnostics.error(getContext(), "android-youtube-player play failed", error);
             }
@@ -198,7 +201,7 @@ public final class TrailerBannerView extends FrameLayout {
         playerInitializationStarted = true;
         try {
             IFramePlayerOptions options = new IFramePlayerOptions.Builder()
-                    .controls(0).autoplay(1).rel(0).ivLoadPolicy(3).fullscreen(0)
+                    .controls(0).autoplay(0).rel(0).ivLoadPolicy(3).fullscreen(0)
                     .origin("https://www.youtube-nocookie.com").build();
             playerView.initialize(new AbstractYouTubePlayerListener() {
                 @Override public void onReady(YouTubePlayer readyPlayer) {
@@ -214,6 +217,9 @@ public final class TrailerBannerView extends FrameLayout {
                 @Override public void onStateChange(YouTubePlayer readyPlayer,
                                                     PlayerConstants.PlayerState state) {
                     TrailerDiagnostics.log(getContext(), "android-youtube-player state=" + String.valueOf(state));
+                    if (state == PlayerConstants.PlayerState.ENDED) {
+                        fadeOutEndedTrailer();
+                    }
                 }
                 @Override public void onError(YouTubePlayer readyPlayer,
                                               PlayerConstants.PlayerError error) {
@@ -250,7 +256,10 @@ public final class TrailerBannerView extends FrameLayout {
         if (player != null) try { player.pause(); } catch (Throwable ignored) {}
         if (resolution != null) resolution.cancel(true);
         resolution = null;
-        autoplayAt = System.currentTimeMillis() + 5000L;
+        autoplayAt = 0L;
+        viewport.animate().cancel();
+        viewport.setAlpha(0f);
+        viewport.setTranslationY(0f);
         viewport.setVisibility(View.INVISIBLE);
         TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving TMDB trailer with language fallbacks before creating player; key=" + nextKey);
 
@@ -277,16 +286,12 @@ public final class TrailerBannerView extends FrameLayout {
                             }
                             videoId = resolved;
                             TrailerDiagnostics.log(getContext(), "TMDB YouTube trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
-                            long remaining = Math.max(0L, autoplayAt - System.currentTimeMillis());
                             if (playerReady && player != null) {
                                 cueSelectedVideo(resolved, token);
                             } else {
-                                main.postDelayed(new Runnable() {
-                                    @Override public void run() {
-                                        if (released || token != generation || videoId == null) return;
-                                        initializePlayer();
-                                    }
-                                }, remaining);
+                                // Initialize immediately, but keep the video cued and silent.
+                                // The five-second hold starts only after cueVideo is issued.
+                                initializePlayer();
                             }
                         }
                     });
@@ -308,16 +313,45 @@ public final class TrailerBannerView extends FrameLayout {
     private void cueSelectedVideo(final String id, final int token) {
         if (released || token != generation || id == null || player == null || !playerReady) return;
         try {
-            player.loadVideo(id, 0f);
-            TrailerDiagnostics.log(getContext(), "YouTubePlayerView loadVideo started ID=" + id);
+            // cueVideo prepares the selected trailer without starting audio/video.
+            player.pause();
+            viewport.animate().cancel();
+            viewport.setAlpha(0f);
+            viewport.setTranslationY(0f);
+            viewport.setVisibility(View.INVISIBLE);
+            player.cueVideo(id, 0f);
+            autoplayAt = System.currentTimeMillis() + 5000L;
+            TrailerDiagnostics.log(getContext(), "YouTubePlayerView cueVideo prepared silently; 5-second hold started; ID=" + id);
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "YouTubePlayerView cueVideo failed", error);
             return;
         }
         if (!isTelevision()) return;
-        long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
         main.removeCallbacks(autoplay);
-        main.postDelayed(autoplay, delay);
+        main.postDelayed(autoplay, 5000L);
+    }
+
+    private void fadeOutEndedTrailer() {
+        if (released) return;
+        main.removeCallbacks(autoplay);
+        playbackStarted = false;
+        TrailerDiagnostics.log(getContext(), "Trailer ended; fading player out to original hero artwork");
+        viewport.animate().cancel();
+        viewport.animate()
+                .alpha(0f)
+                .translationY(14f)
+                .setDuration(700L)
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        if (released) return;
+                        viewport.setVisibility(View.INVISIBLE);
+                        viewport.setTranslationY(0f);
+                        viewport.setAlpha(0f);
+                        try { if (player != null) player.pause(); } catch (Throwable ignored) {}
+                        TrailerDiagnostics.log(getContext(), "Trailer end fade completed; original hero artwork restored");
+                    }
+                })
+                .start();
     }
 
     /** Accept a raw YouTube key or standard YouTube URL; reject other values. */
