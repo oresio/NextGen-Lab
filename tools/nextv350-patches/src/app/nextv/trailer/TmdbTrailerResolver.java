@@ -22,7 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class TmdbTrailerResolver {
     private static final String TAG = "NexTvTrailer";
     private static final Map<String, String> CACHE = new ConcurrentHashMap<String, String>();
-    private static final String ENGLISH_LOCALE = "en-US";
+    private static final String DETAILS_LOCALE = "pt-PT";
+    private static final String VIDEO_LANGUAGES = "pt-PT,pt-BR,en,null";
 
     private TmdbTrailerResolver() {}
 
@@ -55,14 +56,12 @@ public final class TmdbTrailerResolver {
             String apiKey = ((String) keyValue).trim();
 
             List<JSONObject> videos = new ArrayList<JSONObject>();
-            // English only. The unfiltered request is used only to discover
-            // English entries omitted by TMDB's locale-filtered response.
-            appendVideos(videos, requestVideos(kind, id, apiKey, ENGLISH_LOCALE));
-            appendVideos(videos, requestVideos(kind, id, apiKey, null));
+            // Portuguese metadata with explicit fallback video languages.
+            appendVideos(videos, requestVideos(kind, id, apiKey, DETAILS_LOCALE));
             String selected = selectTrailer(videos);
             if (selected != null) {
                 CACHE.put(cacheKey, selected);
-                Log.i(TAG, "TMDB /videos resolved English YouTube trailer for "
+                Log.i(TAG, "TMDB /videos resolved YouTube video for "
                         + kind + "/" + id + "; key=" + selected);
                 return selected;
             }
@@ -134,7 +133,8 @@ public final class TmdbTrailerResolver {
         try {
             String query = "https://api.themoviedb.org/3/" + kind + "/" + id
                     + "?api_key=" + URLEncoder.encode(apiKey, "UTF-8")
-                    + "&append_to_response=videos";
+                    + "&append_to_response=videos"
+                    + "&include_video_language=" + URLEncoder.encode(VIDEO_LANGUAGES, "UTF-8");
             if (language != null) query += "&language=" + URLEncoder.encode(language, "UTF-8");
             connection = (HttpURLConnection) new URL(query).openConnection();
             connection.setRequestMethod("GET");
@@ -169,8 +169,10 @@ public final class TmdbTrailerResolver {
             String type = item.optString("type", "");
             String key = item.optString("key", "");
             if (!"YouTube".equalsIgnoreCase(site) || key.trim().length() < 6) continue;
-            if (!"Trailer".equalsIgnoreCase(type)) continue;
-            if (!"en".equalsIgnoreCase(item.optString("iso_639_1", ""))) continue;
+            if (!"Trailer".equalsIgnoreCase(type) && !"Teaser".equalsIgnoreCase(type)) continue;
+            String language = item.optString("iso_639_1", "");
+            if (!("pt".equalsIgnoreCase(language) || "en".equalsIgnoreCase(language)
+                    || language.length() == 0 || "null".equalsIgnoreCase(language))) continue;
             boolean duplicate = false;
             for (JSONObject existing : target) {
                 if (key.equals(existing.optString("key", ""))) { duplicate = true; break; }
@@ -203,8 +205,11 @@ public final class TmdbTrailerResolver {
     private static int score(JSONObject item) {
         int score = 0;
         String language = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
-        if ("en".equals(language)) score += 2500;
+        if ("pt".equals(language)) score += 3500;
+        else if ("en".equals(language)) score += 2500;
+        else if (language.length() == 0 || "null".equals(language)) score += 1500;
         if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) score += 1000;
+        else if ("Teaser".equalsIgnoreCase(item.optString("type", ""))) score += 500;
         if (item.optBoolean("official", false)) score += 500;
         score += Math.min(2160, item.optInt("size", 0)) / 20;
         score += item.optString("published_at", "").hashCode() & 0x7f;
