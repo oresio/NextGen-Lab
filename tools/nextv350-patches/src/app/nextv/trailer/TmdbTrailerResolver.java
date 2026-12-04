@@ -142,9 +142,8 @@ public final class TmdbTrailerResolver {
     private static JSONArray requestVideos(String kind, String id, String apiKey, String language) {
         HttpURLConnection connection = null;
         try {
-            String query = "https://api.themoviedb.org/3/" + kind + "/" + id
+            String query = "https://api.themoviedb.org/3/" + kind + "/" + id + "/videos"
                     + "?api_key=" + URLEncoder.encode(apiKey, "UTF-8")
-                    + "&append_to_response=videos"
                     + "&include_video_language=" + URLEncoder.encode(VIDEO_LANGUAGES, "UTF-8");
             if (language != null) query += "&language=" + URLEncoder.encode(language, "UTF-8");
             connection = (HttpURLConnection) new URL(query).openConnection();
@@ -161,8 +160,7 @@ public final class TmdbTrailerResolver {
                 return null;
             }
             JSONObject body = new JSONObject(readAll(connection.getInputStream()));
-            JSONObject videos = body.optJSONObject("videos");
-            return videos == null ? null : videos.optJSONArray("results");
+            return body.optJSONArray("results");
         } catch (Throwable error) {
             Log.w(TAG, "TMDB /videos request failed for " + kind + "/" + id, error);
             return null;
@@ -179,7 +177,8 @@ public final class TmdbTrailerResolver {
             String site = item.optString("site", "");
             String type = item.optString("type", "");
             String key = item.optString("key", "");
-            if (!"YouTube".equalsIgnoreCase(site) || key.trim().length() < 6) continue;
+            if (!"YouTube".equalsIgnoreCase(site)
+                    || !key.trim().matches("[A-Za-z0-9_-]{11}")) continue;
             if (!"Trailer".equalsIgnoreCase(type) && !"Teaser".equalsIgnoreCase(type)) continue;
             String language = item.optString("iso_639_1", "");
             if (!("pt".equalsIgnoreCase(language) || "en".equalsIgnoreCase(language)
@@ -197,7 +196,9 @@ public final class TmdbTrailerResolver {
         List<JSONObject> ranked = new ArrayList<JSONObject>(videos);
         Collections.sort(ranked, new Comparator<JSONObject>() {
             @Override public int compare(JSONObject a, JSONObject b) {
-                return Integer.compare(score(b), score(a));
+                int ranked = Integer.compare(score(b), score(a));
+                if (ranked != 0) return ranked;
+                return b.optString("published_at", "").compareTo(a.optString("published_at", ""));
             }
         });
         for (JSONObject item : ranked) {
