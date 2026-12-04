@@ -271,11 +271,18 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (player != null && videoId != null && isTelevision()) {
+        if (player != null && playerReady && videoId != null && isTelevision()) {
+            // A Compose detach/attach is not a new trailer selection. Do not cue
+            // the same video again: cueVideo resets playback and can create an
+            // endless buffering/restart loop when AndroidView is reattached.
             playbackStarted = false;
             autoplayAt = System.currentTimeMillis() + 5000L;
-            cueSelectedVideo(videoId, generation);
-        } else if (contentKey != null && isTelevision() && videoId == null) {
+            main.removeCallbacks(autoplay);
+            main.postDelayed(autoplay, 5000L);
+            TrailerDiagnostics.log(getContext(),
+                    "Hero view reattached; resuming existing YouTube item without cueVideo");
+        } else if (contentKey != null && isTelevision() && videoId == null
+                && (resolution == null || resolution.isCancelled() || resolution.isDone())) {
             Object currentModel = contentModel;
             String currentFallback = fallbackVideoId;
             contentKey = null;
@@ -290,7 +297,7 @@ public final class TrailerBannerView extends FrameLayout {
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         try { if (player != null) player.pause(); } catch (Throwable ignored) {}
-        TrailerDiagnostics.log(getContext(), "Library player detached; playback paused");
+        TrailerDiagnostics.log(getContext(), "Library player detached; playback paused without resetting current video");
         super.onDetachedFromWindow();
     }
 
