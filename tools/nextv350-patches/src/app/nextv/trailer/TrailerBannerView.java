@@ -327,7 +327,7 @@ public final class TrailerBannerView extends FrameLayout {
 
     private void releasePlayer() {
         if (player != null) {
-            try { player.setVideoSurface(null); } catch (Throwable ignored) {}
+            try { invokeSurfaceOutput(null); } catch (Throwable ignored) {}
             try { player.release(); } catch (Throwable error) {
                 TrailerDiagnostics.error(getContext(), "ExoPlayer release failed", error);
             }
