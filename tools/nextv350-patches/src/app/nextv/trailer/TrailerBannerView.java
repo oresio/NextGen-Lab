@@ -19,11 +19,14 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
 
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -129,7 +132,16 @@ public final class TrailerBannerView extends FrameLayout {
 
     private void createPlayer(final int token) {
         try {
-            player = new ExoPlayer.Builder(getContext()).build();
+            // The original NexTv APK already contains an older Media3 ImageOutput in classes3.dex.
+            // Disable the optional image renderer: this trailer player only needs video/audio,
+            // and constructing ImageRenderer links against the incompatible old ImageOutput.NO_OP.
+            DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(getContext()) {
+                @Override
+                protected void buildImageRenderers(Context context, ArrayList<Renderer> out) {
+                    TrailerDiagnostics.log(context, "Media3 image renderer disabled; trailer playback uses video/audio only");
+                }
+            };
+            player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
             player.setVideoSurfaceView(surface);
             player.setVolume(1f);
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
