@@ -1,4 +1,4 @@
-name: NexTv 3.5.0 - test 55 black internal WebView background
+name: NexTv 3.5.0 - test 55 opaque black WebView surface
 
 on:
   push:
