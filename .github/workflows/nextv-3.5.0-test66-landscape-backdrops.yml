@@ -60,10 +60,18 @@ jobs:
           sed -n '420,490p' "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
           echo "=== BACKDROP SELECTOR ==="
           sed -n '1,260p' "$RUNNER_TEMP/jadx/sources/ge/L.java" || true
-          echo "=== CALL SITES FOR MOVIE/SERIES SERVICES ==="
-          rg -n -i -C 4 'Lge/t;|Lge/F;|ge\.t\.|ge\.F\.|import ge\.t|import ge\.F' "$RUNNER_TEMP/decoded/smali"* "$RUNNER_TEMP/jadx/sources" | head -1800 || true
-          echo "=== TMDB DETAILS CONSUMERS ==="
-          rg -l 'TmdbMovieDetails|TmdbSeriesDetails|TmdbMoviePreview|TmdbSeriesPreview' "$RUNNER_TEMP/jadx/sources" | head -250 || true
+          echo "=== EXACT MOVIE/SERIES SERVICE INVOCATIONS ==="
+          rg -n -C 12 'invoke-[^ ]+ .*Lge/t;->|invoke-[^ ]+ .*Lge/F;->' "$RUNNER_TEMP/decoded/smali"* | head -900 || true
+          echo "=== EXACT BACKDROP SELECTOR INVOCATIONS ==="
+          rg -n -C 10 'invoke-[^ ]+ .*Lge/L;->c\(' "$RUNNER_TEMP/decoded/smali"* | head -900 || true
+          echo "=== CLASSES USING TMDB DETAILS/PREVIEWS ==="
+          rg -l 'TmdbMovieDetails|TmdbSeriesDetails|TmdbMoviePreview|TmdbSeriesPreview' "$RUNNER_TEMP/jadx/sources" | head -100 || true
+          echo "=== REPOSITORY/API METHOD DECLARATIONS ==="
+          rg -n '^    public (final )?.*\(|^    public static final .*\(' "$RUNNER_TEMP/jadx/sources/ge/t.java" "$RUNNER_TEMP/jadx/sources/ge/F.java" | head -180 || true
+          echo "=== TMDB DETAILS CONSUMER METHOD REFERENCES ==="
+          rg -n -C 3 'TmdbMovieDetails|TmdbSeriesDetails|TmdbMoviePreview|TmdbSeriesPreview' "$RUNNER_TEMP/jadx/sources/ge/J.java" "$RUNNER_TEMP/jadx/sources/ge/w.java" "$RUNNER_TEMP/jadx/sources" --glob '!ge/t.java' --glob '!ge/F.java' | head -800 || true
+          echo "=== TMDB IMAGE MODEL USAGE OUTSIDE SERVICES ==="
+          rg -n -C 3 'getBackdrops\(|getImages\(|getIso6391\(' "$RUNNER_TEMP/jadx/sources" --glob '!ge/t.java' --glob '!ge/F.java' --glob '!ge/L.java' --glob '!ge/Tmdb*.java' | head -1000 || true
           echo "=== IMAGE LANGUAGE REQUEST METHOD BODIES ==="
           rg -n -C 30 'include_image_language' "$RUNNER_TEMP/jadx/sources/ge/t.java" "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
           echo "=== TMDB SERVICE SMALI METHODS ==="
