@@ -19,15 +19,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install inspection tools
         run: |
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y apktool unzip ripgrep
-          mkdir -p "$RUNNER_TEMP/tools"
-          curl -fsSL https://github.com/skylot/jadx/releases/latest/download/jadx-1.5.3.zip -o "$RUNNER_TEMP/tools/jadx.zip" || true
-          if [ -s "$RUNNER_TEMP/tools/jadx.zip" ]; then
-            mkdir -p "$RUNNER_TEMP/tools/jadx"
-            unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
-          fi
-      - name: Download exact latest release test 65
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          curl -fL https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$RUNNER_TEMP/tools/jadx.zip"
+          unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+          test -x "$RUNNER_TEMP/tools/jadx/bin/jadx"
+      - name: Download and inspect exact release test 65
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -36,27 +35,13 @@ jobs:
           APK="$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
           test -s "$APK"
           unzip -t "$APK" >/dev/null
-          sha256sum "$APK" | tee "$RUNNER_TEMP/test65.sha256"
+          echo "=== TEST 65 APK SHA-256 ==="
+          sha256sum "$APK"
           apktool d -f "$APK" -o "$RUNNER_TEMP/decoded"
-          JADX="$(find "$RUNNER_TEMP/tools/jadx" -type f -path '*/bin/jadx' -print -quit || true)"
-          if [ -n "$JADX" ]; then
-            chmod +x "$JADX"
-            "$JADX" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
-          fi
-          mkdir -p reports
-          cp "$RUNNER_TEMP/test65.sha256" reports/
-          cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" reports/
-          rg -n -i --no-heading 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/decoded" > reports/smali-resource-matches.txt || true
-          if [ -d "$RUNNER_TEMP/jadx" ]; then
-            rg -n -i --no-heading 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/jadx" > reports/decompiled-matches.txt || true
-            cp -R "$RUNNER_TEMP/jadx" reports/decompiled-source
-          fi
-          cp -R "$RUNNER_TEMP/decoded/smali"* reports/ 2>/dev/null || true
-          cp -R "$RUNNER_TEMP/decoded/res" reports/resources
-      - name: Upload inspection report
-        uses: actions/upload-artifact@v4
-        with:
-          name: nextv-test65-landscape-backdrop-analysis
-          path: reports/**
-          if-no-files-found: warn
-          retention-days: 14
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK"
+          echo "=== MATCHING DECOMPILED FILES ==="
+          rg -l -i 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/jadx" | head -100 || true
+          echo "=== TMDB / BACKDROP / LANGUAGE REFERENCES ==="
+          rg -n -i -C 3 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo' "$RUNNER_TEMP/jadx" | head -600 || true
+          echo "=== RELATED RESOURCE REFERENCES ==="
+          rg -n -i 'backdrop|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/decoded/res" | head -200 || true
