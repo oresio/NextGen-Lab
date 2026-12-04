@@ -4,7 +4,7 @@ name: NexTv 3.5.0 - test 44 trailer player and TMDB
 on:
   push:
     branches:
-      - nextv-3.5.0-test44-fireos-webview-init
+      - nextv-3.5.0-test44-fireos-useragent
     paths:
       - '.github/workflows/nextv-3.5.0-test37-build.yml'
       - 'tools/nextv350-patches/src/app/nextv/trailer/**'
@@ -152,7 +152,7 @@ jobs:
           tag="nextv-3.5.0-teste-44"
           notes="Test 44 based on stable test 36. Keeps the original banner composition and android-youtube-player. Configures the embedded WebView DOM storage, media playback and third-party cookies; records actual WebView provider/User-Agent without spoofing it; prevents duplicate player initialization; resolves trailers through the dedicated TMDB /videos endpoint and validates 11-character YouTube IDs. Banner position still requires on-device confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 43" --notes "$notes"
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 44" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_44.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_44.apk.sha256" --clobber
           else
             gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_44.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_44.apk.sha256" --title "NexTv 3.5.0 teste 44" --notes "$notes"
