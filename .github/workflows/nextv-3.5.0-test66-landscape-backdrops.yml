@@ -42,7 +42,11 @@ jobs:
           test -d "$RUNNER_TEMP/jadx"
           echo "=== MATCHING DECOMPILED FILES ==="
           rg -l -i 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/jadx" | head -100 || true
+          echo "=== TMDB IMAGE API / REQUEST BUILDERS ==="
+          rg -n -i -C 4 'api\\.themoviedb|include_image_language|images\\?|/images|backdrops|TmdbImage|TmdbMoviePreview|TmdbSeriesPreview|retrofit2\\.http\\.(GET|Query)|@GET|@Query' "$RUNNER_TEMP/jadx/sources" | head -1800 || true
+          echo "=== CLASSES DEFINING TMDB IMAGE MODELS ==="
+          rg -l 'TmdbImage|TmdbMoviePreview|TmdbSeriesPreview|iso_639_1' "$RUNNER_TEMP/jadx/sources" | head -120 || true
           echo "=== TMDB / BACKDROP / LANGUAGE REFERENCES ==="
-          rg -n -i -C 3 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo' "$RUNNER_TEMP/jadx" | head -600 || true
+          rg -n -i -C 2 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo' "$RUNNER_TEMP/jadx/sources" | head -350 || true
           echo "=== RELATED RESOURCE REFERENCES ==="
           rg -n -i 'backdrop|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/decoded/res" | head -200 || true
