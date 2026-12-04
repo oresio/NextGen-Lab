@@ -199,7 +199,7 @@ public final class TrailerBannerView extends FrameLayout {
         try {
             IFramePlayerOptions options = new IFramePlayerOptions.Builder()
                     .controls(0).autoplay(1).rel(0).ivLoadPolicy(3).fullscreen(0)
-                    .origin("https://www.youtube.com").build();
+                    .origin("https://www.youtube-nocookie.com").build();
             playerView.initialize(new AbstractYouTubePlayerListener() {
                 @Override public void onReady(YouTubePlayer readyPlayer) {
                     if (released) return;
