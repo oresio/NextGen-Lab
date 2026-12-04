@@ -132,7 +132,7 @@ hide_chrome = r"""
 </script>
 """
 if "</body>" in html and "hideEmbeddedChrome" not in html:
-    html = html.replace("</body>", hide_chrome + "\\n</body>")
+    html = html.replace("</body>", hide_chrome + "\n</body>")
 (raw_dir / "ayp_youtube_player.html").write_text(html, encoding="utf-8")
 
 layout_dir = res / "layout"
