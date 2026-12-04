@@ -135,9 +135,9 @@ jobs:
                   type_idx = struct.unpack_from("<I", data, class_off + 32*i)[0]
                   descriptor = types[type_idx]
                   defined.append(descriptor)
-                  if descriptor.startswith("Landroidx/media3/"):
-                      raise SystemExit(f"Duplicate Media3 class definition in {dex.name}: {descriptor}")
-              print(f"{dex.name}: {len(defined)} class definitions; no bundled Media3 classes")
+                  if descriptor.startswith("Landroidx/media3/") and not descriptor.startswith("Landroidx/media3/exoplayer/DefaultRenderersFactory"):
+                      raise SystemExit(f"Unexpected bundled Media3 class definition in {dex.name}: {descriptor}")
+              print(f"{dex.name}: {len(defined)} class definitions; only the missing DefaultRenderersFactory is bundled from Media3")
           PY
           python3 - "$RUNNER_TEMP/trailer-dex" "$RUNNER_TEMP" <<'PY'
           import pathlib, shutil, sys
