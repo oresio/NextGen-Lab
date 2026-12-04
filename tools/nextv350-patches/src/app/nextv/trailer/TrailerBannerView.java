@@ -34,7 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** YouTube banner player backed by android-youtube-player. The library owns its internal WebView. */
+/** YouTube banner player backed by android-youtube-player. The library owns its internal WebView; test37 fits the poster slot. */
 public final class TrailerBannerView extends FrameLayout {
     private static final int POSTER_WIDTH_RATIO = 1440;
     private static final int POSTER_HEIGHT_RATIO = 705;
