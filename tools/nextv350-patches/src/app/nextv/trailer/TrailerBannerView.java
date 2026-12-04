@@ -80,7 +80,7 @@ public final class TrailerBannerView extends FrameLayout {
         TrailerDiagnostics.install(context);
         setClipChildren(true);
         setClipToPadding(true);
-        setBackgroundColor(Color.TRANSPARENT);
+        setBackgroundColor(Color.BLACK);
         setFocusable(false);
         setFocusableInTouchMode(false);
         setClickable(false);
@@ -88,7 +88,7 @@ public final class TrailerBannerView extends FrameLayout {
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         viewport = new MaskedViewport(context);
-        viewport.setBackgroundColor(Color.TRANSPARENT);
+        viewport.setBackgroundColor(Color.BLACK);
         viewport.setClipChildren(true);
         viewport.setClipToPadding(true);
         // Keep the WebView/video composition above the original Coil poster.
@@ -108,7 +108,7 @@ public final class TrailerBannerView extends FrameLayout {
         playerView.setEnableAutomaticInitialization(false);
         playerView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         configureEmbeddedWebViews(playerView, context);
-        playerView.setBackgroundColor(Color.TRANSPARENT);
+        playerView.setBackgroundColor(Color.BLACK);
         playerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         if (Build.VERSION.SDK_INT >= 21) {
             playerView.setElevation(13f);
@@ -167,6 +167,7 @@ public final class TrailerBannerView extends FrameLayout {
                 }
                 // Force hardware composition for the video surface on Fire OS.
                 webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                webView.setBackgroundColor(Color.BLACK);
                 if (Build.VERSION.SDK_INT >= 21) {
                     webView.setElevation(14f);
                     webView.setTranslationZ(14f);
