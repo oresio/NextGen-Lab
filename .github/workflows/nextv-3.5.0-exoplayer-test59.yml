@@ -111,18 +111,20 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/test61-unsigned.apk"
-          zip -q -d "$RUNNER_TEMP/test59-unsigned.apk" 'classes6.dex' 'classes7.dex' 'classes8.dex' 'classes9.dex' 'classes10.dex' 'classes11.dex' 'classes12.dex' 'classes13.dex' 'classes14.dex' 'classes15.dex' || true
+          for n in {6..15}; do
+            unzip -l "$RUNNER_TEMP/test61-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/test61-unsigned.apk" "classes${n}.dex" || true
+          done
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test59-unsigned.apk" "${dex_names[@]}")
-          zipalign -f -p 4 "$RUNNER_TEMP/test59-unsigned.apk" "$RUNNER_TEMP/test61-aligned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test61-unsigned.apk" "${dex_names[@]}")
+          zipalign -f -p 4 "$RUNNER_TEMP/test61-unsigned.apk" "$RUNNER_TEMP/test61-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk" "$RUNNER_TEMP/test59-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk" "$RUNNER_TEMP/test61-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk.sha256"
 
       - name: Publish test 61 release
         env:
@@ -130,6 +132,6 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-61"
-          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_60.apk.sha256" \
+          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_61.apk.sha256" \
             --title "NexTv 3.5.0 teste 61 - inline ExoPlayer" \
             --notes "Base binária exata do teste 50. Substitui apenas o dex do trailer: sai YouTube iframe/WebView, entra Media3 ExoPlayer inline com extractor Sidstuga, vídeo/áudio separados e HLS. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. Diagnóstico de extração, resolução, estados do player e primeiro frame."
