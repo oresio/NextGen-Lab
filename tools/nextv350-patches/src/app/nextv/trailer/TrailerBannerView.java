@@ -13,12 +13,15 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
 import android.os.Build;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
@@ -34,8 +37,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** YouTube banner player backed by android-youtube-player. The library owns its internal WebView. */
+/** YouTube banner player backed by android-youtube-player. The library owns its internal WebView; test37 fits the measured poster slot. */
 public final class TrailerBannerView extends FrameLayout {
+    private static final int POSTER_WIDTH_RATIO = 1440;
+    private static final int POSTER_HEIGHT_RATIO = 705;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService resolverWorker = Executors.newSingleThreadExecutor();
     private final MaskedViewport viewport;
@@ -48,6 +53,7 @@ public final class TrailerBannerView extends FrameLayout {
     private YouTubePlayer player;
     private int generation;
     private boolean playerReady;
+    private boolean playerInitializationStarted;
     private boolean released;
     private long autoplayAt;
     private boolean playbackStarted;
@@ -58,8 +64,11 @@ public final class TrailerBannerView extends FrameLayout {
             playbackStarted = true;
             try {
                 viewport.setVisibility(View.VISIBLE);
+                viewport.setAlpha(0f);
+                viewport.setTranslationY(14f);
+                viewport.animate().alpha(1f).translationY(0f).setDuration(650L).start();
                 player.play();
-                TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second delay");
+                TrailerDiagnostics.log(getContext(), "android-youtube-player play requested after 5-second silent cue; 650ms fade-in");
             } catch (Throwable error) {
                 TrailerDiagnostics.error(getContext(), "android-youtube-player play failed", error);
             }
@@ -82,6 +91,14 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setBackgroundColor(Color.TRANSPARENT);
         viewport.setClipChildren(true);
         viewport.setClipToPadding(true);
+        // Keep the WebView/video composition above the original Coil poster.
+        // On Fire OS the YouTube video plane can otherwise remain behind the
+        // Compose poster while captions and iframe chrome remain visible.
+        if (Build.VERSION.SDK_INT >= 21) {
+            viewport.setElevation(12f);
+            viewport.setTranslationZ(12f);
+        }
+        viewport.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         addView(viewport, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -89,7 +106,14 @@ public final class TrailerBannerView extends FrameLayout {
                 com.pierfrancescosoffritti.androidyoutubeplayer.R$layout.nextv_youtube_player,
                 viewport, false);
         playerView.setEnableAutomaticInitialization(false);
+        playerView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        configureEmbeddedWebViews(playerView, context);
         playerView.setBackgroundColor(Color.TRANSPARENT);
+        playerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (Build.VERSION.SDK_INT >= 21) {
+            playerView.setElevation(13f);
+            playerView.setTranslationZ(13f);
+        }
         playerView.setFocusable(false);
         playerView.setFocusableInTouchMode(false);
         playerView.setClickable(false);
@@ -127,14 +151,85 @@ public final class TrailerBannerView extends FrameLayout {
         return null;
     }
 
+    private static void configureEmbeddedWebViews(View root, Context context) {
+        if (root instanceof WebView) {
+            WebView webView = (WebView) root;
+            try {
+                WebSettings settings = webView.getSettings();
+                String originalUserAgent = settings.getUserAgentString();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setMediaPlaybackRequiresUserGesture(false);
+                if (isAmazonFireOS() && Build.VERSION.SDK_INT >= 21) {
+                    // Keep the Amazon System WebView's genuine User-Agent. Spoofing a
+                    // different device/browser can cause YouTube playback rejection.
+                    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                }
+                // Force hardware composition for the video surface on Fire OS.
+                webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                // Opaque native WebView surface for Fire OS video-plane composition.
+                webView.setBackgroundColor(Color.BLACK);
+                if (Build.VERSION.SDK_INT >= 21) {
+                    webView.setElevation(14f);
+                    webView.setTranslationZ(14f);
+                }
+                webView.setFocusable(false);
+                webView.setFocusableInTouchMode(false);
+                webView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+
+                CookieManager cookies = CookieManager.getInstance();
+                cookies.setAcceptCookie(true);
+                boolean thirdPartyCookies = false;
+                if (Build.VERSION.SDK_INT >= 21) {
+                    cookies.setAcceptThirdPartyCookies(webView, true);
+                    thirdPartyCookies = cookies.acceptThirdPartyCookies(webView);
+                }
+                String provider = "not-reported";
+                if (Build.VERSION.SDK_INT >= 26) {
+                    android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
+                    if (info != null) provider = info.packageName + " " + info.versionName;
+                }
+                TrailerDiagnostics.log(context, "YouTube embedded WebView configured; provider=" + provider
+                        + "; fireOS=" + isAmazonFireOS()
+                        + "; DOMStorage=" + settings.getDomStorageEnabled()
+                        + "; thirdPartyCookies=" + thirdPartyCookies
+                        + "; mixedContentMode=" + (Build.VERSION.SDK_INT >= 21 ? settings.getMixedContentMode() : -1)
+                        + "; originalUserAgent=" + originalUserAgent
+                        + "; effectiveUserAgent=" + settings.getUserAgentString() + "; layerType=" + webView.getLayerType() + "; z=" + (Build.VERSION.SDK_INT >= 21 ? webView.getZ() : 0f));
+            } catch (Throwable error) {
+                TrailerDiagnostics.error(context, "Could not configure embedded YouTube WebView", error);
+            }
+            return;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                configureEmbeddedWebViews(group.getChildAt(i), context);
+            }
+        }
+    }
+
+    private static boolean isAmazonFireOS() {
+        String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(java.util.Locale.ROOT);
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        String model = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
+        return brand.contains("amazon") || manufacturer.contains("amazon")
+                || model.contains("aft") || model.contains("fire tv") || model.contains("firestick");
+    }
+
     private void initializePlayer() {
-        if (released || playerReady || !isTelevision()) return;
+        if (released || playerReady || playerInitializationStarted || !isTelevision()) return;
+        playerInitializationStarted = true;
         try {
             IFramePlayerOptions options = new IFramePlayerOptions.Builder()
-                    .controls(0).autoplay(0).rel(0).ivLoadPolicy(3).fullscreen(0).build();
+                    .controls(0).autoplay(0).rel(0).ivLoadPolicy(3).fullscreen(0)
+                    .origin("https://www.youtube-nocookie.com").build();
             playerView.initialize(new AbstractYouTubePlayerListener() {
                 @Override public void onReady(YouTubePlayer readyPlayer) {
                     if (released) return;
+                    // Fire OS may create the library-owned WebView only during initialize().
+                    // Reapply Amazon WebView compatibility settings once the IFrame is ready.
+                    configureEmbeddedWebViews(playerView, getContext());
                     player = readyPlayer;
                     playerReady = true;
                     TrailerDiagnostics.log(getContext(), "android-youtube-player IFrame ready");
@@ -143,15 +238,17 @@ public final class TrailerBannerView extends FrameLayout {
                 @Override public void onStateChange(YouTubePlayer readyPlayer,
                                                     PlayerConstants.PlayerState state) {
                     TrailerDiagnostics.log(getContext(), "android-youtube-player state=" + String.valueOf(state));
+                    if (state == PlayerConstants.PlayerState.ENDED) {
+                        fadeOutEndedTrailer();
+                    }
                 }
                 @Override public void onError(YouTubePlayer readyPlayer,
                                               PlayerConstants.PlayerError error) {
                     TrailerDiagnostics.log(getContext(), "android-youtube-player error=" + String.valueOf(error));
                 }
             }, false, options);
-            // Preserve the library's specialized WebChromeClient; set only the WebView surface.
-            applyBlackWebViewBackground(playerView);
         } catch (Throwable error) {
+            playerInitializationStarted = false;
             TrailerDiagnostics.error(getContext(), "Could not initialize android-youtube-player", error);
             Log.e("NexTvTrailer", "Could not initialize android-youtube-player", error);
         }
@@ -180,9 +277,12 @@ public final class TrailerBannerView extends FrameLayout {
         if (player != null) try { player.pause(); } catch (Throwable ignored) {}
         if (resolution != null) resolution.cancel(true);
         resolution = null;
-        autoplayAt = System.currentTimeMillis() + 5000L;
+        autoplayAt = 0L;
+        viewport.animate().cancel();
+        viewport.setAlpha(0f);
+        viewport.setTranslationY(0f);
         viewport.setVisibility(View.INVISIBLE);
-        TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving English TMDB trailer before creating player; key=" + nextKey);
+        TrailerDiagnostics.log(getContext(), "Hero artwork remains visible; resolving TMDB trailer with language fallbacks before creating player; key=" + nextKey);
 
         if (!isTelevision()) {
             TrailerDiagnostics.log(getContext(), "Mobile device: YouTube trailer autoplay disabled");
@@ -191,7 +291,9 @@ public final class TrailerBannerView extends FrameLayout {
         resolution = resolverWorker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    String selected = model == null ? null : TmdbTrailerResolver.resolve(model);
+                    String selected = model == null ? null : normalizeYouTubeId(TmdbTrailerResolver.resolve(model));
+                    // Use the model's existing YouTube key only when TMDB has no valid trailer.
+                    if (selected == null) selected = normalizeYouTubeId(fallbackId);
                     if (Thread.currentThread().isInterrupted()) return;
                     final String resolved = selected;
                     main.post(new Runnable() {
@@ -200,21 +302,17 @@ public final class TrailerBannerView extends FrameLayout {
                             if (resolved == null || resolved.length() == 0) {
                                 videoId = null;
                                 viewport.setVisibility(View.INVISIBLE);
-                                TrailerDiagnostics.log(getContext(), "No English YouTube trailer: player was not initialized; original banner remains visible");
+                                TrailerDiagnostics.log(getContext(), "No YouTube Trailer/Teaser found after TMDB fallbacks; original banner remains visible");
                                 return;
                             }
                             videoId = resolved;
-                            TrailerDiagnostics.log(getContext(), "English TMDB trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
-                            long remaining = Math.max(0L, autoplayAt - System.currentTimeMillis());
+                            TrailerDiagnostics.log(getContext(), "TMDB YouTube trailer selected; player initialization delayed until 5-second hero hold expires; ID=" + resolved);
                             if (playerReady && player != null) {
                                 cueSelectedVideo(resolved, token);
                             } else {
-                                main.postDelayed(new Runnable() {
-                                    @Override public void run() {
-                                        if (released || token != generation || videoId == null) return;
-                                        initializePlayer();
-                                    }
-                                }, remaining);
+                                // Initialize immediately, but keep the video cued and silent.
+                                // The five-second hold starts only after cueVideo is issued.
+                                initializePlayer();
                             }
                         }
                     });
@@ -236,30 +334,74 @@ public final class TrailerBannerView extends FrameLayout {
     private void cueSelectedVideo(final String id, final int token) {
         if (released || token != generation || id == null || player == null || !playerReady) return;
         try {
+            // cueVideo prepares the selected trailer without starting audio/video.
+            player.pause();
+            viewport.animate().cancel();
+            viewport.setAlpha(0f);
+            viewport.setTranslationY(0f);
+            viewport.setVisibility(View.INVISIBLE);
             player.cueVideo(id, 0f);
-            TrailerDiagnostics.log(getContext(), "YouTubePlayerView cued video ID=" + id);
+            autoplayAt = System.currentTimeMillis() + 5000L;
+            TrailerDiagnostics.log(getContext(), "YouTubePlayerView cueVideo prepared silently; 5-second hold started; ID=" + id);
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "YouTubePlayerView cueVideo failed", error);
             return;
         }
         if (!isTelevision()) return;
-        long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
         main.removeCallbacks(autoplay);
-        main.postDelayed(autoplay, delay);
+        main.postDelayed(autoplay, 5000L);
     }
 
-    private static void applyBlackWebViewBackground(View root) {
-        if (root instanceof WebView) {
-            ((WebView) root).setBackgroundColor(Color.BLACK);
-            root.setBackgroundColor(Color.BLACK);
-            return;
-        }
-        if (root instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) root;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                applyBlackWebViewBackground(group.getChildAt(i));
+    private void fadeOutEndedTrailer() {
+        if (released) return;
+        main.removeCallbacks(autoplay);
+        playbackStarted = false;
+        TrailerDiagnostics.log(getContext(), "Trailer ended; fading player out to original hero artwork");
+        viewport.animate().cancel();
+        viewport.animate()
+                .alpha(0f)
+                .translationY(14f)
+                .setDuration(700L)
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        if (released) return;
+                        viewport.setVisibility(View.INVISIBLE);
+                        viewport.setTranslationY(0f);
+                        viewport.setAlpha(0f);
+                        try { if (player != null) player.pause(); } catch (Throwable ignored) {}
+                        TrailerDiagnostics.log(getContext(), "Trailer end fade completed; original hero artwork restored");
+                    }
+                })
+                .start();
+    }
+
+    /** Accept a raw YouTube key or standard YouTube URL; reject other values. */
+    private static String normalizeYouTubeId(String value) {
+        if (value == null) return null;
+        String candidate = value.trim();
+        if (candidate.matches("[A-Za-z0-9_-]{11}")) return candidate;
+        try {
+            Uri uri = Uri.parse(candidate);
+            String host = uri.getHost();
+            if (host == null) return null;
+            host = host.toLowerCase(java.util.Locale.ROOT);
+            if ("youtu.be".equals(host) || "www.youtu.be".equals(host)) {
+                String path = uri.getLastPathSegment();
+                return path != null && path.matches("[A-Za-z0-9_-]{11}") ? path : null;
             }
-        }
+            boolean youtubeHost = "youtube.com".equals(host) || host.endsWith(".youtube.com")
+                    || "youtube-nocookie.com".equals(host) || host.endsWith(".youtube-nocookie.com");
+            if (youtubeHost) {
+                String id = uri.getQueryParameter("v");
+                if (id == null) {
+                    java.util.List<String> segments = uri.getPathSegments();
+                    if (segments.size() >= 2 && ("embed".equals(segments.get(0))
+                            || "shorts".equals(segments.get(0)) || "live".equals(segments.get(0)))) id = segments.get(1);
+                }
+                return id != null && id.matches("[A-Za-z0-9_-]{11}") ? id : null;
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 
     private boolean isTelevision() {
@@ -274,32 +416,33 @@ public final class TrailerBannerView extends FrameLayout {
         return model.contains("fire") || brand.contains("amazon");
     }
 
-    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width > 0 && height > 0) {
-            playerView.setPivotX(width / 2f);
-            playerView.setPivotY(height / 2f);
-            playerView.setScaleX(1.0f);
-            playerView.setScaleY(1.0f);
-            viewport.updateMask(width, height);
-            TrailerDiagnostics.log(getContext(), "Library player clipped to original poster slot " + width + "x" + height);
-        }
+    /**
+     * Keep the WebView-backed player at the exact AndroidView bounds.
+     *
+     * The previous implementation applied a DST_IN alpha mask from a hardware
+     * layer and manually re-laid out the viewport. WebView video can be composed
+     * in a separate surface on Fire OS, which bypasses parent Canvas masking and
+     * can leave a detached-looking video rectangle. This diagnostic build removes
+     * that extra compositing/layout path so the player uses the native full slot.
+     */
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        TrailerDiagnostics.log(getContext(), "Native WebView viewport measured; slot="
+                + getMeasuredWidth() + "x" + getMeasuredHeight()
+                + "; masking=disabled; childLayout=match-parent");
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (player != null && playerReady && videoId != null && isTelevision()) {
-            // A Compose detach/attach is not a new trailer selection. Do not cue
-            // the same video again: cueVideo resets playback and can create an
-            // endless buffering/restart loop when AndroidView is reattached.
+        if (player != null && videoId != null && isTelevision()) {
             playbackStarted = false;
             autoplayAt = System.currentTimeMillis() + 5000L;
-            main.removeCallbacks(autoplay);
-            main.postDelayed(autoplay, 5000L);
-            TrailerDiagnostics.log(getContext(),
-                    "Hero view reattached; resuming existing YouTube item without cueVideo");
-        } else if (contentKey != null && isTelevision() && videoId == null
-                && (resolution == null || resolution.isCancelled() || resolution.isDone())) {
+            cueSelectedVideo(videoId, generation);
+        } else if (contentKey != null && isTelevision() && videoId == null) {
             Object currentModel = contentModel;
             String currentFallback = fallbackVideoId;
             contentKey = null;
@@ -314,7 +457,7 @@ public final class TrailerBannerView extends FrameLayout {
         if (resolution != null) resolution.cancel(true);
         resolution = null;
         try { if (player != null) player.pause(); } catch (Throwable ignored) {}
-        TrailerDiagnostics.log(getContext(), "Library player detached; playback paused without resetting current video");
+        TrailerDiagnostics.log(getContext(), "Library player detached; playback paused");
         super.onDetachedFromWindow();
     }
 
@@ -331,40 +474,14 @@ public final class TrailerBannerView extends FrameLayout {
         player = null;
     }
 
-    /** Alpha-mask fades return the zoomed player to the original Coil artwork. */
+    /** Plain clipping viewport: no Canvas alpha mask over the WebView surface. */
     private static final class MaskedViewport extends FrameLayout {
-        private final Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private Shader maskShader;
-
         MaskedViewport(Context context) {
             super(context);
-            setWillNotDraw(false);
-            setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        }
-
-        void updateMask(int width, int height) {
-            Shader left = new LinearGradient(0f, 0f, Math.max(1f, width * 0.28f), 0f,
-                    0x00000000, 0xffffffff, Shader.TileMode.CLAMP);
-            Shader bottom = new LinearGradient(0f, height * 0.65f, 0f, height,
-                    0xffffffff, 0x00000000, Shader.TileMode.CLAMP);
-            maskShader = new ComposeShader(left, bottom, PorterDuff.Mode.MULTIPLY);
-            invalidate();
-        }
-
-        @Override protected void dispatchDraw(Canvas canvas) {
-            int width = getWidth();
-            int height = getHeight();
-            if (width <= 0 || height <= 0 || maskShader == null) {
-                super.dispatchDraw(canvas);
-                return;
-            }
-            int save = canvas.saveLayer(0f, 0f, width, height, null);
-            super.dispatchDraw(canvas);
-            maskPaint.setShader(maskShader);
-            canvas.drawRect(0f, 0f, width, height, maskPaint);
-            maskPaint.setShader(null);
-            canvas.restoreToCount(save);
+            setClipChildren(true);
+            setClipToPadding(true);
+            setLayerType(View.LAYER_TYPE_NONE, null);
         }
     }
 }
+
