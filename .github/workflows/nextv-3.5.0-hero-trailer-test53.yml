@@ -69,40 +69,31 @@ jobs:
           print("CSS BACKGROUND REFERENCES:", re.findall(rb".{0,80}background.{0,100}", data, flags=re.I)[:20])
           PY
 
-      - name: Keep page transparent and set black only behind the iframe
+      - name: Keep test 51 HTML unchanged and set black only on the iframe
         run: |
           set -euo pipefail
           python3 - "$RUNNER_TEMP/ayp_youtube_player.html" <<'PY'
           from pathlib import Path
-          import re, sys
+          import sys
           path = Path(sys.argv[1])
           html = path.read_text(encoding="utf-8")
           if 'id="nextv-iframe-black-only"' in html:
               raise SystemExit("Patch marker already exists")
-          # The test 51 resource currently paints html/body black. Make only that
-          # outer document background transparent so it cannot cover the poster.
-          pattern = r'(html,\\s*body\\s*\\{[^}]*?)background-color:\\s*#000000\\s*;'
-          html, count = re.subn(pattern, r'\\1background-color: transparent;', html, count=1, flags=re.I|re.S)
-          if count != 1:
-              raise SystemExit("Could not locate the original html/body background declaration")
           marker = '</head>'
           if marker not in html:
               raise SystemExit("HTML head terminator not found")
           style = (
-              '\\n  <style id="nextv-iframe-black-only">'
-              '#youTubePlayerDOM { background: transparent !important; }'
+              '\n  <style id="nextv-iframe-black-only">'
               '#youTubePlayerDOM iframe { background-color: #000000 !important; background: #000000 !important; }'
-              '</style>\\n'
+              '</style>\n'
           )
           html = html.replace(marker, style + marker, 1)
-          if not re.search(r'html,\\s*body\\s*\\{[^}]*background-color:\\s*transparent\\s*;', html, flags=re.I|re.S):
-              raise SystemExit("Outer document is not transparent after patch")
           if '#youTubePlayerDOM iframe { background-color: #000000 !important;' not in html:
               raise SystemExit("Iframe-only black background rule missing")
           if 'opacity:' in style or 'filter:' in style or 'mix-blend-mode:' in style:
               raise SystemExit("Forbidden overlay/opacity rule detected")
           path.write_text(html, encoding="utf-8")
-          print("Verified: html/body and player host remain transparent; only the iframe element background is black.")
+          print("Verified: test 51 HTML/body/player host unchanged; only iframe background set to black.")
           PY
 
       - name: Repack exact test 51 APK, align, sign and verify test 53
@@ -154,8 +145,6 @@ jobs:
               html = z.read("res/raw/ayp_youtube_player.html").decode("utf-8")
               if 'id="nextv-iframe-black-only"' not in html:
                   raise SystemExit("Final APK iframe patch marker missing")
-              if not re.search(r'html,\\s*body\\s*\\{[^}]*background-color:\\s*transparent\\s*;', html, flags=re.I|re.S):
-                  raise SystemExit("Final APK outer HTML/body is not transparent")
               if '#youTubePlayerDOM iframe { background-color: #000000 !important;' not in html:
                   raise SystemExit("Final APK iframe background is not black")
           print("Final APK verified: transparent page, black iframe background, no overlay CSS.")
@@ -181,7 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-53"
-          notes="Based directly on the published NexTv 3.5.0 test 51 APK (SHA-256 pinned in workflow). The only source modification is an opaque black background on the YouTube IFrame element. The HTML page/body and all Android containers remain transparent. No trailer classes, DEX files, timing, visibility logic, poster, clearlogo, synopsis, or banner geometry are replaced."
+          notes="Based directly on the published NexTv 3.5.0 test 51 APK (SHA-256 pinned in workflow). The only source modification is an opaque black background on the YouTube IFrame element. The original test 51 HTML, body and Android containers are unchanged. No trailer classes, DEX files, timing, visibility logic, poster, clearlogo, synopsis, or banner geometry are replaced."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 53 - iframe background only" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk.sha256" --clobber
