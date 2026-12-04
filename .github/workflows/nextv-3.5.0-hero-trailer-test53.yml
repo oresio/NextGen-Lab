@@ -49,7 +49,7 @@ jobs:
       - name: Decode test 51 and confirm its trailer integration is present
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test51.apk" -o "$RUNNER_TEMP/decoded"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f -s "$RUNNER_TEMP/test51.apk" -o "$RUNNER_TEMP/decoded"
           test -s "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
           unzip -l "$RUNNER_TEMP/test51.apk" | grep -Eq 'classes[0-9]*\.dex'
           dex_count="$(find "$RUNNER_TEMP/decoded" -maxdepth 1 -type f -name 'classes*.dex' | wc -l)"
