@@ -400,3 +400,4 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 }
+
