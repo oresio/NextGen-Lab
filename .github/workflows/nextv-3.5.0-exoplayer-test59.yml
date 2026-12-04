@@ -67,7 +67,7 @@ jobs:
           if not list(target.glob("*.jar")):
               raise SystemExit("No Media3 runtime jars resolved")
           PY
-          test -f "$RUNNER_TEMP/media3-artifacts/media3-exoplayer-1.6.1.aar"
+          test -f "$RUNNER_TEMP/media3-artifacts/media3-exoplayer-1.11.1.aar"
 
       - name: Compile ExoPlayer trailer runtime
         run: |
