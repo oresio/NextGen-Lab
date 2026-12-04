@@ -4,7 +4,7 @@ name: NexTv 3.5.0 - test 38 trailer player and TMDB
 on:
   push:
     branches:
-      - nextv-3.5.0-test38-player-tmdb-url
+      - nextv-3.5.0-test37-player-tmdb-url
     paths:
       - '.github/workflows/nextv-3.5.0-test37-build.yml'
       - 'tools/nextv350-patches/src/app/nextv/trailer/**'
@@ -103,6 +103,8 @@ jobs:
           done
           grep -q 'append_to_response=videos' tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java
           grep -q 'ratio=1440:705' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
+          grep -q 'include_video_language' tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java
+          grep -q 'pt-PT,pt-BR,en,null' tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java
           echo "Updated app bridge smali; retained original YouTube library DEX and resources from test36."
 
       - name: Rebuild, sign and verify test 38
@@ -116,13 +118,13 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_teste_38_unsigned.apk"
-          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_37_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_37_aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_37_aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_teste_38_unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_38_aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_38_aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk.sha256"
 
       - name: Upload test38 to Cloudflare R2
         env:
@@ -133,8 +135,8 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_37.apk --endpoint-url "$endpoint" --region auto --only-show-errors
-          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk.sha256" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_37.apk.sha256 --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_38.apk --endpoint-url "$endpoint" --region auto --only-show-errors
+          aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk.sha256" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_38.apk.sha256 --endpoint-url "$endpoint" --region auto --only-show-errors
 
       - name: Publish test38 release
         env:
@@ -145,7 +147,7 @@ jobs:
           notes="Build 38 based on test 36. Trailer player viewport enforced at 1440:705 top-right, with TMDB append_to_response=videos URL. Build based on test36. Existing android-youtube-player classes and resources are preserved from test 36; no Compose Box path."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 38" --notes "$notes"
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk.sha256" --clobber
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk.sha256" --title "NexTv 3.5.0 teste 37" --notes "$notes"
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_38.apk.sha256" --title "NexTv 3.5.0 teste 38" --notes "$notes"
           fi
