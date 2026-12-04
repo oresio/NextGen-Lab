@@ -1,10 +1,10 @@
-name: NexTv 3.5.0 NewPipe trailer test 64
+name: NexTv 3.5.0 NewPipe trailer test 65
 # NewPipe Extractor 0.26.5 + existing Media3 1.6.1
 
 on:
   push:
     branches:
-      - test/newpipe-trailer-test64
+      - test/newpipe-trailer-test65
   pull_request:
     branches:
       - main
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: test/newpipe-trailer-test64
+          ref: test/newpipe-trailer-test65
 
       - name: Install Android build tools
         run: |
@@ -92,6 +92,17 @@ jobs:
           PY
           test -f "$RUNNER_TEMP/media3-artifacts/media3-exoplayer-1.6.1.aar"
 
+      - name: Patch NewPipe API calls for Android 11
+        run: |
+          set -euo pipefail
+          curl -fsSL https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar -o "$RUNNER_TEMP/asm-9.7.1.jar"
+          mkdir -p "$RUNNER_TEMP/patcher-classes"
+          javac --release 11 -classpath "$RUNNER_TEMP/asm-9.7.1.jar" -d "$RUNNER_TEMP/patcher-classes" tools/nextv350-patches/patch/NewPipeApi30Patcher.java
+          extractor="$(find "$RUNNER_TEMP/newpipe-jars" -maxdepth 1 -iname '*NewPipeExtractor*.jar' -print -quit)"
+          test -n "$extractor"
+          java -cp "$RUNNER_TEMP/patcher-classes:$RUNNER_TEMP/asm-9.7.1.jar" NewPipeApi30Patcher "$extractor"
+          echo "Patched NewPipe Extractor for Android 11: $extractor"
+
       - name: Compile ExoPlayer trailer runtime
         run: |
           set -euo pipefail
@@ -137,7 +148,10 @@ jobs:
                   defined.append(descriptor)
                   if descriptor.startswith("Landroidx/media3/") and not descriptor.startswith("Landroidx/media3/exoplayer/DefaultRenderersFactory"):
                       raise SystemExit(f"Unexpected bundled Media3 class definition in {dex.name}: {descriptor}")
-              print(f"{dex.name}: {len(defined)} class definitions; only the missing DefaultRenderersFactory is bundled from Media3")
+              factory = [name for name in defined if name == "Landroidx/media3/exoplayer/DefaultRenderersFactory;" or name.startswith("Landroidx/media3/exoplayer/DefaultRenderersFactory$")]
+              if not any(name == "Landroidx/media3/exoplayer/DefaultRenderersFactory;" for name in defined):
+                  raise SystemExit(f"Required DefaultRenderersFactory class missing from {dex.name}")
+              print(f"{dex.name}: {len(defined)} class definitions; DefaultRenderersFactory definitions={len(factory)}; no duplicate Media3 classes")
           PY
           python3 - "$RUNNER_TEMP/trailer-dex" "$RUNNER_TEMP" <<'PY'
           import pathlib, shutil, sys
@@ -168,32 +182,32 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/test64-unsigned.apk"
+          cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/test65-unsigned.apk"
           for n in {6..15}; do
-            unzip -l "$RUNNER_TEMP/test64-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/test64-unsigned.apk" "classes${n}.dex" || true
+            unzip -l "$RUNNER_TEMP/test65-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/test65-unsigned.apk" "classes${n}.dex" || true
           done
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test64-unsigned.apk" "${dex_names[@]}")
-          zipalign -f -p 4 "$RUNNER_TEMP/test64-unsigned.apk" "$RUNNER_TEMP/test64-aligned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test65-unsigned.apk" "${dex_names[@]}")
+          zipalign -f -p 4 "$RUNNER_TEMP/test65-unsigned.apk" "$RUNNER_TEMP/test65-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk" "$RUNNER_TEMP/test64-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" "$RUNNER_TEMP/test65-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk.sha256"
 
-      - name: Publish test 64 release
+      - name: Publish test 65 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-64"
+          tag="nextv-3.5.0-teste-65"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk.sha256" --clobber
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_64.apk.sha256" \
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk.sha256" \
               --title "NexTv 3.5.0 teste 64 - NewPipe Extractor 0.26.5 + Media3 1.6.1" \
               --notes "Base binária exata do teste 50. Substitui apenas o runtime do trailer: NewPipe Extractor 0.26.5 obtém streams do YouTube e Media3 1.6.1 reproduz inline. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. NewPipe e dependências próprias são incluídos no DEX, sem duplicar classes Media3."
           fi
