@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,6 +40,26 @@ public final class TrailerBannerView extends FrameLayout {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final FrameLayout viewport;
     private final SurfaceView surface;
+    private boolean surfaceAvailable;
+    private final SurfaceHolder.Callback surfaceCallback = new SurfaceHolder.Callback() {
+        @Override public void surfaceCreated(SurfaceHolder holder) {
+            surfaceAvailable = true;
+            attachVideoSurface();
+        }
+        @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+            surfaceAvailable = true;
+            attachVideoSurface();
+        }
+        @Override public void surfaceDestroyed(SurfaceHolder holder) {
+            surfaceAvailable = false;
+            if (player != null) {
+                try { player.setVideoSurface(null); }
+                catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "ExoPlayer surface clear failed", error);
+                }
+            }
+        }
+    };
     private Future<?> task;
     private Object model;
     private String fallbackId, contentKey, videoId;
@@ -76,6 +98,7 @@ public final class TrailerBannerView extends FrameLayout {
         surface.setZOrderOnTop(false);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        surface.getHolder().addCallback(surfaceCallback);
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         TrailerCompose.registerView(this);
         TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot");
@@ -142,7 +165,10 @@ public final class TrailerBannerView extends FrameLayout {
                 }
             };
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
-            player.setVideoSurfaceView(surface);
+            // The base APK contains an older Media3 Player interface without
+            // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
+            // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
+            attachVideoSurface();
             player.setVolume(1f);
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
             player.addListener(new Player.Listener() {
@@ -170,6 +196,19 @@ public final class TrailerBannerView extends FrameLayout {
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
             releasePlayer();
+        }
+    }
+
+    private void attachVideoSurface() {
+        if (player == null || !surfaceAvailable) return;
+        try {
+            Surface output = surface.getHolder().getSurface();
+            if (output != null && output.isValid()) {
+                player.setVideoSurface(output);
+                TrailerDiagnostics.log(getContext(), "ExoPlayer attached compatible Surface output");
+            }
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "ExoPlayer surface attach failed", error);
         }
     }
 
@@ -265,7 +304,7 @@ public final class TrailerBannerView extends FrameLayout {
 
     private void releasePlayer() {
         if (player != null) {
-            try { player.clearVideoSurfaceView(surface); } catch (Throwable ignored) {}
+            try { player.setVideoSurface(null); } catch (Throwable ignored) {}
             try { player.release(); } catch (Throwable error) {
                 TrailerDiagnostics.error(getContext(), "ExoPlayer release failed", error);
             }
