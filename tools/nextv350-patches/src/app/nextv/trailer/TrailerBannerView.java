@@ -19,6 +19,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 import androidx.lifecycle.LifecycleOwner;
@@ -148,6 +149,8 @@ public final class TrailerBannerView extends FrameLayout {
                     TrailerDiagnostics.log(getContext(), "android-youtube-player error=" + String.valueOf(error));
                 }
             }, false, options);
+            // Preserve the library's specialized WebChromeClient; set only the WebView surface.
+            applyBlackWebViewBackground(playerView);
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "Could not initialize android-youtube-player", error);
             Log.e("NexTvTrailer", "Could not initialize android-youtube-player", error);
@@ -243,6 +246,20 @@ public final class TrailerBannerView extends FrameLayout {
         long delay = Math.max(0L, autoplayAt - System.currentTimeMillis());
         main.removeCallbacks(autoplay);
         main.postDelayed(autoplay, delay);
+    }
+
+    private static void applyBlackWebViewBackground(View root) {
+        if (root instanceof WebView) {
+            ((WebView) root).setBackgroundColor(Color.BLACK);
+            root.setBackgroundColor(Color.BLACK);
+            return;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                applyBlackWebViewBackground(group.getChildAt(i));
+            }
+        }
     }
 
     private boolean isTelevision() {
