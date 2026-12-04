@@ -6,6 +6,7 @@ on:
       - nextv-3.5.0-test37-player-tmdb-url
     paths:
       - '.github/workflows/nextv-3.5.0-test37-build.yml'
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
   workflow_dispatch:
 
 permissions:
