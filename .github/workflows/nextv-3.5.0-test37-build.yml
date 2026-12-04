@@ -64,7 +64,6 @@ jobs:
           curl -fL --retry 3 https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common/2.6.0/lifecycle-common-2.6.0.jar -o "$RUNNER_TEMP/ayp/lifecycle-common.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/1.8.0/kotlin-stdlib-1.8.0.jar -o "$RUNNER_TEMP/ayp/kotlin-stdlib.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-jdk8/1.8.0/kotlin-stdlib-jdk8.jar -o "$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar"
-          curl -fL --retry 3 https://repo.maven.apache.org/maven2/androidx/annotation/annotation/1.6.0/annotation-1.6.0.jar -o "$RUNNER_TEMP/ayp/annotation.jar"
           unzip -q "$RUNNER_TEMP/ayp/core.aar" -d "$RUNNER_TEMP/ayp/extracted"
           cp "$RUNNER_TEMP/ayp/extracted/classes.jar" "$RUNNER_TEMP/compile-api/youtube.jar"
           python3 - <<'PY'
@@ -81,7 +80,7 @@ jobs:
                   "package com.pierfrancescosoffritti.androidyoutubeplayer; public final class "+cls+
                   " { public static final int "+name+" = "+value+"; }")
           PY
-          CP="$RUNNER_TEMP/compile-api:$RUNNER_TEMP/compile-api/youtube.jar:$RUNNER_TEMP/ayp/lifecycle-common.jar:$RUNNER_TEMP/ayp/kotlin-stdlib.jar:$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar:$RUNNER_TEMP/ayp/annotation.jar"
+          CP="$RUNNER_TEMP/compile-api:$RUNNER_TEMP/compile-api/youtube.jar:$RUNNER_TEMP/ayp/lifecycle-common.jar:$RUNNER_TEMP/ayp/kotlin-stdlib.jar:$RUNNER_TEMP/ayp/kotlin-stdlib-jdk8.jar"
           javac -source 8 -target 8 -bootclasspath "$ANDROID_HOME/platforms/android-35/android.jar" -classpath "$CP" -d "$RUNNER_TEMP/classes" \
             "$RUNNER_TEMP/compile-api/R\$layout.java" "$RUNNER_TEMP/compile-api/R\$raw.java" \
             tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java \
