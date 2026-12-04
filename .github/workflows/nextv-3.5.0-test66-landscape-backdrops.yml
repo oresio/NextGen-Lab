@@ -50,3 +50,15 @@ jobs:
           rg -n -i -C 2 'backdrop_path|poster_path|iso_639_1|images/backdrops|clearlogo' "$RUNNER_TEMP/jadx/sources" | head -350 || true
           echo "=== RELATED RESOURCE REFERENCES ==="
           rg -n -i 'backdrop|landscape|horizontal|tmdb|themoviedb' "$RUNNER_TEMP/decoded/res" | head -200 || true
+          echo "=== ALL BACKDROP / IMAGE CONSUMERS ==="
+          rg -n -C 3 'getBackdrops\(|getImages\(|TmdbImages|iso_639_1|include_image_language' "$RUNNER_TEMP/jadx/sources" | head -1400 || true
+          echo "=== MOVIE SERVICE METHODS ==="
+          sed -n '300,390p' "$RUNNER_TEMP/jadx/sources/ge/t.java" || true
+          echo "=== SERIES SERVICE METHODS A ==="
+          sed -n '100,180p' "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
+          echo "=== SERIES SERVICE METHODS B ==="
+          sed -n '420,490p' "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
+          echo "=== BACKDROP SELECTOR ==="
+          sed -n '1,260p' "$RUNNER_TEMP/jadx/sources/ge/L.java" || true
+          echo "=== SMALI IMAGE LANGUAGE PARAMETER CALLS ==="
+          rg -n -C 8 'include_image_language' "$RUNNER_TEMP/decoded/smali"* | head -600 || true
