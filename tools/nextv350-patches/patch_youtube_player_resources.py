@@ -93,6 +93,46 @@ html = html.replace(
     "  </style>\n"
     "  <body>\n    <div id=\"youTubePlayerDOM\"></div>"
 )
+# Best-effort IFrame chrome workaround used by android-youtube-player users.
+# The inner YouTube frame is cross-origin on some WebView builds; failures are
+# intentionally swallowed and native playback is never interrupted.
+hide_chrome = r"""
+<script>
+(function () {
+  function hideEmbeddedChrome() {
+    try {
+      var frame = document.querySelector("#youTubePlayerDOM iframe");
+      if (!frame) return;
+      var doc = frame.contentDocument;
+      if (!doc) return;
+      var selectors = [
+        ".ytp-chrome-top",
+        ".ytp-chrome-bottom",
+        ".ytp-pause-overlay-container",
+        ".ytp-pause-overlay",
+        ".ytp-endscreen-content",
+        ".ytp-cards-teaser",
+        ".ytp-ce-element",
+        ".ytp-gradient-top",
+        ".ytp-gradient-bottom"
+      ];
+      selectors.forEach(function (selector) {
+        var nodes = doc.querySelectorAll(selector);
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].style.setProperty("display", "none", "important");
+          nodes[i].style.setProperty("visibility", "hidden", "important");
+          nodes[i].style.setProperty("opacity", "0", "important");
+        }
+      });
+    } catch (ignored) {}
+  }
+  window.addEventListener("load", hideEmbeddedChrome);
+  setInterval(hideEmbeddedChrome, 250);
+})();
+</script>
+"""
+if "</body>" in html and "hideEmbeddedChrome" not in html:
+    html = html.replace("</body>", hide_chrome + "\\n</body>")
 (raw_dir / "ayp_youtube_player.html").write_text(html, encoding="utf-8")
 
 layout_dir = res / "layout"
