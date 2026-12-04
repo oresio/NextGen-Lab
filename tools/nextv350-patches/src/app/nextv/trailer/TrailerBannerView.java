@@ -20,6 +20,9 @@ import android.util.Log;
 import android.view.View;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 import androidx.lifecycle.LifecycleOwner;
@@ -50,6 +53,7 @@ public final class TrailerBannerView extends FrameLayout {
     private YouTubePlayer player;
     private int generation;
     private boolean playerReady;
+    private boolean playerInitializationStarted;
     private boolean released;
     private long autoplayAt;
     private boolean playbackStarted;
@@ -91,6 +95,8 @@ public final class TrailerBannerView extends FrameLayout {
                 com.pierfrancescosoffritti.androidyoutubeplayer.R$layout.nextv_youtube_player,
                 viewport, false);
         playerView.setEnableAutomaticInitialization(false);
+        playerView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        configureEmbeddedWebViews(playerView, context);
         playerView.setBackgroundColor(Color.TRANSPARENT);
         playerView.setFocusable(false);
         playerView.setFocusableInTouchMode(false);
@@ -129,8 +135,50 @@ public final class TrailerBannerView extends FrameLayout {
         return null;
     }
 
+    private static void configureEmbeddedWebViews(View root, Context context) {
+        if (root instanceof WebView) {
+            WebView webView = (WebView) root;
+            try {
+                WebSettings settings = webView.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setMediaPlaybackRequiresUserGesture(false);
+                webView.setFocusable(false);
+                webView.setFocusableInTouchMode(false);
+                webView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+
+                CookieManager cookies = CookieManager.getInstance();
+                cookies.setAcceptCookie(true);
+                boolean thirdPartyCookies = false;
+                if (Build.VERSION.SDK_INT >= 21) {
+                    cookies.setAcceptThirdPartyCookies(webView, true);
+                    thirdPartyCookies = cookies.acceptThirdPartyCookies(webView);
+                }
+                String provider = "not-reported";
+                if (Build.VERSION.SDK_INT >= 26) {
+                    android.content.pm.PackageInfo info = WebView.getCurrentWebViewPackage();
+                    if (info != null) provider = info.packageName + " " + info.versionName;
+                }
+                TrailerDiagnostics.log(context, "YouTube embedded WebView configured; provider=" + provider
+                        + "; DOMStorage=" + settings.getDomStorageEnabled()
+                        + "; thirdPartyCookies=" + thirdPartyCookies
+                        + "; userAgent=" + settings.getUserAgentString());
+            } catch (Throwable error) {
+                TrailerDiagnostics.error(context, "Could not configure embedded YouTube WebView", error);
+            }
+            return;
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                configureEmbeddedWebViews(group.getChildAt(i), context);
+            }
+        }
+    }
+
     private void initializePlayer() {
-        if (released || playerReady || !isTelevision()) return;
+        if (released || playerReady || playerInitializationStarted || !isTelevision()) return;
+        playerInitializationStarted = true;
         try {
             IFramePlayerOptions options = new IFramePlayerOptions.Builder()
                     .controls(0).autoplay(1).rel(0).ivLoadPolicy(3).fullscreen(0)
@@ -153,6 +201,7 @@ public final class TrailerBannerView extends FrameLayout {
                 }
             }, false, options);
         } catch (Throwable error) {
+            playerInitializationStarted = false;
             TrailerDiagnostics.error(getContext(), "Could not initialize android-youtube-player", error);
             Log.e("NexTvTrailer", "Could not initialize android-youtube-player", error);
         }
@@ -261,11 +310,13 @@ public final class TrailerBannerView extends FrameLayout {
             String host = uri.getHost();
             if (host == null) return null;
             host = host.toLowerCase(java.util.Locale.ROOT);
-            if ("youtu.be".equals(host)) {
+            if ("youtu.be".equals(host) || "www.youtu.be".equals(host)) {
                 String path = uri.getLastPathSegment();
                 return path != null && path.matches("[A-Za-z0-9_-]{11}") ? path : null;
             }
-            if (host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+            boolean youtubeHost = "youtube.com".equals(host) || host.endsWith(".youtube.com")
+                    || "youtube-nocookie.com".equals(host) || host.endsWith(".youtube-nocookie.com");
+            if (youtubeHost) {
                 String id = uri.getQueryParameter("v");
                 if (id == null) {
                     java.util.List<String> segments = uri.getPathSegments();
