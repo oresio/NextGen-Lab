@@ -167,6 +167,8 @@ public final class TrailerBannerView extends FrameLayout {
                 }
                 // Force hardware composition for the video surface on Fire OS.
                 webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                // Opaque native WebView surface for Fire OS video-plane composition.
+                webView.setBackgroundColor(Color.BLACK);
                 if (Build.VERSION.SDK_INT >= 21) {
                     webView.setElevation(14f);
                     webView.setTranslationZ(14f);
