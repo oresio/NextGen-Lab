@@ -91,6 +91,14 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setBackgroundColor(Color.TRANSPARENT);
         viewport.setClipChildren(true);
         viewport.setClipToPadding(true);
+        // Keep the WebView/video composition above the original Coil poster.
+        // On Fire OS the YouTube video plane can otherwise remain behind the
+        // Compose poster while captions and iframe chrome remain visible.
+        if (Build.VERSION.SDK_INT >= 21) {
+            viewport.setElevation(12f);
+            viewport.setTranslationZ(12f);
+        }
+        viewport.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         addView(viewport, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
@@ -101,6 +109,11 @@ public final class TrailerBannerView extends FrameLayout {
         playerView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         configureEmbeddedWebViews(playerView, context);
         playerView.setBackgroundColor(Color.TRANSPARENT);
+        playerView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (Build.VERSION.SDK_INT >= 21) {
+            playerView.setElevation(13f);
+            playerView.setTranslationZ(13f);
+        }
         playerView.setFocusable(false);
         playerView.setFocusableInTouchMode(false);
         playerView.setClickable(false);
@@ -152,6 +165,12 @@ public final class TrailerBannerView extends FrameLayout {
                     // different device/browser can cause YouTube playback rejection.
                     settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 }
+                // Force hardware composition for the video surface on Fire OS.
+                webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                if (Build.VERSION.SDK_INT >= 21) {
+                    webView.setElevation(14f);
+                    webView.setTranslationZ(14f);
+                }
                 webView.setFocusable(false);
                 webView.setFocusableInTouchMode(false);
                 webView.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
@@ -174,7 +193,7 @@ public final class TrailerBannerView extends FrameLayout {
                         + "; thirdPartyCookies=" + thirdPartyCookies
                         + "; mixedContentMode=" + (Build.VERSION.SDK_INT >= 21 ? settings.getMixedContentMode() : -1)
                         + "; originalUserAgent=" + originalUserAgent
-                        + "; effectiveUserAgent=" + settings.getUserAgentString());
+                        + "; effectiveUserAgent=" + settings.getUserAgentString() + "; layerType=" + webView.getLayerType() + "; z=" + (Build.VERSION.SDK_INT >= 21 ? webView.getZ() : 0f));
             } catch (Throwable error) {
                 TrailerDiagnostics.error(context, "Could not configure embedded YouTube WebView", error);
             }
