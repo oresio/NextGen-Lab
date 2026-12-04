@@ -109,7 +109,7 @@ jobs:
           grep -q 'setAcceptThirdPartyCookies' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'setUserAgentString' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'MIXED_CONTENT_ALWAYS_ALLOW' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
-          grep -q 'Apply playback, storage and cookie settings after that WebView exists' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
+          grep -q 'Reapply Amazon WebView compatibility settings once the IFrame is ready' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'playerInitializationStarted' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           echo "Updated app bridge smali; retained original YouTube library DEX and resources from test36."
 
