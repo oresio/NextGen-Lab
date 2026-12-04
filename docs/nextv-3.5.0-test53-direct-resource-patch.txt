@@ -1,0 +1,1 @@
+Run test 53: start from pinned test 51 APK and replace only res/raw/ayp_youtube_player.html directly in the APK ZIP. Preserve all DEX entries byte-for-byte; remove stale META-INF signatures and re-align/re-sign with the existing keystore. No Apktool decode/rebuild.
