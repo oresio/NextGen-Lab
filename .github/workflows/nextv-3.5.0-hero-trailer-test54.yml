@@ -3,7 +3,7 @@ name: NexTv 3.5.0 - test 57 test 50 native viewport + opaque black WebView
 on:
   push:
     paths:
-      - '.github/workflows/nextv-3.5.0-hero-trailer-test57.yml'
+      - '.github/workflows/nextv-3.5.0-hero-trailer-test54.yml'
       - 'tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java'
   workflow_dispatch:
 permissions:
@@ -177,5 +177,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          notes="Based directly on test 50. The original YouTube iframe HTML/background, poster, clearlogo, synopsis and banner layout are preserved. Only classes6.dex is replaced after verifying an identical class-descriptor set. Trailer view reattachment resumes the existing YouTube item without cueVideo(), avoiding playback reset on Compose reattachment. Runtime Fire TV verification remains required."
-          gh release create nextv-3.5.0-teste-57 "$RUNNER_TEMP/NexTv_3.5.0_teste_57.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_57.apk.sha256" --title "NexTv 3.5.0 teste 54 - resume trailer without recuing" --notes "$notes"
+          notes="Based on the exact test 50 APK and source. Restores test 50 native viewport, clipping and hardware-layer/elevation composition with no Canvas alpha mask or manual viewport fitting. The only source change is setting the internal WebView background to opaque black; original iframe HTML, poster, clearlogo, synopsis, Compose layout and DEX 1-5 remain unchanged. Runtime Fire TV verification remains required."
+          gh release create nextv-3.5.0-teste-57 "$RUNNER_TEMP/NexTv_3.5.0_teste_57.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_57.apk.sha256" --title "NexTv 3.5.0 teste 57 - test 50 layout + black WebView" --notes "$notes"
