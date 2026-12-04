@@ -96,8 +96,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/trailer-classes" "$RUNNER_TEMP/trailer-dex"
-          javac -source 11 -target 11 -bootclasspath "$ANDROID_HOME/platforms/android-35/android.jar" \
-            -classpath "$RUNNER_TEMP/compile-jars/*" \
+          javac --release 11 \
+            -classpath "$ANDROID_HOME/platforms/android-35/android.jar:$RUNNER_TEMP/compile-jars/*" \
             -d "$RUNNER_TEMP/trailer-classes" tools/nextv350-patches/src/app/nextv/trailer/*.java
           # Media3 1.6.1 stays in the untouched test 50 APK.
           # DEX NewPipe Extractor and its dependencies, but never duplicate Media3.
