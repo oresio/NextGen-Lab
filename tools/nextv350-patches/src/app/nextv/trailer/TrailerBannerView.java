@@ -53,7 +53,7 @@ public final class TrailerBannerView extends FrameLayout {
         @Override public void surfaceDestroyed(SurfaceHolder holder) {
             surfaceAvailable = false;
             if (player != null) {
-                try { player.setVideoSurface(null); }
+                try { invokeSurfaceOutput(null); }
                 catch (Throwable error) {
                     TrailerDiagnostics.error(getContext(), "ExoPlayer surface clear failed", error);
                 }
@@ -169,7 +169,7 @@ public final class TrailerBannerView extends FrameLayout {
             // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
             // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
             attachVideoSurface();
-            player.setVolume(1f);
+            // Base test 50 Player API has no setVolume(float); ExoPlayer defaults to full volume.
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
             player.addListener(new Player.Listener() {
                 @Override public void onRenderedFirstFrame() {
@@ -204,12 +204,35 @@ public final class TrailerBannerView extends FrameLayout {
         try {
             Surface output = surface.getHolder().getSurface();
             if (output != null && output.isValid()) {
-                player.setVideoSurface(output);
-                TrailerDiagnostics.log(getContext(), "ExoPlayer attached compatible Surface output");
+                if (invokeSurfaceOutput(output)) {
+                    TrailerDiagnostics.log(getContext(), "ExoPlayer attached Surface through compatible runtime API");
+                } else {
+                    TrailerDiagnostics.log(getContext(), "No compatible public Surface output method found on base Media3 runtime");
+                }
             }
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer surface attach failed", error);
         }
+    }
+
+    /** Reflective bridge avoids linking newer Media3 methods absent from stable test 50. */
+    private boolean invokeSurfaceOutput(Surface output) {
+        if (player == null) return false;
+        String[] names = {"setVideoSurface", "setVideoSurfaceHolder", "setVideoSurfaceView"};
+        Class<?>[] signatures = {Surface.class, SurfaceHolder.class, SurfaceView.class};
+        Object[] values = {output, output == null ? null : surface.getHolder(), output == null ? null : surface};
+        for (int i = 0; i < names.length; i++) {
+            try {
+                java.lang.reflect.Method method = player.getClass().getMethod(names[i], signatures[i]);
+                method.invoke(player, values[i]);
+                return true;
+            } catch (NoSuchMethodException ignored) {
+            } catch (Throwable error) {
+                TrailerDiagnostics.error(getContext(), "Reflective " + names[i] + " failed", error);
+                return false;
+            }
+        }
+        return false;
     }
 
     private void extractAndPrepare(final String id, final int token) {
