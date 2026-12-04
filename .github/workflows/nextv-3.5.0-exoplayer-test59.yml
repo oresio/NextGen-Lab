@@ -3,7 +3,7 @@ name: NexTv 3.5.0 ExoPlayer hero test 63
 on:
   push:
     branches:
-      - test/exoplayer-trailer-test59
+      - test/exoplayer-trailer-test63
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: test/exoplayer-trailer-test59
+          ref: test/exoplayer-trailer-test63
 
       - name: Install Android build tools
         run: |
