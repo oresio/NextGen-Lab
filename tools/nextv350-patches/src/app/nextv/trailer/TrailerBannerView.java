@@ -144,13 +144,10 @@ public final class TrailerBannerView extends FrameLayout {
                 settings.setJavaScriptEnabled(true);
                 settings.setDomStorageEnabled(true);
                 settings.setMediaPlaybackRequiresUserGesture(false);
-                if (isAmazonFireOS()) {
-                    // Fire OS 8 uses Amazon System WebView. Present a standard Android TV
-                    // Chromium UA to the embedded YouTube IFrame for compatibility testing.
-                    settings.setUserAgentString("Mozilla/5.0 (Linux; Android 11; SHIELD Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-                    if (Build.VERSION.SDK_INT >= 21) {
-                        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                    }
+                if (isAmazonFireOS() && Build.VERSION.SDK_INT >= 21) {
+                    // Keep the Amazon System WebView's genuine User-Agent. Spoofing a
+                    // different device/browser can cause YouTube playback rejection.
+                    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 }
                 webView.setFocusable(false);
                 webView.setFocusableInTouchMode(false);
