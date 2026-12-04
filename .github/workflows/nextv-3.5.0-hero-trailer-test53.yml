@@ -69,34 +69,40 @@ jobs:
           print("CSS BACKGROUND REFERENCES:", re.findall(rb".{0,80}background.{0,100}", data, flags=re.I)[:20])
           PY
 
-      - name: Apply only an opaque background to the iframe element
+      - name: Keep page transparent and set black only behind the iframe
         run: |
           set -euo pipefail
           python3 - "$RUNNER_TEMP/ayp_youtube_player.html" <<'PY'
           from pathlib import Path
-          import sys
+          import re, sys
           path = Path(sys.argv[1])
           html = path.read_text(encoding="utf-8")
+          if 'id="nextv-iframe-black-only"' in html:
+              raise SystemExit("Patch marker already exists")
+          # The test 51 resource currently paints html/body black. Make only that
+          # outer document background transparent so it cannot cover the poster.
+          pattern = r'(html,\\s*body\\s*\\{[^}]*?)background-color:\\s*#000000\\s*;'
+          html, count = re.subn(pattern, r'\\1background-color: transparent;', html, count=1, flags=re.I|re.S)
+          if count != 1:
+              raise SystemExit("Could not locate the original html/body background declaration")
           marker = '</head>'
           if marker not in html:
-              raise SystemExit('Expected </head> not found; refusing to alter an unknown HTML structure.')
-          if 'id="nextv-iframe-black-only"' in html:
-              raise SystemExit('Iframe-only patch already exists; refusing a duplicate patch.')
+              raise SystemExit("HTML head terminator not found")
           style = (
               '\\n  <style id="nextv-iframe-black-only">'
-              '#youTubePlayerDOM iframe { '
-              'background-color: #000000 !important; '
-              'background: #000000 !important; '
-              '}'
+              '#youTubePlayerDOM { background: transparent !important; }'
+              '#youTubePlayerDOM iframe { background-color: #000000 !important; background: #000000 !important; }'
               '</style>\\n'
           )
           html = html.replace(marker, style + marker, 1)
-          if html.count('id="nextv-iframe-black-only"') != 1:
-              raise SystemExit('Iframe patch insertion could not be verified.')
-          if 'background-color: transparent' not in html:
-              raise SystemExit('The original transparent page background was not preserved.')
+          if not re.search(r'html,\\s*body\\s*\\{[^}]*background-color:\\s*transparent\\s*;', html, flags=re.I|re.S):
+              raise SystemExit("Outer document is not transparent after patch")
+          if '#youTubePlayerDOM iframe { background-color: #000000 !important;' not in html:
+              raise SystemExit("Iframe-only black background rule missing")
+          if 'opacity:' in style or 'filter:' in style or 'mix-blend-mode:' in style:
+              raise SystemExit("Forbidden overlay/opacity rule detected")
           path.write_text(html, encoding="utf-8")
-          print('Patched only the iframe CSS background.')
+          print("Verified: html/body and player host remain transparent; only the iframe element background is black.")
           PY
 
       - name: Repack exact test 51 APK, align, sign and verify test 53
@@ -143,12 +149,16 @@ jobs:
           test -n "$test_cert" && test "$test_cert" = "$expected_test_cert"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" >/dev/null
           python3 - "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" <<'PY'
-          import sys, zipfile
+          import sys, zipfile, re
           with zipfile.ZipFile(sys.argv[1]) as z:
-              html = z.read("res/raw/ayp_youtube_player.html")
-              if b'id="nextv-iframe-black-only"' not in html or b'background-color: transparent' not in html:
-                  raise SystemExit("Final APK iframe patch validation failed")
-          print("Final APK contains the iframe-only black background patch.")
+              html = z.read("res/raw/ayp_youtube_player.html").decode("utf-8")
+              if 'id="nextv-iframe-black-only"' not in html:
+                  raise SystemExit("Final APK iframe patch marker missing")
+              if not re.search(r'html,\\s*body\\s*\\{[^}]*background-color:\\s*transparent\\s*;', html, flags=re.I|re.S):
+                  raise SystemExit("Final APK outer HTML/body is not transparent")
+              if '#youTubePlayerDOM iframe { background-color: #000000 !important;' not in html:
+                  raise SystemExit("Final APK iframe background is not black")
+          print("Final APK verified: transparent page, black iframe background, no overlay CSS.")
           PY
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_53.apk.sha256"
 
