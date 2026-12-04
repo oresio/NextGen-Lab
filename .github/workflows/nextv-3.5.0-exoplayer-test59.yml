@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - test/exoplayer-trailer-test63
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
