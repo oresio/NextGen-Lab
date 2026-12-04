@@ -1,4 +1,4 @@
-name: NexTv 3.5.0 - test 45 trailer player and TMDB
+name: NexTv 3.5.0 - test 46 trailer player and TMDB
 # Retry after correcting the Baksmali util dependency
 
 on:
@@ -120,7 +120,7 @@ jobs:
           grep -q 'playerInitializationStarted' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           echo "Updated app bridge smali; retained original YouTube library DEX and resources from test36."
 
-      - name: Rebuild, sign and verify test 45
+      - name: Rebuild, sign and verify test 46
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -139,7 +139,7 @@ jobs:
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk" >/dev/null
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk.sha256"
 
-      - name: Upload test45 to Cloudflare R2
+      - name: Upload test46 to Cloudflare R2
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -151,16 +151,16 @@ jobs:
           aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_45.apk --endpoint-url "$endpoint" --region auto --only-show-errors
           aws s3 cp "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk.sha256" s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_45.apk.sha256 --endpoint-url "$endpoint" --region auto --only-show-errors
 
-      - name: Publish test45 release
+      - name: Publish test46 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-45"
+          tag="nextv-3.5.0-teste-46"
           notes="Test 45 based on stable test 36. Fixes trailer class packaging by replacing the complete compiled trailer package, including all generated inner classes, as one batch. Keeps the original banner composition and android-youtube-player. Configures the embedded WebView DOM storage, media playback and third-party cookies; records actual WebView provider/User-Agent without spoofing it; prevents duplicate player initialization; resolves trailers through the dedicated TMDB /videos endpoint and validates 11-character YouTube IDs. Banner position still requires on-device confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 45" --notes "$notes"
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 46" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk.sha256" --title "NexTv 3.5.0 teste 45" --notes "$notes"
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_45.apk.sha256" --title "NexTv 3.5.0 teste 46" --notes "$notes"
           fi
