@@ -1,0 +1,1 @@
+Test 53 rebuild trigger: decode the exact pinned test 51 APK with Apktool no-src mode, preserving all original DEX files without baksmali disassembly. The only intended payload edit remains the iframe element CSS background.
