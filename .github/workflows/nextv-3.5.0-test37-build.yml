@@ -66,10 +66,10 @@ jobs:
           unzip -q "$RUNNER_TEMP/ayp/core.aar" -d "$RUNNER_TEMP/ayp/extracted"
           cp "$RUNNER_TEMP/ayp/extracted/classes.jar" "$RUNNER_TEMP/compile-api/youtube.jar"
           python3 - <<'PY'
-          import xml.etree.ElementTree as ET
+          import xml.etree.ElementTree as ET, os
           from pathlib import Path
-          root=Path("$RUNNER_TEMP")
-          public=ET.parse(Path("$RUNNER_TEMP/decoded/res/values/public.xml")).getroot()
+          root=Path(os.environ["RUNNER_TEMP"])
+          public=ET.parse(root/"decoded/res/values/public.xml").getroot()
           ids={(x.get("type"),x.get("name")):x.get("id") for x in public.findall("public")}
           for typ,name in [("layout","nextv_youtube_player"),("raw","ayp_youtube_player")]:
               value=ids.get((typ,name))
