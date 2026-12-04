@@ -104,8 +104,8 @@ jobs:
                       pos += 1
                   pos += 1  # UTF-8 length ULEB128
                   end = data.find(bytes((0,)), pos)
-              if end < 0:
-                  raise SystemExit(f"Unterminated DEX string in {dex.name}")
+                  if end < 0:
+                      raise SystemExit(f"Unterminated DEX string in {dex.name}")
                   strings.append(data[pos:end].decode("utf-8"))
               types = [strings[struct.unpack_from("<I", data, type_off + 4*i)[0]]
                        for i in range(type_count)]
