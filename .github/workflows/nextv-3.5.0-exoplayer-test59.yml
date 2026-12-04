@@ -36,9 +36,11 @@ jobs:
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
 
       - name: Download exact stable test 50 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-teste-50/NexTv_3.5.0_teste_49.apk" -o "$RUNNER_TEMP/base.apk"
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/oresio/NextGen-Lab/releases/assets/832627802" -o "$RUNNER_TEMP/base.apk"
           echo "81bd9e07f6671dc0f7b260148336f434b882d6887d8bae11aac5da958042a2e2  $RUNNER_TEMP/base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
 
