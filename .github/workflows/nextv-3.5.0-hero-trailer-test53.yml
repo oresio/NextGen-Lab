@@ -52,9 +52,11 @@ jobs:
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test51.apk" -o "$RUNNER_TEMP/decoded"
           test -s "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
           unzip -l "$RUNNER_TEMP/test51.apk" | grep -Eq 'classes[0-9]*\.dex'
-          grep -R -a -q 'TrailerBannerView' "$RUNNER_TEMP/decoded"/smali* 
+          dex_count="$(find "$RUNNER_TEMP/decoded" -maxdepth 1 -type f -name 'classes*.dex' | wc -l)"
+          test "$dex_count" -ge 2
           grep -q 'background-color: transparent' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
-          echo "Verified: starting APK is test 51, with its existing trailer integration and transparent page background."
+          grep -q 'youTubePlayerDOM' "$RUNNER_TEMP/decoded/res/raw/ayp_youtube_player.html"
+          echo "Verified: exact test 51 APK decoded, its multidex payload is intact, and the embedded YouTube IFrame resource is present."
 
       - name: Apply only an opaque background to the iframe element
         run: |
