@@ -38,26 +38,20 @@ jobs:
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
 
-      - name: Download and verify test 34 base APK
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
+      - name: Download and verify test 36 base APK
         run: |
           set -euo pipefail
-          endpoint="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp s3://nextgen-lab/sources/nextv/releases/NexTv_3.5.0_teste_34.apk "$RUNNER_TEMP/test34.apk" --endpoint-url "$endpoint" --region auto --only-show-errors
-          unzip -t "$RUNNER_TEMP/test34.apk" >/dev/null
-          base_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/test34.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-teste-36/NexTv_3.5.0_teste_36.apk" -o "$RUNNER_TEMP/test36.apk"
+          unzip -t "$RUNNER_TEMP/test36.apk" >/dev/null
+          base_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/test36.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           expected_test_cert="61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           test "$base_cert" = "$expected_test_cert"
 
-      - name: Decode test 34 and compile only the changed app bridge classes
+      - name: Decode test 36 and compile only the changed app bridge classes
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test34.apk" -o "$RUNNER_TEMP/decoded"
-          # The YouTube implementation and resources remain exactly as shipped in test 34.
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/test36.apk" -o "$RUNNER_TEMP/decoded"
+          # The YouTube implementation and resources remain exactly as shipped in test 36.
           # The AAR is used only as javac's compile-time API; its classes are NOT added to the APK.
           mkdir -p "$RUNNER_TEMP/compile-api" "$RUNNER_TEMP/ayp" "$RUNNER_TEMP/classes" "$RUNNER_TEMP/new-smali"
           curl -fL --retry 3 https://repo.maven.apache.org/maven2/com/pierfrancescosoffritti/androidyoutubeplayer/core/12.1.2/core-12.1.2.aar -o "$RUNNER_TEMP/ayp/core.aar"
@@ -73,7 +67,7 @@ jobs:
           ids={(x.get("type"),x.get("name")):x.get("id") for x in public.findall("public")}
           for typ,name in [("layout","nextv_youtube_player"),("raw","ayp_youtube_player")]:
               value=ids.get((typ,name))
-              if not value: raise SystemExit("Missing existing test34 resource "+typ+"/"+name)
+              if not value: raise SystemExit("Missing existing test36 resource "+typ+"/"+name)
               cls="R$"+typ
               (root/"compile-api"/(cls+".java")).write_text(
                   "package com.pierfrancescosoffritti.androidyoutubeplayer; public final class "+cls+
@@ -90,7 +84,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/new-dex"
           jar cf "$RUNNER_TEMP/bridge-classes.jar" -C "$RUNNER_TEMP/classes" .
           d8 --min-api 28 --lib "$ANDROID_HOME/platforms/android-35/android.jar" --output "$RUNNER_TEMP/new-dex" "$RUNNER_TEMP/bridge-classes.jar"
-          java -jar "$RUNNER_TEMP/baksmali.jar" disassemble "$RUNNER_TEMP/new-dex/classes.dex" -o "$RUNNER_TEMP/new-smali"
+          java -cp "$RUNNER_TEMP/baksmali.jar" org.jf.baksmali.Main disassemble "$RUNNER_TEMP/new-dex/classes.dex" -o "$RUNNER_TEMP/new-smali"
           # Replace only the five app-owned classes in the existing classes6 smali tree.
           target="$RUNNER_TEMP/decoded/smali_classes6/app/nextv/trailer"
           test -d "$target"
@@ -100,9 +94,7 @@ jobs:
           done
           grep -q 'append_to_response=videos' tools/nextv350-patches/src/app/nextv/trailer/TmdbTrailerResolver.java
           grep -q 'poster ratio 1440:705' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
-          if grep -R -q 'heroBox' tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java; then
-            echo "heroBox symbol exists in source but is not called by test34 injection"; fi
-          echo "Updated app bridge smali; retained original YouTube library DEX and resources from test34."
+          echo "Updated app bridge smali; retained original YouTube library DEX and resources from test36."
 
       - name: Rebuild, sign and verify test 37
         env:
@@ -141,7 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-37"
-          notes="Build 37 based on test 34. Only trailer player poster-slot sizing and TMDB append_to_response=videos URL updated. Existing android-youtube-player classes and resources are preserved from test 34; no Compose Box path."
+          notes="Build 37 based on test 36. Only trailer player poster-slot sizing and TMDB append_to_response=videos URL updated. Existing android-youtube-player classes and resources are preserved from test 36; no Compose Box path."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 37" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_37.apk.sha256" --clobber
