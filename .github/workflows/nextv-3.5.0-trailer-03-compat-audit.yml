@@ -53,8 +53,8 @@ jobs:
       - name: Audit original test 50 DEX definitions
         run: |
           set -euo pipefail
-          python3 - "$RUNNER_TEMP/base.apk" <<'PY'
-          import collections, struct, sys, zipfile
+          python3 - "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/base-retained-class-defs.txt" <<'PY'
+          import collections, re, struct, sys, zipfile
 
           def uleb(data, pos):
               result = 0
@@ -87,16 +87,18 @@ jobs:
               for i in range(class_count):
                   type_idx = struct.unpack_from("<I", data, class_off + 32*i)[0]
                   result.append(types[type_idx])
-              return result
+              return result, strings
 
           counts = collections.defaultdict(list)
+          all_strings = set()
           with zipfile.ZipFile(sys.argv[1]) as apk:
               dex_names = sorted((n for n in apk.namelist()
                                   if n.startswith("classes") and n.endswith(".dex")),
                                  key=lambda n: 1 if n == "classes.dex" else int(n[7:-4]))
               print("APK DEX files:", ", ".join(dex_names))
               for dex_name in dex_names:
-                  defs = classes(apk.read(dex_name), dex_name)
+                  defs, dex_strings = classes(apk.read(dex_name), dex_name)
+                  all_strings.update(dex_strings)
                   print(f"{dex_name}: {len(defs)} class definitions")
                   for desc in defs:
                       counts[desc].append(dex_name)
@@ -136,6 +138,14 @@ jobs:
               print("  ", desc, "=>", ", ".join(retained_counts[desc]))
           media3 = [d for d in retained_counts if d.startswith("Landroidx/media3/") and retained_counts[d]]
           print("Existing androidx.media3 class definitions in retained base DEX:", len(media3))
+          media3_markers = sorted(s for s in all_strings
+                                  if "Media3/" in s or re.fullmatch(r"1\.\d+\.\d+", s))
+          print("Media3 version markers:", media3_markers[:40] if media3_markers else "none found")
+          print("MediaLibraryInfo class:", "present" if "Landroidx/media3/common/MediaLibraryInfo;" in retained_counts else "absent")
+          with open(sys.argv[2], "w", encoding="utf-8") as out:
+              for desc in sorted(d for d, names in retained_counts.items() if names):
+                  out.write(desc + "\n")
+          print("Wrote retained base class definitions:", sys.argv[2])
           PY
 
       - name: Resolve NewPipe 0.27.1 and Android 11 desugaring artifacts
