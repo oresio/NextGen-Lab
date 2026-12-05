@@ -131,7 +131,17 @@ public final class TrailerBannerView extends FrameLayout {
         task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final String id = nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel);
+                    // Prefer the TMDB English trailer. If TMDB has no usable
+                    // entry, use the legacy YouTube key already present in the VOD model.
+                    String resolved = nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel);
+                    final String id = resolved != null && resolved.matches("[A-Za-z0-9_-]{11}")
+                            ? resolved
+                            : (nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
+                                    ? nextFallback : null);
+                    TrailerDiagnostics.log(getContext(), "Trailer key resolution: tmdb="
+                            + (resolved == null ? "none" : "valid")
+                            + "; legacyFallback=" + (nextFallback == null ? "none" : "present")
+                            + "; selected=" + (id == null ? "none" : "valid"));
                     if (Thread.currentThread().isInterrupted()) return;
                     main.post(new Runnable() {
                         @Override public void run() {
