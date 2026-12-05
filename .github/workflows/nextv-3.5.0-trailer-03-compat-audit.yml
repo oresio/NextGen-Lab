@@ -129,6 +129,17 @@ jobs:
               "Landroidx/media3/exoplayer/ExoPlayer;",
               "Landroidx/media3/exoplayer/DefaultRenderersFactory;",
               "Landroidx/media3/exoplayer/hls/HlsMediaSource;",
+              "Landroidx/media3/exoplayer/RenderersFactory;",
+              "Landroidx/media3/exoplayer/MediaCodecVideoRenderer;",
+              "Landroidx/media3/exoplayer/MediaCodecAudioRenderer;",
+              "Landroidx/media3/exoplayer/TextRenderer;",
+              "Landroidx/media3/exoplayer/MetadataRenderer;",
+              "Landroidx/media3/exoplayer/CameraMotionRenderer;",
+              "Landroidx/media3/exoplayer/DefaultMediaSourceFactory;",
+              "Landroidx/media3/exoplayer/DefaultLoadControl;",
+              "Landroidx/media3/exoplayer/trackselection/DefaultTrackSelector;",
+              "Landroidx/media3/exoplayer/mediacodec/MediaCodecSelector;",
+              "Landroidx/media3/exoplayer/ExoPlayer$Builder;",
           ]
           for desc in wanted:
               print(("PRESENT retained " if desc in retained_counts and retained_counts[desc] else "ABSENT retained ") + desc)
@@ -138,6 +149,8 @@ jobs:
               print("  ", desc, "=>", ", ".join(retained_counts[desc]))
           media3 = [d for d in retained_counts if d.startswith("Landroidx/media3/") and retained_counts[d]]
           print("Existing androidx.media3 class definitions in retained base DEX:", len(media3))
+          for desc in sorted(media3):
+              print("  MEDIA3", desc)
           media3_markers = sorted(s for s in all_strings
                                   if "Media3/" in s or re.fullmatch(r"1\.\d+\.\d+", s))
           print("Media3 version markers:", media3_markers[:40] if media3_markers else "none found")
