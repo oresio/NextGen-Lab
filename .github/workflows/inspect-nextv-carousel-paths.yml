@@ -63,8 +63,16 @@ jobs:
             test ! -f "$SRC/$f" || cp --parents "$SRC/$f" "$OUT/classes"
           done
           (cd "$RUNNER_TEMP" && zip -qr nextv-carousel-inspection-test65.zip report)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: nextv-carousel-inspection-test65
-          path: ${{ runner.temp }}/nextv-carousel-inspection-test65.zip
-          retention-days: 7
+          echo "===== REPORT: README ====="
+          cat "$OUT/README.txt"
+          for f in candidate-ui-files.txt candidate-image-files.txt carousel-call-map.txt image-consumers.txt tmdb-call-map.txt; do
+            echo "===== REPORT: $f ====="
+            sed -n '1,1200p' "$OUT/$f" || true
+          done
+          echo "===== KEY CLASS SOURCES ====="
+          for f in ge/J.java ge/w.java ge/L.java ge/t.java ge/F.java; do
+            if test -f "$OUT/classes/$f"; then
+              echo "===== $f ====="
+              sed -n '1,1000p' "$OUT/classes/$f"
+            fi
+          done
