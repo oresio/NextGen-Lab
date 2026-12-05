@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # Start from test 65 and apply only the two targeted removals.
+      # Start from test 65; preserve banner/details null and update card requests.
       - uses: actions/checkout@v4
 
       - name: Install APK tools
