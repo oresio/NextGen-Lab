@@ -1,0 +1,66 @@
+name: Trace TMDB card preview image language
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/trace-card-preview-image-language.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools and decode test 65
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          java -jar apktool.jar d -f "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" -o decoded
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Trace image language and preview model flow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("decoded")
+          files=list(root.glob("smali*/**/*.smali"))
+          needles=("include_image_language",",en,null","Lge/q;","Lge/B;","/movie","/tv/","trending","popular","discover","search")
+          print("=== DIRECT IMAGE-LANGUAGE TOKENS ===")
+          for p in files:
+              lines=p.read_text(errors="ignore").splitlines()
+              hits=[i for i,x in enumerate(lines) if any(n in x for n in needles[:2])]
+              for i in hits:
+                  lo=max(0,i-18); hi=min(len(lines),i+20)
+                  print(f"\\n--- {p}:{i+1} ---")
+                  print("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi)))
+          print("\\n=== CLASSES / METHODS REFERENCING PREVIEW MODELS ===")
+          for p in files:
+              lines=p.read_text(errors="ignore").splitlines()
+              hits=[i for i,x in enumerate(lines) if "Lge/q;" in x or "Lge/B;" in x]
+              if hits:
+                  print(f"\\n--- {p} ({len(hits)} refs) ---")
+                  for i in hits[:30]:
+                      # nearest enclosing method
+                      m=i
+                      while m>=0 and not lines[m].startswith(".method"): m-=1
+                      method=lines[m] if m>=0 else "method unknown"
+                      print(f"line {i+1}: {method} :: {lines[i].strip()}")
+          print("\\n=== TMDB ENDPOINT / QUERY STRINGS ===")
+          for p in files:
+              lines=p.read_text(errors="ignore").splitlines()
+              for i,x in enumerate(lines):
+                  if any(n in x.lower() for n in ("/movie","/tv/","trending","popular","discover","search","include_image_language")):
+                      lo=max(0,i-5); hi=min(len(lines),i+8)
+                      print(f"\\n--- {p}:{i+1} ---")
+                      print("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi)))
+          PY
