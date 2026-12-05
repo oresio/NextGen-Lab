@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # Build from the signed test 66 APK to preserve the shared banner/details fix.\n      - uses: actions/checkout@v4
+      # Build from the signed test 66 APK to preserve the shared banner/details fix.
+      - uses: actions/checkout@v4
 
       - name: Install APK tools
         run: |
