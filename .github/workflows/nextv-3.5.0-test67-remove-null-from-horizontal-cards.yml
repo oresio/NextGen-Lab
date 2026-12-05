@@ -116,4 +116,4 @@ jobs:
             NexTv_3.5.0_teste_67.apk NexTv_3.5.0_teste_67.apk.sha256 \
             --repo oresio/NextGen-Lab \
             --title "NexTv 3.5.0 teste 67 - remove null dos cards horizontais" \
-            --notes "Baseado no teste 66. Mantém ,en,null em ge/t.smali (banner/detalhes) e remove null das outras duas ocorrências, em ge/F$c.smali e ge/F.smali. Não altera os fluxos de posters. Recompilado, alinhado e assinado com a keystore do projeto."
+            --notes "Baseado no teste 66. Mantém ,en,null em ge/t.smali (banner/detalhes) e remove null das outras duas ocorrências, em ge/F\$c.smali e ge/F.smali. Não altera os fluxos de posters. Recompilado, alinhado e assinado com a keystore do projeto."
