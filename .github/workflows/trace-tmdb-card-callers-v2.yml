@@ -56,3 +56,5 @@ jobs:
             lines=f.read_text(encoding="utf-8",errors="replace").splitlines()
             print("\\n".join(f"{i+1}: {line}" for i,line in enumerate(lines[:900])))
           PY
+
+# Trigger trace run.
