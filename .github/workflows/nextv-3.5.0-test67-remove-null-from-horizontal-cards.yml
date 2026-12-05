@@ -27,28 +27,36 @@ jobs:
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
           java -jar apktool.jar --version
 
-      - name: Download test 66 base APK
+      - name: Download test 65 base APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download nextv-3.5.0-teste-66 --repo oresio/NextGen-Lab \
-            --pattern "NexTv_3.5.0_teste_66.apk" --dir "$RUNNER_TEMP"
-          cp "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" NexTv_3.5.0_teste_66_base.apk
-          unzip -t NexTv_3.5.0_teste_66_base.apk >/dev/null
-          sha256sum NexTv_3.5.0_teste_66_base.apk
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab \
+            --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" NexTv_3.5.0_teste_65_base.apk
+          unzip -t NexTv_3.5.0_teste_65_base.apk >/dev/null
+          sha256sum NexTv_3.5.0_teste_65_base.apk
 
-      - name: Remove null only from movie and series horizontal-card requests
+      - name: Keep null for banner/details and remove it from the other two requests
         run: |
           set -euo pipefail
-          java -jar apktool.jar d -f NexTv_3.5.0_teste_66_base.apk -o decoded
+          java -jar apktool.jar d -f NexTv_3.5.0_teste_65_base.apk -o decoded
           python3 - <<'PY'
           from pathlib import Path
           import re
 
+          # ge/t is the shared movie/series banner-details request: keep its null.
+          banner = Path("decoded/smali_classes4/ge/t.smali")
+          banner_text = banner.read_text(encoding="utf-8")
+          if not re.search(r',en,null', banner_text):
+              raise SystemExit("Expected ,en,null in ge/t.smali (banner/details); refusing to build.")
+          print("ge/t.smali: preserved ,en,null for banner/details")
+
+          # Remove null from the two other known request builders.
           targets = {
-              "decoded/smali_classes4/ge/t.smali": "movie horizontal cards",
-              "decoded/smali_classes4/ge/F.smali": "series horizontal cards",
+              "decoded/smali_classes4/ge/F$c.smali": "request 2",
+              "decoded/smali_classes4/ge/F.smali": "request 3",
           }
           total = 0
           for filename, label in targets.items():
@@ -57,23 +65,24 @@ jobs:
                   raise SystemExit(f"Missing expected smali file: {filename}")
               original = path.read_text(encoding="utf-8")
               updated, count = re.subn(r'(?<=,en),null(?=["\\s])', '', original)
-              print(f"{label}: removed {count} null token(s) in {filename}")
+              print(f"{label} {filename}: removed {count} null token(s)")
               if count < 1:
                   raise SystemExit(f"No ,en,null occurrence found in {filename}; refusing to build.")
               path.write_text(updated, encoding="utf-8")
               total += count
 
-          # The shared banner/details request was already corrected in test 66.
-          shared = Path("decoded/smali_classes4/ge/F$c.smali").read_text(encoding="utf-8")
-          if re.search(r',en,null', shared):
-              raise SystemExit("Unexpected ,en,null remains in the shared banner/details coroutine.")
-          print(f"Total targeted removals: {total}")
+          # Confirm the banner/details request still retains null.
+          banner_after = banner.read_text(encoding="utf-8")
+          if not re.search(r',en,null', banner_after):
+              raise SystemExit("Banner/details null was unexpectedly removed.")
+          print(f"Total removals outside ge/t: {total}")
           PY
 
       - name: Verify targeted changes and rebuild APK
         run: |
           set -euo pipefail
-          for f in decoded/smali_classes4/ge/t.smali decoded/smali_classes4/ge/F.smali decoded/smali_classes4/ge/F\$c.smali; do
+          grep -q ',en,null' decoded/smali_classes4/ge/t.smali
+          for f in decoded/smali_classes4/ge/F.smali decoded/smali_classes4/ge/F\$c.smali; do
             if grep -n ',en,null' "$f"; then
               echo "::error::Unexpected ,en,null remains in $f"
               exit 1
@@ -107,4 +116,4 @@ jobs:
             NexTv_3.5.0_teste_67.apk NexTv_3.5.0_teste_67.apk.sha256 \
             --repo oresio/NextGen-Lab \
             --title "NexTv 3.5.0 teste 67 - remove null dos cards horizontais" \
-            --notes "Baseado no teste 66. Remove o token null apenas nos pedidos TMDB dos cards horizontais de filmes (ge/t.smali) e séries (ge/F.smali). Mantém o pedido partilhado de banner/detalhes e não altera os fluxos de posters. Recompilado, alinhado e assinado com a keystore do projeto."
+            --notes "Baseado no teste 66. Mantém ,en,null em ge/t.smali (banner/detalhes) e remove null das outras duas ocorrências, em ge/F$c.smali e ge/F.smali. Não altera os fluxos de posters. Recompilado, alinhado e assinado com a keystore do projeto."
