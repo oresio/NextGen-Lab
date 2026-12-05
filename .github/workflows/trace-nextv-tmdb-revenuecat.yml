@@ -1,0 +1,66 @@
+name: Trace NexTv TMDB cards and RevenueCat integration
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/trace-nextv-tmdb-revenuecat.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install JADX and tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip ripgrep zip
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          curl -fL https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+      - name: Decompile and trace APK 65
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          APK="$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
+          mkdir -p "$RUNNER_TEMP/jadx" "$RUNNER_TEMP/report"
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
+          SRC="$RUNNER_TEMP/jadx/sources"
+          OUT="$RUNNER_TEMP/report"
+          {
+            echo "APK 65 SHA256"; sha256sum "$APK"
+            echo; echo "=== TMDB selector calls (ge.L.c) ==="
+            rg -n -C 4 'L\.c\(' "$SRC" --glob '*.java' || true
+            echo; echo "=== TMDB preview mapper references ==="
+            rg -n -C 5 'ge\.J\.b|ge\.w\.b|Lge/J;->b|Lge/w;->b|TmdbMoviePreview|TmdbSeriesPreview' "$SRC" --glob '!ge/Tmdb*.java' || true
+            echo; echo "=== TMDB language request call sites ==="
+            rg -n -C 4 'include_image_language|images/backdrops|backdrops' "$SRC/ge" --glob '*.java' || true
+            echo; echo "=== App-owned RevenueCat SDK calls ==="
+            rg -n -i -C 5 'Purchases\.|PurchasesKt|purchaseProduct|purchasePackage|restorePurchases|getCustomerInfo|customerInfo|entitlement|offerings|\.purchase\(' "$SRC" --glob '*.java' --glob '!**/com/revenuecat/**' || true
+            echo; echo "=== RevenueCat package and app references ==="
+            rg -l -i 'com\.revenuecat|revenuecat' "$SRC" --glob '*.java' | sed "s#$SRC/##" | head -n 250
+            echo; echo "=== Billing client and store integration references ==="
+            rg -n -i -C 4 'BillingClient|BillingFlowParams|queryProductDetails|queryPurchasesAsync|acknowledgePurchase|ProductDetails|INAPP|SUBS' "$SRC" --glob '*.java' --glob '!**/com/google/**' || true
+            echo; echo "=== Premium / VIP strings and access flags ==="
+            rg -n -i -C 3 'premium|vip|subscription|subscribe|restore purchase|restore purchases|entitlement|isPremium|isVip|is_premium|is_vip' "$SRC" --glob '*.java' --glob '!**/androidx/**' --glob '!**/kotlin/**' || true
+          } > "$OUT/trace.txt"
+          for f in ge/L.java ge/t.java ge/F.java ge/J.java ge/w.java; do
+            test ! -f "$SRC/$f" || { mkdir -p "$OUT/classes/ge"; cp "$SRC/$f" "$OUT/classes/ge/"; }
+          done
+          (cd "$RUNNER_TEMP" && zip -qr nextv-tmdb-revenuecat-trace.zip report)
+          echo "Trace report generated"
+          sed -n '1,1600p' "$OUT/trace.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextv-tmdb-revenuecat-trace
+          path: ${{ runner.temp }}/nextv-tmdb-revenuecat-trace.zip
+          retention-days: 7
