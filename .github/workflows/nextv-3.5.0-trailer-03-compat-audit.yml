@@ -178,6 +178,17 @@ jobs:
                   print(p.name, "desugar.json entries:", matches)
           PY
 
+      - name: Patch NewPipe Java APIs unavailable on Android 11
+        run: |
+          set -euo pipefail
+          curl -fsSL https://repo.maven.apache.org/maven2/org/ow2/asm/asm/9.7.1/asm-9.7.1.jar -o "$RUNNER_TEMP/asm-9.7.1.jar"
+          mkdir -p "$RUNNER_TEMP/patcher-classes"
+          javac --release 11 -classpath "$RUNNER_TEMP/asm-9.7.1.jar" -d "$RUNNER_TEMP/patcher-classes" tools/nextv350-patches/patch/NewPipeApi30Patcher.java
+          extractor="$(find "$RUNNER_TEMP/resolved" -maxdepth 1 -iname '*NewPipeExtractor*.jar' -print -quit)"
+          test -n "$extractor"
+          java -cp "$RUNNER_TEMP/patcher-classes:$RUNNER_TEMP/asm-9.7.1.jar" NewPipeApi30Patcher "$extractor"
+          echo "Patched Extractor JAR for Android API 30: $extractor"
+
       - name: Build isolated Android API 30 compatibility APK with Gradle D8/R8
         run: |
           set -euo pipefail
@@ -189,6 +200,10 @@ jobs:
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } } }
           rootProject.name = 'NexTvTrailerCompatibilityAudit'
           include ':app'
+          EOF
+          cat > "$RUNNER_TEMP/compat/gradle.properties" <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
           EOF
           cat > "$RUNNER_TEMP/compat/build.gradle" <<'EOF'
           plugins {
@@ -212,7 +227,8 @@ jobs:
               }
           }
           dependencies {
-              implementation 'com.github.teamnewpipe:NewPipeExtractor:v0.27.1'
+              def resolvedJars = System.getenv('RUNNER_TEMP') + '/resolved'
+              implementation fileTree(dir: resolvedJars, include: ['*.jar'], exclude: ['desugar_jdk_libs*'])
               compileOnly 'androidx.media3:media3-exoplayer:1.6.1'
               compileOnly 'androidx.media3:media3-exoplayer-hls:1.6.1'
               coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.0.4'
