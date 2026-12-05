@@ -275,6 +275,54 @@ jobs:
           mkdir -p "$RUNNER_TEMP/compat/app/src/main/java/app/nextv/trailer"
           mkdir -p "$RUNNER_TEMP/compat/app/src/main"
           cp tools/nextv350-patches/src/app/nextv/trailer/*.java "$RUNNER_TEMP/compat/app/src/main/java/app/nextv/trailer/"
+          mkdir -p "$RUNNER_TEMP/compat/app/src/main/java/app/nextv/runtimeaudit"
+          cat > "$RUNNER_TEMP/compat/app/src/main/java/app/nextv/runtimeaudit/RuntimeSmokeActivity.java" <<'EOF'
+          package app.nextv.runtimeaudit;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.util.Log;
+
+          import app.nextv.trailer.NewPipeTrailerExtractor;
+          import org.mozilla.javascript.Context;
+          import org.mozilla.javascript.Scriptable;
+
+          public final class RuntimeSmokeActivity extends Activity {
+              private static final String TAG = "NEXTRUNTIME_SMOKE";
+
+              @Override protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  new Thread(() -> {
+                      try {
+                          Context cx = Context.enter();
+                          try {
+                              cx.setOptimizationLevel(-1);
+                              Scriptable scope = cx.initStandardObjects();
+                              Object value = cx.evaluateString(scope, "6 * 7", "api30-smoke", 1, null);
+                              if (!"42".equals(Context.toString(value))) {
+                                  throw new IllegalStateException("Unexpected Rhino result: " + Context.toString(value));
+                              }
+                              Log.i(TAG, "RHINO_OK:42");
+                          } finally {
+                              Context.exit();
+                          }
+                      } catch (Throwable t) {
+                          Log.e(TAG, "RHINO_FAIL", t);
+                      }
+
+                      try {
+                          NewPipeTrailerExtractor.extract("dQw4w9WgXcQ", 720, true);
+                          Log.i(TAG, "NEWPIPE_OK:stream-extracted");
+                      } catch (Throwable t) {
+                          Log.e(TAG, "NEWPIPE_FAIL:extractor-runtime-or-YouTube-response", t);
+                      } finally {
+                          Log.i(TAG, "SMOKE_DONE");
+                          runOnUiThread(this::finish);
+                      }
+                  }, "api30-runtime-smoke").start();
+              }
+          }
+          EOF
           cat > "$RUNNER_TEMP/compat/settings.gradle" <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } } }
@@ -318,7 +366,14 @@ jobs:
           cat > "$RUNNER_TEMP/compat/app/src/main/AndroidManifest.xml" <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET"/>
-              <application android:label="NexTv trailer compatibility audit"/>
+              <application android:label="NexTv trailer compatibility audit">
+                  <activity android:name="app.nextv.runtimeaudit.RuntimeSmokeActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
           </manifest>
           EOF
           cd "$RUNNER_TEMP/compat"
@@ -369,6 +424,32 @@ jobs:
           print("DefaultRenderersFactory, ExoPlayer.Builder and NanoJSON are present.")
           PY
 
+      - name: Run Rhino and NewPipe smoke test on Android 11 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r "$RUNNER_TEMP/compat/app/build/outputs/apk/debug/app-debug.apk"
+            adb logcat -c
+            adb shell am start -n app.nextv.runtimeaudit/app.nextv.runtimeaudit.RuntimeSmokeActivity
+            for i in $(seq 1 90); do
+              if adb logcat -d | grep -q "NEXTRUNTIME_SMOKE.*SMOKE_DONE"; then break; fi
+              sleep 2
+            done
+            adb logcat -d > "$RUNNER_TEMP/runtime-smoke.log"
+            grep -E "NEXTRUNTIME_SMOKE|FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError" "$RUNNER_TEMP/runtime-smoke.log" || true
+            grep -q "NEXTRUNTIME_SMOKE.*RHINO_OK:42" "$RUNNER_TEMP/runtime-smoke.log"
+            if grep -q "NEXTRUNTIME_SMOKE.*NEWPIPE_OK:stream-extracted" "$RUNNER_TEMP/runtime-smoke.log"; then
+              echo "NewPipe extracted a real YouTube stream on Android API 30."
+            else
+              echo "::warning::Rhino ran, but YouTube extraction did not complete; inspect runtime-smoke.log for an extractor or YouTube-side error."
+            fi
+
       - name: Publish audit summary
         if: always()
         run: |
@@ -378,6 +459,7 @@ jobs:
             echo "- NewPipe Extractor: 0.27.1."
             echo "- Target runtime: Android API 30 / Fire OS 8."
             echo "- Gradle core-library NIO desugaring: enabled for the isolated compatibility build."
+            echo "- Android API 30 emulator: Rhino execution is required; NewPipe extraction outcome is recorded separately."
             echo "- Media3 1.6.1 delta: only missing classes included; duplicate base DEX classes rejected." 
             echo "- Banner source files were compiled without changing their UI source."
           } >> "$GITHUB_STEP_SUMMARY"
