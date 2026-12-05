@@ -27,9 +27,15 @@
     <dependency>
       <groupId>com.github.teamnewpipe</groupId>
       <artifactId>NewPipeExtractor</artifactId>
-      <version>v0.26.5</version>
+      <version>v0.27.1</version>
     </dependency>
-    <!-- Exact NanoJSON fork pinned by NewPipe Extractor v0.26.5. -->
+    <!-- NewPipe Extractor 0.27.1 requires NIO core-library desugaring below API 33. -->
+    <dependency>
+      <groupId>com.android.tools</groupId>
+      <artifactId>desugar_jdk_libs_nio</artifactId>
+      <version>2.0.4</version>
+    </dependency>
+    <!-- Keep the exact NanoJSON fork used by TeamNewPipe pinned explicitly. -->
     <dependency>
       <groupId>com.github.TeamNewPipe</groupId>
       <artifactId>nanojson</artifactId>
