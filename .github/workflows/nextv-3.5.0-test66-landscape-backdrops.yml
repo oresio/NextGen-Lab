@@ -78,3 +78,15 @@ jobs:
           rg -n -C 12 '^\.method|include_image_language|append_to_response' "$RUNNER_TEMP/decoded/smali"*'/ge/t.smali' "$RUNNER_TEMP/decoded/smali"*'/ge/F.smali' 2>/dev/null | head -1000 || true
           echo "=== SMALI IMAGE LANGUAGE PARAMETER CALLS ==="
           rg -n -C 8 'include_image_language' "$RUNNER_TEMP/decoded/smali"* | head -600 || true
+
+          echo "=== SERIES DETAIL IMAGE SELECTOR METHOD CONTEXT ==="
+          sed -n '1680,1845p' "$RUNNER_TEMP/decoded/smali_classes4/ge/F.smali" || true
+          echo "=== MOVIE DETAIL IMAGE SELECTOR METHOD CONTEXT ==="
+          rg -n -B 90 -A 120 'Lge/L;->c\(Ljava/util/List;Z\)Ljava/lang/String;' "$RUNNER_TEMP/decoded/smali_classes4/ge/t.smali" | head -700 || true
+          echo "=== ALL CALLS INTO DETAIL COROUTINES ==="
+          rg -n -C 6 'Lge/F;->o\(|Lge/t;->l\(' "$RUNNER_TEMP/decoded/smali"* | head -1000 || true
+          echo "=== ALL CALLS INTO SEARCH/LIST COROUTINES ==="
+          rg -n -C 6 'Lge/F;->b\(|Lge/F;->q\(|Lge/t;->b\(|Lge/t;->q\(' "$RUNNER_TEMP/decoded/smali"* | head -1000 || true
+          echo "=== MODEL PREVIEW BACKDROP MAPPERS ==="
+          sed -n '1,180p' "$RUNNER_TEMP/jadx/sources/ge/J.java" || true
+          sed -n '1,180p' "$RUNNER_TEMP/jadx/sources/ge/w.java" || true
