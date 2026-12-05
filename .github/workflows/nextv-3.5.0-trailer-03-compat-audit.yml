@@ -101,12 +101,24 @@ jobs:
                   for desc in defs:
                       counts[desc].append(dex_name)
 
-          duplicate = {k:v for k,v in counts.items() if len(v) > 1}
-          if duplicate:
-              print("DUPLICATE DEX DEFINITIONS:")
-              for desc, dexes in sorted(duplicate.items()):
+          def dex_index(name):
+              return 1 if name == "classes.dex" else int(name[7:-4])
+
+          retained_counts = {desc: [n for n in names if dex_index(n) <= 5]
+                             for desc, names in counts.items()}
+          retained_duplicates = {k:v for k,v in retained_counts.items() if len(v) > 1}
+          if retained_duplicates:
+              print("DUPLICATES IN RETAINED DEX (classes.dex through classes5.dex):")
+              for desc, dexes in sorted(retained_duplicates.items()):
                   print(desc, "=>", ", ".join(dexes))
-              raise SystemExit("Duplicate class definitions in original APK")
+              raise SystemExit("Duplicate class definitions remain in retained base DEX")
+          full_duplicates = {k:v for k,v in counts.items() if len(v) > 1}
+          print("Original duplicates that disappear when replacing classes6.dex+:", len(full_duplicates))
+          for desc, dexes in sorted(full_duplicates.items()):
+              if all(dex_index(n) >= 6 for n in dexes):
+                  print("  removable duplicate:", desc, "=>", ", ".join(dexes))
+              else:
+                  print("  retained conflict:", desc, "=>", ", ".join(dexes))
 
           wanted = [
               "Lapp/nextv/trailer/TrailerBannerView;",
@@ -117,13 +129,13 @@ jobs:
               "Landroidx/media3/exoplayer/hls/HlsMediaSource;",
           ]
           for desc in wanted:
-              print(("PRESENT " if desc in counts else "ABSENT  ") + desc)
-          trailer = [d for d in counts if d.startswith("Lapp/nextv/trailer/")]
-          print("Existing app.nextv.trailer classes:", len(trailer))
+              print(("PRESENT retained " if desc in retained_counts and retained_counts[desc] else "ABSENT retained ") + desc)
+          trailer = [d for d in retained_counts if d.startswith("Lapp/nextv/trailer/") and retained_counts[d]]
+          print("Existing app.nextv.trailer classes in retained base DEX:", len(trailer))
           for desc in sorted(trailer):
-              print("  ", desc)
-          media3 = [d for d in counts if d.startswith("Landroidx/media3/")]
-          print("Existing androidx.media3 class definitions:", len(media3))
+              print("  ", desc, "=>", ", ".join(retained_counts[desc]))
+          media3 = [d for d in retained_counts if d.startswith("Landroidx/media3/") and retained_counts[d]]
+          print("Existing androidx.media3 class definitions in retained base DEX:", len(media3))
           PY
 
       - name: Resolve NewPipe 0.27.1 and Android 11 desugaring artifacts
