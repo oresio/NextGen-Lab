@@ -69,10 +69,26 @@ jobs:
             echo "===== REPORT: $f ====="
             sed -n '1,1200p' "$OUT/$f" || true
           done
-          echo "===== KEY CLASS SOURCES ====="
-          for f in ge/J.java ge/w.java ge/L.java ge/t.java ge/F.java; do
-            if test -f "$OUT/classes/$f"; then
+          echo "===== CAROUSEL CLASS SOURCES ====="
+          for f in Y8/PresentedCarouselPartial.java Y8/a.java Q8/CarouselComponent.java Q8/PartialCarouselComponent.java Q8/u.java T7/a.java O7/e.java t9/AbstractC6556k.java; do
+            if test -f "$SRC/$f"; then
               echo "===== $f ====="
-              sed -n '1,1000p' "$OUT/classes/$f"
+              sed -n '1,650p' "$SRC/$f"
+            fi
+          done
+          echo "===== IMAGE CONSUMER CLASS SOURCES ====="
+          for f in Y4/j.java Y4/g.java t9/AbstractC6546a.java; do
+            if test -f "$SRC/$f"; then
+              echo "===== $f ====="
+              sed -n '1,650p' "$SRC/$f"
+            fi
+          done
+          echo "===== CALLS FROM UI TO TMDB MODELS / SERVICES ====="
+          rg -n -i -C 8 'ge\.t|ge\.F|TmdbMoviePreview|TmdbSeriesPreview|getBackdropPath|getBackdrops|backdrop_path|images/backdrops|include_image_language' "$SRC" --glob '!ge/**' --glob '!**/*$*' | head -n 1800 || true
+          echo "===== KEY TMDB SERVICE AND MODEL SOURCES ====="
+          for f in ge/J.java ge/w.java ge/L.java ge/t.java ge/F.java ge/TmdbMoviePreview.java ge/TmdbSeriesPreview.java ge/TmdbImages.java ge/TmdbImage.java; do
+            if test -f "$SRC/$f"; then
+              echo "===== $f ====="
+              sed -n '1,650p' "$SRC/$f"
             fi
           done
