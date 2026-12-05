@@ -1,0 +1,48 @@
+name: NexTv 3.5.0 - inspect home weekly TMDB ranking
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/inspect-home-weekly-ranking.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install inspection tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool unzip ripgrep
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          curl -fL https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$RUNNER_TEMP/tools/jadx.zip"
+          unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+      - name: Inspect weekly ranking request and Home call chain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          APK="$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
+          apktool d -f "$APK" -o "$RUNNER_TEMP/decoded"
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
+          echo "=== STRING CONSTANTS: WEEK / TREND / RANK / HOME ==="
+          rg -n -i -C 4 'trending|weekly|week|ranking|popular this|this week|discover/movie|discover/tv|/movie/popular|/tv/popular' "$RUNNER_TEMP/jadx/sources" | head -1800 || true
+          echo "=== RETROFIT ENDPOINT DECLARATIONS ==="
+          rg -n -i -C 5 '@(GET|POST|Query|Path)|/trending|/movie/|/tv/|discover' "$RUNNER_TEMP/jadx/sources" --glob '*.java' | head -2600 || true
+          echo "=== SMALI ENDPOINT AND WEEK CONSTANTS ==="
+          rg -n -i -C 6 'trending|weekly|week|discover/movie|discover/tv|movie/popular|tv/popular|append_to_response' "$RUNNER_TEMP/decoded/smali"* | head -2000 || true
+          echo "=== HOME / MAIN SCREEN CLASSES WITH TMDB PREVIEW REFERENCES ==="
+          rg -l 'TmdbMoviePreview|TmdbSeriesPreview|TmdbMovieDetails|TmdbSeriesDetails' "$RUNNER_TEMP/jadx/sources" | head -200 || true
+          echo "=== HOME SCREEN WORDS / SECTION TITLES ==="
+          rg -n -i -C 4 'weekly|week|popular|trending|Inicio|home|movie|series' "$RUNNER_TEMP/jadx/sources" --glob '*.java' | head -1800 || true
+          echo "=== TMDB SERVICE INTERFACES AND METHOD DECLARATIONS ==="
+          rg -n -i -C 3 'interface .*Service|interface .*Api|retrofit2.http|@GET|Query\(' "$RUNNER_TEMP/jadx/sources/ge" --glob '*.java' | head -2200 || true
