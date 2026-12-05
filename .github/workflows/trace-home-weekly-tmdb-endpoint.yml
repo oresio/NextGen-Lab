@@ -1,0 +1,45 @@
+name: NexTv 3.5.0 - trace Home weekly TMDB endpoint
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install inspection tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y apktool unzip ripgrep
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          curl -fL https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$RUNNER_TEMP/tools/jadx.zip"
+          unzip -q "$RUNNER_TEMP/tools/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+      - name: Trace TMDB Retrofit and Home repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          APK="$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
+          apktool d -f "$APK" -o "$RUNNER_TEMP/decoded"
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
+          echo "=== ALL RETROFIT GET ANNOTATIONS IN SMALI ==="
+          rg -n -B 8 -A 8 'Lretrofit2/http/GET;|Lretrofit2/http/Query;|Lretrofit2/http/Path;' "$RUNNER_TEMP/decoded/smali"* | head -6000 || true
+          echo "=== ALL TMDB API PATH LITERALS IN DEX ==="
+          rg -n -i -C 3 'trending|popular|discover|movie|tv|weekly|week|sort_by|vote_count|with_watch' "$RUNNER_TEMP/decoded/smali"* | grep -v -E 'j\$/time|java/time|WeekOf|WEEK_|week-based|weekBased' | head -5000 || true
+          echo "=== SERVICE CLASSES CONTAINING RETROFIT ANNOTATIONS ==="
+          rg -l 'Lretrofit2/http/GET;' "$RUNNER_TEMP/decoded/smali"* | head -300 || true
+          echo "=== TMDB REPOSITORY METHOD SIGNATURES ==="
+          rg -n '^\.method|^\.field|invoke-.*Lge/(t|F);->' "$RUNNER_TEMP/decoded/smali_classes4/ge/t.smali" "$RUNNER_TEMP/decoded/smali_classes4/ge/F.smali" | head -1000 || true
+          echo "=== ALL CALLS INTO MOVIE/SERIES LIST REPOSITORIES ==="
+          rg -n -C 10 'Lge/t;->|Lge/F;->' "$RUNNER_TEMP/decoded/smali"* | head -3000 || true
+          echo "=== HOME / SECTION VIEWMODEL REFERENCES TO REPOSITORIES ==="
+          rg -n -C 5 'Lge/t;->|Lge/F;->|TmdbMoviePreview|TmdbSeriesPreview|ge\.t|ge\.F' "$RUNNER_TEMP/jadx/sources" --glob '*.java' | head -4000 || true
+          echo "=== TMDB SERVICE CLASS SOURCE FILES ==="
+          rg -l 'retrofit2.http|HttpUrl|include_image_language|api.themoviedb' "$RUNNER_TEMP/jadx/sources" | head -300 || true
