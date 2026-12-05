@@ -57,3 +57,5 @@ jobs:
                   if count >= 160: break
               print("TOTAL PRINTED:", count)
           PY
+
+# Diagnostic workflow revision: trigger run after file creation.
