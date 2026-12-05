@@ -128,10 +128,11 @@ jobs:
             -DoutputDirectory="$RUNNER_TEMP/resolved" -DincludeScope=compile -DincludeTypes=jar,aar
           extractor="$(find "$RUNNER_TEMP/resolved" -maxdepth 1 -iname '*NewPipeExtractor*.jar' -print -quit)"
           test -n "$extractor"
+          test -f "$RUNNER_TEMP/resolved/rhino-1.8.1.jar"
           for jar in "$RUNNER_TEMP/resolved"/*.jar; do
             name="$(basename "$jar")"
             case "$name" in
-              desugar_jdk_libs*|kotlin-stdlib*) ;;
+              desugar_jdk_libs*|kotlin-stdlib*|rhino-engine*) ;;
               *) cp "$jar" "$RUNNER_TEMP/newpipe-jars/$name" ;;
             esac
           done
