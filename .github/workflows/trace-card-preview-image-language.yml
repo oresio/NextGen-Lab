@@ -27,7 +27,7 @@ jobs:
           java -jar apktool.jar d -f "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" -o decoded
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Trace image language and preview model flow
+      # Diagnostic pass: identify the request builders upstream of card mappers.\n      - name: Trace image language and preview model flow
         run: |
           python3 - <<'PY'
           from pathlib import Path
