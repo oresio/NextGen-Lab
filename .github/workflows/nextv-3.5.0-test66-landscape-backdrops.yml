@@ -90,3 +90,21 @@ jobs:
           echo "=== MODEL PREVIEW BACKDROP MAPPERS ==="
           sed -n '1,180p' "$RUNNER_TEMP/jadx/sources/ge/J.java" || true
           sed -n '1,180p' "$RUNNER_TEMP/jadx/sources/ge/w.java" || true
+          echo "=== MOVIE REPOSITORY LIST/SEARCH METHODS ==="
+          sed -n '370,460p' "$RUNNER_TEMP/jadx/sources/ge/t.java" || true
+          sed -n '640,735p' "$RUNNER_TEMP/jadx/sources/ge/t.java" || true
+          echo "=== SERIES REPOSITORY LIST/SEARCH METHODS ==="
+          sed -n '490,590p' "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
+          sed -n '1540,1645p' "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
+          echo "=== SERIES DETAIL METHOD ==="
+          sed -n '1700,1835p' "$RUNNER_TEMP/jadx/sources/ge/F.java" || true
+          echo "=== MOVIE DETAIL METHOD ==="
+          sed -n '790,925p' "$RUNNER_TEMP/jadx/sources/ge/t.java" || true
+          echo "=== PREVIEW MAPPER CALL SITES ==="
+          rg -n -C 10 'Lge/(J|w);->b\(' "$RUNNER_TEMP/decoded/smali"* || true
+          echo "=== PREVIEW BACKDROP FIELD CALL SITES ==="
+          rg -n -C 5 'Lge/Tmdb(Movie|Series)Preview;->getBackdropPath' "$RUNNER_TEMP/decoded/smali"* || true
+          echo "=== PREVIEW MODEL API FIELDS ==="
+          rg -n -C 3 'backdrop_path|TmdbMoviePreview|TmdbSeriesPreview' "$RUNNER_TEMP/jadx/sources/ge/TmdbMoviePreview.java" "$RUNNER_TEMP/jadx/sources/ge/TmdbSeriesPreview.java" || true
+          echo "=== TMDB SERVICE METHOD DECLARATIONS ==="
+          rg -n '^\.method .* (a|b|l|o|q)\(' "$RUNNER_TEMP/decoded/smali_classes4/ge/t.smali" "$RUNNER_TEMP/decoded/smali_classes4/ge/F.smali" || true
