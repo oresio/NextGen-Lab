@@ -1,4 +1,4 @@
-name: NexTv 3.5.0 - teste 67 remove null dos cards horizontais
+name: NexTv 3.5.0 - teste 68 remove null dos cards horizontais
 
 on:
   workflow_dispatch:
@@ -88,8 +88,8 @@ jobs:
               exit 1
             fi
           done
-          java -jar apktool.jar b decoded -o NexTv_3.5.0_teste_67_unsigned.apk
-          zipalign -f 4 NexTv_3.5.0_teste_67_unsigned.apk NexTv_3.5.0_teste_67_aligned.apk
+          java -jar apktool.jar b decoded -o NexTv_3.5.0_teste_68_unsigned.apk
+          zipalign -f 4 NexTv_3.5.0_teste_68_unsigned.apk NexTv_3.5.0_teste_68_aligned.apk
 
       - name: Sign with project keystore and verify
         env:
@@ -103,17 +103,17 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > signing.keystore
           apksigner sign --ks signing.keystore --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out NexTv_3.5.0_teste_67.apk NexTv_3.5.0_teste_67_aligned.apk
-          apksigner verify --verbose NexTv_3.5.0_teste_67.apk
-          sha256sum NexTv_3.5.0_teste_67.apk > NexTv_3.5.0_teste_67.apk.sha256
+            --out NexTv_3.5.0_teste_68.apk NexTv_3.5.0_teste_68_aligned.apk
+          apksigner verify --verbose NexTv_3.5.0_teste_68.apk
+          sha256sum NexTv_3.5.0_teste_68.apk > NexTv_3.5.0_teste_68.apk.sha256
 
       - name: Publish test 67 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create nextv-3.5.0-teste-67 \
-            NexTv_3.5.0_teste_67.apk NexTv_3.5.0_teste_67.apk.sha256 \
+          gh release create nextv-3.5.0-teste-68 \
+            NexTv_3.5.0_teste_68.apk NexTv_3.5.0_teste_68.apk.sha256 \
             --repo oresio/NextGen-Lab \
-            --title "NexTv 3.5.0 teste 67 - remove null dos cards horizontais" \
+            --title "NexTv 3.5.0 teste 68 - remove null dos cards horizontais" \
             --notes "Baseado no teste 66. Mantém ,en,null em ge/t.smali (banner/detalhes) e remove null das outras duas ocorrências, em ge/F\$c.smali e ge/F.smali. Não altera os fluxos de posters. Recompilado, alinhado e assinado com a keystore do projeto."
