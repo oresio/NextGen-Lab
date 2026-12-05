@@ -2,12 +2,13 @@ name: NexTv 3.5.0 TRAILER 03
 # NewPipe Extractor 0.27.1 + Media3 1.6.1 missing-class delta + Android 11 desugaring
 
 on:
-  push:
+  workflow_run:
+    workflows:
+      - NexTv 3.5.0 TRAILER 03 - NewPipe 0.27.1 compatibility audit
+    types:
+      - completed
     branches:
       - test/trailer-03-newpipe-0271-audit
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -15,12 +16,13 @@ permissions:
 
 jobs:
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: test/trailer-03-newpipe-0271-audit
+          ref: ${{ github.event.workflow_run.head_sha || 'test/trailer-03-newpipe-0271-audit' }}
 
       - name: Install Android build tools
         run: |
