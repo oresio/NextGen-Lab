@@ -85,7 +85,7 @@ jobs:
               for i in range(sc):
                   off = struct.unpack_from("<I", data, so + i*4)[0]
                   _, pos = uleb(data, off)
-                  end = data.find(b"\\x00", pos)
+                  end = data.find(b"\x00", pos)
                   if end < 0: raise SystemExit("Invalid DEX string: " + name)
                   strings.append(data[pos:end].decode("utf-8", "replace"))
               types = [strings[struct.unpack_from("<I", data, to + i*4)[0]] for i in range(tc)]
@@ -116,7 +116,7 @@ jobs:
           if "Landroidx/media3/exoplayer/DefaultRenderersFactory;" in retained:
               raise SystemExit("Unexpected DefaultRenderersFactory already present in base")
           with open(sys.argv[2], "w", encoding="utf-8") as out:
-              for desc in sorted(retained): out.write(desc + "\\n")
+              for desc in sorted(retained): out.write(desc + "\n")
           print("Retained base class definitions:", len(retained))
           print("Media3 1.6.1 confirmed; DefaultRenderersFactory absent; ExoPlayer and HLS retained.")
           PY
@@ -240,7 +240,7 @@ jobs:
                   pos = off
                   while data[pos] & 0x80: pos += 1
                   pos += 1
-                  end = data.find(b"\\x00", pos)
+                  end = data.find(b"\x00", pos)
                   if end < 0: raise SystemExit("Unterminated DEX string: " + dex.name)
                   strings.append(data[pos:end].decode("utf-8", "replace"))
               types = [strings[struct.unpack_from("<I", data, to + i*4)[0]] for i in range(tc)]
@@ -276,7 +276,7 @@ jobs:
               name = f"classes{n+5}.dex"
               shutil.copy2(dex, target/name)
               names.append(name)
-          (target/"runtime-dex-names.txt").write_text("\\n".join(names)+"\\n")
+          (target/"runtime-dex-names.txt").write_text("\n".join(names)+"\n")
           print("Runtime DEX files:", ", ".join(names))
           PY
       - name: Replace trailer runtime dex in test 50 APK and sign
