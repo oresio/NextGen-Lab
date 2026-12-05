@@ -236,6 +236,27 @@ jobs:
           print("Required new classes:", ", ".join(sorted(required)))
           print("HlsMediaSource retained from base test 50; no duplicate emitted")
           PY
+          python3 - "$RUNNER_TEMP/resolved" "$RUNNER_TEMP/base-retained-class-defs.txt" "$RUNNER_TEMP/kotlin-delta.jar" <<'PY'
+          import pathlib, sys, zipfile
+          source, base_file, output = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
+          base = set(base_file.read_text(encoding="utf-8").splitlines())
+          seen = set()
+          written = 0
+          with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
+              for jar_path in sorted(source.glob("kotlin-stdlib*.jar")):
+                  if "1.8.0" not in jar_path.name:
+                      raise SystemExit("Unexpected Kotlin stdlib version: " + jar_path.name)
+                  with zipfile.ZipFile(jar_path) as jar:
+                      for name in jar.namelist():
+                          if not name.endswith(".class"): continue
+                          desc = "L" + name[:-6] + ";"
+                          if desc in base: continue
+                          if desc in seen: raise SystemExit("Duplicate Kotlin class across stdlib jars: " + desc)
+                          seen.add(desc)
+                          out.writestr(name, jar.read(name))
+                          written += 1
+          print("Kotlin 1.8.0 delta classes:", written, "(base Kotlin classes reused without duplicates)")
+          PY
 
       - name: Patch NewPipe Java APIs unavailable on Android 11
         run: |
@@ -287,8 +308,8 @@ jobs:
           }
           dependencies {
               def resolvedJars = System.getenv('RUNNER_TEMP') + '/resolved'
-              implementation fileTree(dir: resolvedJars, include: ['*.jar'], exclude: ['desugar_jdk_libs*'])
-              implementation files(System.getenv('RUNNER_TEMP') + '/media3-delta.jar')
+              implementation fileTree(dir: resolvedJars, include: ['*.jar'], exclude: ['desugar_jdk_libs*', 'kotlin-stdlib*'])
+              implementation files(System.getenv('RUNNER_TEMP') + '/media3-delta.jar', System.getenv('RUNNER_TEMP') + '/kotlin-delta.jar')
               compileOnly 'androidx.media3:media3-exoplayer:1.6.1'
               compileOnly 'androidx.media3:media3-exoplayer-hls:1.6.1'
               coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.0.4'
