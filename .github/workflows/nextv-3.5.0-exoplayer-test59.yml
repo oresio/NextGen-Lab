@@ -218,6 +218,7 @@ jobs:
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk.sha256" --clobber
           else
             gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk.sha256" \
-              --title "NexTv 3.5.0 teste 66 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON" \
+              --title "NexTv 3.5.0 teste 66 - TRAILER - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON" \
               --notes "Base binária exata do teste 50. Substitui apenas o runtime do trailer: NewPipe Extractor 0.26.5 obtém streams do YouTube e Media3 1.6.1 reproduz inline. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. NewPipe e dependências próprias são incluídos no DEX, sem duplicar classes Media3."
           fi
+          gh release edit "$tag" --title "NexTv 3.5.0 teste 66 - TRAILER - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON"
