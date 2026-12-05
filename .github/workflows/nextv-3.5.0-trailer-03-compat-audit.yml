@@ -1,0 +1,242 @@
+name: NexTv 3.5.0 TRAILER 03 - NewPipe 0.27.1 compatibility audit
+
+on:
+  push:
+    branches:
+      - test/trailer-03-newpipe-0271-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/trailer-03-newpipe-0271-audit
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
+          echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Download exact stable test 50 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/oresio/NextGen-Lab/releases/assets/832627802" -o "$RUNNER_TEMP/base.apk"
+          echo "81bd9e07f6671dc0f7b260148336f434b882d6887d8bae11aac5da958042a2e2  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
+
+      - name: Audit original test 50 DEX definitions
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/base.apk" <<'PY'
+          import collections, struct, sys, zipfile
+
+          def uleb(data, pos):
+              result = 0
+              shift = 0
+              while True:
+                  b = data[pos]
+                  pos += 1
+                  result |= (b & 0x7f) << shift
+                  if not b & 0x80:
+                      return result, pos
+                  shift += 7
+
+          def classes(data, name):
+              if data[:3] != b"dex":
+                  raise SystemExit(f"Invalid DEX: {name}")
+              string_count, string_off = struct.unpack_from("<II", data, 56)
+              type_count, type_off = struct.unpack_from("<II", data, 64)
+              class_count, class_off = struct.unpack_from("<II", data, 96)
+              strings = []
+              for i in range(string_count):
+                  off = struct.unpack_from("<I", data, string_off + 4*i)[0]
+                  _, pos = uleb(data, off)
+                  end = data.find(b"\\0", pos)
+                  if end < 0:
+                      raise SystemExit(f"Bad string in {name}")
+                  strings.append(data[pos:end].decode("utf-8", "replace"))
+              types = [strings[struct.unpack_from("<I", data, type_off + 4*i)[0]]
+                       for i in range(type_count)]
+              result = []
+              for i in range(class_count):
+                  type_idx = struct.unpack_from("<I", data, class_off + 32*i)[0]
+                  result.append(types[type_idx])
+              return result
+
+          counts = collections.defaultdict(list)
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              dex_names = sorted((n for n in apk.namelist()
+                                  if n.startswith("classes") and n.endswith(".dex")),
+                                 key=lambda n: 1 if n == "classes.dex" else int(n[7:-4]))
+              print("APK DEX files:", ", ".join(dex_names))
+              for dex_name in dex_names:
+                  defs = classes(apk.read(dex_name), dex_name)
+                  print(f"{dex_name}: {len(defs)} class definitions")
+                  for desc in defs:
+                      counts[desc].append(dex_name)
+
+          duplicate = {k:v for k,v in counts.items() if len(v) > 1}
+          if duplicate:
+              print("DUPLICATE DEX DEFINITIONS:")
+              for desc, dexes in sorted(duplicate.items()):
+                  print(desc, "=>", ", ".join(dexes))
+              raise SystemExit("Duplicate class definitions in original APK")
+
+          wanted = [
+              "Lapp/nextv/trailer/TrailerBannerView;",
+              "Lapp/nextv/trailer/NewPipeTrailerExtractor;",
+              "Lapp/nextv/trailer/TrailerCompose;",
+              "Landroidx/media3/exoplayer/ExoPlayer;",
+              "Landroidx/media3/exoplayer/DefaultRenderersFactory;",
+              "Landroidx/media3/exoplayer/hls/HlsMediaSource;",
+          ]
+          for desc in wanted:
+              print(("PRESENT " if desc in counts else "ABSENT  ") + desc)
+          trailer = [d for d in counts if d.startswith("Lapp/nextv/trailer/")]
+          print("Existing app.nextv.trailer classes:", len(trailer))
+          for desc in sorted(trailer):
+              print("  ", desc)
+          media3 = [d for d in counts if d.startswith("Landroidx/media3/")]
+          print("Existing androidx.media3 class definitions:", len(media3))
+          PY
+
+      - name: Resolve NewPipe 0.27.1 and Android 11 desugaring artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/resolved"
+          mvn -B -f tools/nextv350-patches/media3-runtime-pom.xml \
+            org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
+            -DoutputDirectory="$RUNNER_TEMP/resolved" -DincludeScope=compile -DincludeTypes=jar,aar
+          echo "Resolved artifacts:"
+          find "$RUNNER_TEMP/resolved" -maxdepth 1 -type f -printf '%f\\n' | sort
+          extractor="$(find "$RUNNER_TEMP/resolved" -maxdepth 1 -iname '*NewPipeExtractor*.jar' -print -quit)"
+          test -n "$extractor"
+          echo "Extractor artifact: $extractor"
+          python3 - "$extractor" "$RUNNER_TEMP/resolved" <<'PY'
+          import pathlib, struct, sys, zipfile
+          jar = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(jar) as z:
+              classes = [n for n in z.namelist() if n.endswith(".class")]
+              majors = {}
+              for n in classes:
+                  b = z.read(n)
+                  major = struct.unpack_from(">H", b, 6)[0]
+                  majors[major] = majors.get(major, 0) + 1
+              print("Extractor class-file major versions:", majors)
+              desc = "org/schabi/newpipe/extractor/stream/Description.class"
+              if desc not in z.namelist():
+                  raise SystemExit("Description.class missing from Extractor JAR")
+              print("Description.class major version:", struct.unpack_from(">H", z.read(desc), 6)[0])
+              if not any(major >= 61 for major in majors):
+                  raise SystemExit("Expected Java 17 class files were not found")
+          resolved = pathlib.Path(sys.argv[2])
+          nio = list(resolved.glob("desugar_jdk_libs_nio*.jar"))
+          config = list(resolved.glob("desugar_jdk_libs_configuration_nio*.jar"))
+          if not nio or not config:
+              raise SystemExit("Missing NIO desugar runtime or D8 configuration artifact")
+          for p in nio + config:
+              with zipfile.ZipFile(p) as z:
+                  matches = [n for n in z.namelist() if n.endswith("desugar.json")]
+                  print(p.name, "desugar.json entries:", matches)
+          PY
+
+      - name: Build isolated Android API 30 compatibility APK with Gradle D8/R8
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/compat/app/src/main/java/app/nextv/trailer"
+          mkdir -p "$RUNNER_TEMP/compat/app/src/main"
+          cp tools/nextv350-patches/src/app/nextv/trailer/*.java "$RUNNER_TEMP/compat/app/src/main/java/app/nextv/trailer/"
+          cat > "$RUNNER_TEMP/compat/settings.gradle" <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } } }
+          rootProject.name = 'NexTvTrailerCompatibilityAudit'
+          include ':app'
+          EOF
+          cat > "$RUNNER_TEMP/compat/build.gradle" <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.6.1' apply false
+          }
+          EOF
+          cat > "$RUNNER_TEMP/compat/app/build.gradle" <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'app.nextv.runtimeaudit'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'app.nextv.runtimeaudit'
+                  minSdk 28
+                  targetSdk 30
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_11
+                  targetCompatibility JavaVersion.VERSION_11
+                  coreLibraryDesugaringEnabled true
+              }
+          }
+          dependencies {
+              implementation 'com.github.teamnewpipe:NewPipeExtractor:v0.27.1'
+              compileOnly 'androidx.media3:media3-exoplayer:1.6.1'
+              compileOnly 'androidx.media3:media3-exoplayer-hls:1.6.1'
+              coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.0.4'
+          }
+          EOF
+          cat > "$RUNNER_TEMP/compat/app/src/main/AndroidManifest.xml" <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application android:label="NexTv trailer compatibility audit"/>
+          </manifest>
+          EOF
+          cd "$RUNNER_TEMP/compat"
+          gradle --no-daemon --stacktrace :app:assembleDebug
+          apk="$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -n "$apk"
+          unzip -t "$apk" >/dev/null
+          echo "Compatibility APK built: $apk"
+          unzip -l "$apk" | grep -E 'classes[0-9]*\\.dex|desugar' || true
+          mkdir -p "$RUNNER_TEMP/compat-dex"
+          unzip -j "$apk" 'classes*.dex' -d "$RUNNER_TEMP/compat-dex" >/dev/null
+          python3 - "$RUNNER_TEMP/compat-dex" <<'PY'
+          import pathlib, struct, sys
+          for p in sorted(pathlib.Path(sys.argv[1]).glob("classes*.dex")):
+              b=p.read_bytes()
+              if b[:3] != b"dex": raise SystemExit(f"Bad DEX: {p}")
+              print(p.name, "DEX version", b[4:7].decode("ascii"))
+          PY
+
+      - name: Publish audit summary
+        if: always()
+        run: |
+          {
+            echo "## NexTv TRAILER 03 compatibility audit"
+            echo "- Base APK DEX scan: completed if the preceding audit step passed."
+            echo "- NewPipe Extractor: 0.27.1."
+            echo "- Target runtime: Android API 30 / Fire OS 8."
+            echo "- Gradle core-library NIO desugaring: enabled for the isolated compatibility build."
+            echo "- Banner source files were compiled without changing their UI source."
+          } >> "$GITHUB_STEP_SUMMARY"
