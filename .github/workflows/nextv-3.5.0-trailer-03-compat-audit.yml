@@ -172,7 +172,9 @@ jobs:
           find "$RUNNER_TEMP/resolved" -maxdepth 1 -type f -printf '%f\\n' | sort
           extractor="$(find "$RUNNER_TEMP/resolved" -maxdepth 1 -iname '*NewPipeExtractor*.jar' -print -quit)"
           test -n "$extractor"
+          test -f "$RUNNER_TEMP/resolved/rhino-1.8.1.jar"
           echo "Extractor artifact: $extractor"
+          echo "Rhino core 1.8.1 present; JSR-223 adapter excluded from Android runtime."
           python3 - "$extractor" "$RUNNER_TEMP/resolved" <<'PY'
           import pathlib, struct, sys, zipfile
           jar = pathlib.Path(sys.argv[1])
@@ -356,7 +358,7 @@ jobs:
           }
           dependencies {
               def resolvedJars = System.getenv('RUNNER_TEMP') + '/resolved'
-              implementation fileTree(dir: resolvedJars, include: ['*.jar'], exclude: ['desugar_jdk_libs*', 'kotlin-stdlib*'])
+              implementation fileTree(dir: resolvedJars, include: ['*.jar'], exclude: ['desugar_jdk_libs*', 'kotlin-stdlib*', 'rhino-engine*'])
               implementation files(System.getenv('RUNNER_TEMP') + '/media3-delta.jar', System.getenv('RUNNER_TEMP') + '/kotlin-delta.jar')
               compileOnly 'androidx.media3:media3-exoplayer:1.6.1'
               compileOnly 'androidx.media3:media3-exoplayer-hls:1.6.1'
