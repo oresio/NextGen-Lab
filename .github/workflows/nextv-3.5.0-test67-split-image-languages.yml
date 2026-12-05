@@ -50,7 +50,7 @@ jobs:
           changed = []
           for path in Path("decoded").glob("smali*/**/*.smali"):
               original = path.read_text(encoding="utf-8")
-              parts = re.split(r'(?m)(?=^\\.method\\b)', original)
+              parts = re.split(r'(?m)(?=^\.method\b)', original)
               output = []
               file_changed = 0
               for part in parts:
