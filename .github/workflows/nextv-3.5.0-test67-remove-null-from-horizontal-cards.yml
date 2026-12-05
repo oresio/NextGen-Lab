@@ -1,0 +1,109 @@
+name: NexTv 3.5.0 - teste 67 remove null dos cards horizontais
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/nextv-3.5.0-test67-remove-null-from-horizontal-cards.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install APK tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zipalign apksigner unzip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar --version
+
+      - name: Download test 66 base APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-66 --repo oresio/NextGen-Lab \
+            --pattern "NexTv_3.5.0_teste_66.apk" --dir "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" NexTv_3.5.0_teste_66_base.apk
+          unzip -t NexTv_3.5.0_teste_66_base.apk >/dev/null
+          sha256sum NexTv_3.5.0_teste_66_base.apk
+
+      - name: Remove null only from movie and series horizontal-card requests
+        run: |
+          set -euo pipefail
+          java -jar apktool.jar d -f NexTv_3.5.0_teste_66_base.apk -o decoded
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          targets = {
+              "decoded/smali_classes4/ge/t.smali": "movie horizontal cards",
+              "decoded/smali_classes4/ge/F.smali": "series horizontal cards",
+          }
+          total = 0
+          for filename, label in targets.items():
+              path = Path(filename)
+              if not path.exists():
+                  raise SystemExit(f"Missing expected smali file: {filename}")
+              original = path.read_text(encoding="utf-8")
+              updated, count = re.subn(r'(?<=,en),null(?=["\\s])', '', original)
+              print(f"{label}: removed {count} null token(s) in {filename}")
+              if count < 1:
+                  raise SystemExit(f"No ,en,null occurrence found in {filename}; refusing to build.")
+              path.write_text(updated, encoding="utf-8")
+              total += count
+
+          # The shared banner/details request was already corrected in test 66.
+          shared = Path("decoded/smali_classes4/ge/F$c.smali").read_text(encoding="utf-8")
+          if re.search(r',en,null', shared):
+              raise SystemExit("Unexpected ,en,null remains in the shared banner/details coroutine.")
+          print(f"Total targeted removals: {total}")
+          PY
+
+      - name: Verify targeted changes and rebuild APK
+        run: |
+          set -euo pipefail
+          for f in decoded/smali_classes4/ge/t.smali decoded/smali_classes4/ge/F.smali decoded/smali_classes4/ge/F\$c.smali; do
+            if grep -n ',en,null' "$f"; then
+              echo "::error::Unexpected ,en,null remains in $f"
+              exit 1
+            fi
+          done
+          java -jar apktool.jar b decoded -o NexTv_3.5.0_teste_67_unsigned.apk
+          zipalign -f 4 NexTv_3.5.0_teste_67_unsigned.apk NexTv_3.5.0_teste_67_aligned.apk
+
+      - name: Sign with project keystore and verify
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > signing.keystore
+          apksigner sign --ks signing.keystore --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
+            --out NexTv_3.5.0_teste_67.apk NexTv_3.5.0_teste_67_aligned.apk
+          apksigner verify --verbose NexTv_3.5.0_teste_67.apk
+          sha256sum NexTv_3.5.0_teste_67.apk > NexTv_3.5.0_teste_67.apk.sha256
+
+      - name: Publish test 67 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create nextv-3.5.0-teste-67 \
+            NexTv_3.5.0_teste_67.apk NexTv_3.5.0_teste_67.apk.sha256 \
+            --repo oresio/NextGen-Lab \
+            --title "NexTv 3.5.0 teste 67 - remove null dos cards horizontais" \
+            --notes "Baseado no teste 66. Remove o token null apenas nos pedidos TMDB dos cards horizontais de filmes (ge/t.smali) e séries (ge/F.smali). Mantém o pedido partilhado de banner/detalhes e não altera os fluxos de posters. Recompilado, alinhado e assinado com a keystore do projeto."
