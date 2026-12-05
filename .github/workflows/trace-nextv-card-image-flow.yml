@@ -1,0 +1,55 @@
+name: Trace NexTv horizontal card image flow
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/trace-nextv-card-image-flow.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install JADX
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip ripgrep
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          curl -fL https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+      - name: Trace TMDB image flow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          APK="$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
+          SRC="$RUNNER_TEMP/jadx/sources"
+          echo "=== APK ==="
+          sha256sum "$APK"
+          echo "=== ge package files ==="
+          find "$SRC/ge" -maxdepth 1 -type f -name '*.java' -printf '%f\n' | sort
+          echo "=== Image selector callers ==="
+          rg -n -F -C 6 'L.c(' "$SRC" --glob '*.java' | head -n 1200 || true
+          echo "=== Series mapper callers ==="
+          rg -n -F -C 5 'J.b(' "$SRC" --glob '*.java' | head -n 700 || true
+          echo "=== Movie mapper callers ==="
+          rg -n -F -C 5 'w.b(' "$SRC" --glob '*.java' | head -n 700 || true
+          echo "=== Preview model references ==="
+          rg -n -F -C 4 'TmdbMoviePreview' "$SRC" --glob '*.java' --glob '!**/TmdbMoviePreview.java' | head -n 700 || true
+          rg -n -F -C 4 'TmdbSeriesPreview' "$SRC" --glob '*.java' --glob '!**/TmdbSeriesPreview.java' | head -n 700 || true
+          echo "=== TMDB Retrofit interfaces and API methods ==="
+          rg -n -i -C 3 'themoviedb|@GET|@Query|@Path|discover|popular|trending|recommendations|similar|images' "$SRC/ge" --glob '*.java' | head -n 1400 || true
+          echo "=== List and search endpoint call sites ==="
+          rg -n -i -C 5 'discover/movie|discover/tv|movie/popular|tv/popular|trending/movie|trending/tv|recommendations|similar|search/movie|search/tv|/movie/|/tv/' "$SRC" --glob '*.java' | head -n 1200 || true
+          echo "=== App-specific card and image UI references ==="
+          rg -n -i -C 3 'backdrop|landscape|horizontal|poster|imageUrl|image_url' "$SRC" --glob '*.java' --glob '!**/com/**' | head -n 1200 || true
