@@ -278,9 +278,14 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private MediaSource makeSource(TrailerPlaybackSourceV2 source) {
+        java.util.Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("Referer", "https://www.youtube.com/");
+        headers.put("Origin", "https://www.youtube.com");
+        headers.put("Accept", "*/*");
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent("Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 Chrome/133.0.0.0 Safari/537.36")
-                .setConnectTimeoutMs(15000).setReadTimeoutMs(20000)
+                .setDefaultRequestProperties(headers)
+                .setConnectTimeoutMs(20000).setReadTimeoutMs(30000)
                 .setAllowCrossProtocolRedirects(true);
         DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), http);
         if (source.hls) {
