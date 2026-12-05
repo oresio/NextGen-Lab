@@ -1,0 +1,70 @@
+name: Inspect NexTv 3.5.0 carousel image paths
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/inspect-nextv-carousel-paths.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install inspection tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y unzip ripgrep zip
+          mkdir -p "$RUNNER_TEMP/tools/jadx"
+          curl -fL https://github.com/skylot/jadx/releases/download/v1.5.3/jadx-1.5.3.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/tools/jadx"
+      - name: Trace carousel builders and image consumers in test 65
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          APK="$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk"
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/jadx" "$RUNNER_TEMP/report/classes"
+          "$RUNNER_TEMP/tools/jadx/bin/jadx" --show-bad-code -d "$RUNNER_TEMP/jadx" "$APK" || true
+          SRC="$RUNNER_TEMP/jadx/sources"
+          OUT="$RUNNER_TEMP/report"
+          echo "APK SHA256" > "$OUT/README.txt"
+          sha256sum "$APK" >> "$OUT/README.txt"
+          echo >> "$OUT/README.txt"
+          echo "Candidate UI/carousel classes" >> "$OUT/README.txt"
+          rg -l -i 'carousel|horizontal.*(list|pager|row)|lazyrow|viewpager|recyclerview|snaphelper|adapter' "$SRC" > "$OUT/candidate-ui-files.txt" || true
+          echo "Image model / URL consumers" >> "$OUT/README.txt"
+          rg -l -i 'backdrop_path|poster_path|TmdbMoviePreview|TmdbSeriesPreview|TmdbImage|ImageLoader|Glide|Coil|Picasso' "$SRC" > "$OUT/candidate-image-files.txt" || true
+          echo "TMDB service methods and preview mapper callsites" >> "$OUT/README.txt"
+          rg -n -i -C 8 'include_image_language|backdrop_path|TmdbMoviePreview|TmdbSeriesPreview|Lge/(J|w);->b\(|Lge/(t|F);->' "$SRC" > "$OUT/tmdb-call-map.txt" || true
+          echo "Carousel/card class references" >> "$OUT/README.txt"
+          rg -n -i -C 5 'carousel|horizontal.*(list|pager|row)|lazyrow|viewpager|recyclerview|snaphelper|adapter' "$SRC" > "$OUT/carousel-call-map.txt" || true
+          echo "Image model references outside service and model classes" >> "$OUT/README.txt"
+          rg -n -i -C 5 'getBackdropPath\(|getBackdrops\(|backdrop_path|TmdbMoviePreview|TmdbSeriesPreview' "$SRC" --glob '!ge/t.java' --glob '!ge/F.java' --glob '!ge/L.java' --glob '!ge/Tmdb*.java' > "$OUT/image-consumers.txt" || true
+          echo "Copying likely carousel and image consumer classes for full inspection" >> "$OUT/README.txt"
+          while IFS= read -r f; do
+            case "$f" in
+              *carousel*|*Carousel*|*Adapter*|*adapter*|*Horizontal*|*horizontal*|*Pager*|*pager*|*Preview*|*Tmdb*|*Image*|*image*)
+                mkdir -p "$OUT/classes/$(dirname "${f#"$SRC"/}")"
+                cp "$f" "$OUT/classes/${f#"$SRC"/}" ;;
+            esac
+          done < <(cat "$OUT/candidate-ui-files.txt" "$OUT/candidate-image-files.txt" | sort -u)
+          echo "Also preserve service, mapper and backdrop selector classes" >> "$OUT/README.txt"
+          for f in ge/t.java ge/F.java ge/L.java ge/J.java ge/w.java; do
+            test ! -f "$SRC/$f" || cp --parents "$SRC/$f" "$OUT/classes"
+          done
+          (cd "$RUNNER_TEMP" && zip -qr nextv-carousel-inspection-test65.zip report)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextv-carousel-inspection-test65
+          path: ${{ runner.temp }}/nextv-carousel-inspection-test65.zip
+          retention-days: 7
