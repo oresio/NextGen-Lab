@@ -1,0 +1,58 @@
+name: NexTv 3.5.0 - trace TMDB card callers v2
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/trace-tmdb-card-callers-v2.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install apktool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+      - name: Decode original test 65
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          java -jar apktool.jar d -f "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" -o decoded
+      - name: Trace selector and service callsites
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("decoded")
+          patterns=[r'Lge/L;->',r'Lge/F\$c;|Lge/F;->|Lge/t;->',r'Lge/w;|Lge/J;']
+          for raw in patterns:
+            pat=re.compile(raw)
+            print("\\n========== CALLSITES "+raw+" ==========")
+            n=0
+            for f in root.glob("smali*/**/*.smali"):
+              lines=f.read_text(encoding="utf-8",errors="replace").splitlines()
+              for i,line in enumerate(lines):
+                if pat.search(line):
+                  a=max(0,i-20); b=min(len(lines),i+21)
+                  print(f"\\n--- {f}:{i+1} ---")
+                  print("\\n".join(f"{j+1}: {lines[j]}" for j in range(a,b)))
+                  n+=1
+                  if n>=120: break
+              if n>=120: break
+            print("TOTAL",n)
+          for f in [*root.glob("smali*/ge/L.smali"),*root.glob("smali*/ge/F$c.smali"),*root.glob("smali*/ge/w.smali"),*root.glob("smali*/ge/J.smali")]:
+            print("\\n========== "+str(f)+" ==========")
+            lines=f.read_text(encoding="utf-8",errors="replace").splitlines()
+            print("\\n".join(f"{i+1}: {line}" for i,line in enumerate(lines[:900])))
+          PY
