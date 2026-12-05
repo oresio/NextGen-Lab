@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      # Build from the signed test 66 APK to preserve the shared banner/details fix.
+      # Start from test 65 and apply only the two targeted removals.
       - uses: actions/checkout@v4
 
       - name: Install APK tools
