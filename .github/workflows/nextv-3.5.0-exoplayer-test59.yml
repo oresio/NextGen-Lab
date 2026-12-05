@@ -1,10 +1,10 @@
-name: NexTv 3.5.0 TRAILER 01
+name: NexTv 3.5.0 TRAILER 02
 # NewPipe Extractor 0.26.5 + existing Media3 1.6.1
 
 on:
   push:
     branches:
-      - test/newpipe-trailer-test67
+      - test/trailer-02-newpipe-hls
   pull_request:
     branches:
       - main
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: test/newpipe-trailer-test67
+          ref: test/trailer-02-newpipe-hls
 
       - name: Install Android build tools
         run: |
@@ -51,17 +51,18 @@ jobs:
       - name: Resolve Media3 1.6.1 compile dependencies
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/media3-artifacts" "$RUNNER_TEMP/compile-jars" "$RUNNER_TEMP/newpipe-jars" "$RUNNER_TEMP/media3-factory"
+          mkdir -p "$RUNNER_TEMP/media3-artifacts" "$RUNNER_TEMP/compile-jars" "$RUNNER_TEMP/newpipe-jars" "$RUNNER_TEMP/media3-factory" "$RUNNER_TEMP/media3-hls-runtime"
           mvn -B -f tools/nextv350-patches/media3-runtime-pom.xml \
             org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
             -DoutputDirectory="$RUNNER_TEMP/media3-artifacts" \
             -DincludeScope=compile -DincludeTypes=jar,aar
-          python3 - "$RUNNER_TEMP/media3-artifacts" "$RUNNER_TEMP/compile-jars" "$RUNNER_TEMP/newpipe-jars" "$RUNNER_TEMP/media3-factory" <<'PY'
+          python3 - "$RUNNER_TEMP/media3-artifacts" "$RUNNER_TEMP/compile-jars" "$RUNNER_TEMP/newpipe-jars" "$RUNNER_TEMP/media3-factory" "$RUNNER_TEMP/media3-hls-runtime" <<'PY'
           import io, pathlib, shutil, sys, zipfile
-          source, compile_dir, newpipe_dir, factory_dir = map(pathlib.Path, sys.argv[1:])
+          source, compile_dir, newpipe_dir, factory_dir, hls_dir = map(pathlib.Path, sys.argv[1:])
           compile_dir.mkdir(parents=True, exist_ok=True)
           newpipe_dir.mkdir(parents=True, exist_ok=True)
           factory_dir.mkdir(parents=True, exist_ok=True)
+          hls_dir.mkdir(parents=True, exist_ok=True)
           for artifact in source.iterdir():
               if artifact.suffix == ".jar":
                   shutil.copy2(artifact, compile_dir / artifact.name)
@@ -81,6 +82,13 @@ jobs:
                                               destination = factory_dir / class_name
                                               destination.parent.mkdir(parents=True, exist_ok=True)
                                               destination.write_bytes(classes.read(class_name))
+                              if artifact.name == "media3-exoplayer-hls-1.6.1.aar" and member == "classes.jar":
+                                  with zipfile.ZipFile(io.BytesIO(jar_bytes)) as classes:
+                                      for class_name in classes.namelist():
+                                          if class_name.startswith("androidx/media3/exoplayer/hls/") and class_name.endswith(".class"):
+                                              destination = hls_dir / class_name
+                                              destination.parent.mkdir(parents=True, exist_ok=True)
+                                              destination.write_bytes(classes.read(class_name))
           if not list(compile_dir.glob("*.jar")):
               raise SystemExit("No compile jars resolved")
           if not list(newpipe_dir.glob("*.jar")):
@@ -89,8 +97,11 @@ jobs:
               raise SystemExit("Exact NewPipe NanoJSON runtime JAR was not resolved")
           if not list(factory_dir.rglob("DefaultRenderersFactory*.class")):
               raise SystemExit("DefaultRenderersFactory 1.6.1 class was not extracted")
+          if not list(hls_dir.rglob("HlsMediaSource.class")):
+              raise SystemExit("HlsMediaSource 1.6.1 runtime class was not extracted")
           print("NewPipe runtime jars:", ", ".join(sorted(p.name for p in newpipe_dir.glob("*.jar"))))
-          print("Missing Media3 factory classes:", len(list(factory_dir.rglob("DefaultRenderersFactory*.class"))))
+          print("DefaultRenderersFactory classes:", len(list(factory_dir.rglob("DefaultRenderersFactory*.class"))))
+          print("HLS runtime classes:", len(list(hls_dir.rglob("*.class"))))
           PY
           test -f "$RUNNER_TEMP/media3-artifacts/media3-exoplayer-1.6.1.aar"
 
@@ -118,6 +129,7 @@ jobs:
             --output "$RUNNER_TEMP/trailer-dex" \
             "$RUNNER_TEMP/trailer-classes"/app/nextv/trailer/*.class \
             "$RUNNER_TEMP/media3-factory"/androidx/media3/exoplayer/DefaultRenderersFactory*.class \
+            "$RUNNER_TEMP/media3-hls-runtime" \
             "$RUNNER_TEMP/newpipe-jars"/*.jar
           # Inspect the DEX class_defs table, not the string pool: compiled
           # trailer classes legitimately reference Media3 APIs supplied by test 50.
@@ -148,14 +160,19 @@ jobs:
                   type_idx = struct.unpack_from("<I", data, class_off + 32*i)[0]
                   descriptor = types[type_idx]
                   defined.append(descriptor)
-                  if descriptor.startswith("Landroidx/media3/") and not descriptor.startswith("Landroidx/media3/exoplayer/DefaultRenderersFactory"):
+                  allowed_factory = descriptor.startswith("Landroidx/media3/exoplayer/DefaultRenderersFactory")
+                  allowed_hls = descriptor.startswith("Landroidx/media3/exoplayer/hls/")
+                  if descriptor.startswith("Landroidx/media3/") and not (allowed_factory or allowed_hls):
                       raise SystemExit(f"Unexpected bundled Media3 class definition in {dex.name}: {descriptor}")
               factory = [name for name in defined if name == "Landroidx/media3/exoplayer/DefaultRenderersFactory;" or name.startswith("Landroidx/media3/exoplayer/DefaultRenderersFactory$")]
               if not any(name == "Landroidx/media3/exoplayer/DefaultRenderersFactory;" for name in defined):
                   raise SystemExit(f"Required DefaultRenderersFactory class missing from {dex.name}")
               if not any(name == "Lcom/grack/nanojson/JsonObject;" for name in defined):
                   raise SystemExit(f"Required NewPipe NanoJSON JsonObject class missing from {dex.name}")
-              print(f"{dex.name}: {len(defined)} class definitions; DefaultRenderersFactory definitions={len(factory)}; NanoJSON present; no duplicate Media3 classes")
+              if not any(name == "Landroidx/media3/exoplayer/hls/HlsMediaSource;" for name in defined):
+                  raise SystemExit(f"Required Media3 HlsMediaSource class missing from {dex.name}")
+              hls_count = sum(1 for name in defined if name.startswith("Landroidx/media3/exoplayer/hls/"))
+              print(f"{dex.name}: {len(defined)} class definitions; DefaultRenderersFactory={len(factory)}; HLS={hls_count}; NanoJSON present; no duplicate Media3 core classes")
           PY
           python3 - "$RUNNER_TEMP/trailer-dex" "$RUNNER_TEMP" <<'PY'
           import pathlib, shutil, sys
@@ -186,39 +203,39 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/trailer01-unsigned.apk"
+          cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/trailer02-unsigned.apk"
           for n in {6..15}; do
-            unzip -l "$RUNNER_TEMP/trailer01-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/trailer01-unsigned.apk" "classes${n}.dex" || true
+            unzip -l "$RUNNER_TEMP/trailer02-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/trailer02-unsigned.apk" "classes${n}.dex" || true
           done
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/trailer01-unsigned.apk" "${dex_names[@]}")
-          zipalign -f -p 4 "$RUNNER_TEMP/trailer01-unsigned.apk" "$RUNNER_TEMP/trailer01-aligned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/trailer02-unsigned.apk" "${dex_names[@]}")
+          zipalign -f -p 4 "$RUNNER_TEMP/trailer02-unsigned.apk" "$RUNNER_TEMP/trailer02-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$RUNNER_TEMP/trailer01-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" "$RUNNER_TEMP/trailer02-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" >/dev/null
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" >/dev/null
           # Verify the exact runtime DEX files survived APK insertion and alignment.
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
           for name in "${dex_names[@]}"; do
-            unzip -p "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$name" > "$RUNNER_TEMP/final-$name"
+            unzip -p "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" "$name" > "$RUNNER_TEMP/final-$name"
             cmp "$RUNNER_TEMP/$name" "$RUNNER_TEMP/final-$name"
           done
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk.sha256"
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk.sha256"
 
-      - name: Publish TRAILER 01 release
+      - name: Publish TRAILER 02 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-trailer-01"
+          tag="nextv-3.5.0-trailer-02"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk.sha256" --clobber
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk.sha256" \
-              --title "NexTv 3.5.0 TRAILER 01 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON" \
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_02.apk.sha256" \
+              --title "NexTv 3.5.0 TRAILER 02 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON" \
               --notes "Base binária exata do teste 50. Substitui apenas o runtime do trailer: NewPipe Extractor 0.26.5 obtém streams do YouTube e Media3 1.6.1 reproduz inline. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. NewPipe e dependências próprias são incluídos no DEX, sem duplicar classes Media3."
           fi
-          gh release edit "$tag" --title "NexTv 3.5.0 TRAILER 01 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON"
+          gh release edit "$tag" --title "NexTv 3.5.0 TRAILER 02 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON"
