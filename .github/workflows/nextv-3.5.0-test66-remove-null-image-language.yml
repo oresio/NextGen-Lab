@@ -1,0 +1,107 @@
+name: NexTv 3.5.0 - teste 66 remove null image language
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/nextv-3.5.0-test66-remove-null-image-language.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install APK tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y zipalign apksigner unzip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar --version
+
+      - name: Download test 65 base APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab \
+            --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" NexTv_3.5.0_teste_65_base.apk
+          unzip -t NexTv_3.5.0_teste_65_base.apk >/dev/null
+          sha256sum NexTv_3.5.0_teste_65_base.apk
+
+      - name: Decode and remove null from include_image_language
+        run: |
+          set -euo pipefail
+          java -jar apktool.jar d -f NexTv_3.5.0_teste_65_base.apk -o decoded
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("decoded")
+          files = list(root.glob("smali*/**/*.smali"))
+          total = 0
+          changed = []
+          for path in files:
+              original = path.read_text(encoding="utf-8")
+              # Only remove the null-language token from the TMDB image-language
+              # suffix. The app language and English fallback remain unchanged.
+              updated, count = re.subn(r'(?<=,en),null(?=["\\s])', '', original)
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  total += count
+                  changed.append((str(path), count))
+
+          print("Changed include_image_language suffix occurrences:", total)
+          for path, count in changed:
+              print(f"{path}: {count}")
+          if total < 3:
+              raise SystemExit(
+                  f"Expected at least the three known movie/series detail call sites; found {total}. "
+                  "Refusing to build an incomplete patch."
+              )
+          PY
+
+      - name: Verify patch and rebuild APK
+        run: |
+          set -euo pipefail
+          if grep -RniE 'include_image_language|,en,null' decoded/smali* | grep ',en,null'; then
+            echo "::error::Found remaining ,en,null image-language suffix"
+            exit 1
+          fi
+          java -jar apktool.jar b decoded -o NexTv_3.5.0_teste_66_unsigned.apk
+          zipalign -f 4 NexTv_3.5.0_teste_66_unsigned.apk NexTv_3.5.0_teste_66_aligned.apk
+
+      - name: Sign with project keystore and verify
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > signing.keystore
+          apksigner sign --ks signing.keystore --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
+            --out NexTv_3.5.0_teste_66.apk NexTv_3.5.0_teste_66_aligned.apk
+          apksigner verify --verbose NexTv_3.5.0_teste_66.apk
+          sha256sum NexTv_3.5.0_teste_66.apk > NexTv_3.5.0_teste_66.apk.sha256
+
+      - name: Publish test 66 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create nextv-3.5.0-teste-66 \
+            NexTv_3.5.0_teste_66.apk NexTv_3.5.0_teste_66.apk.sha256 \
+            --repo oresio/NextGen-Lab \
+            --title "NexTv 3.5.0 teste 66 - remove null from TMDB image language" \
+            --notes "Build experimental baseada no teste 65. Remove apenas o token null de include_image_language; mantém o idioma da aplicação e inglês. APK recompilado, alinhado e assinado com a keystore do projeto."
