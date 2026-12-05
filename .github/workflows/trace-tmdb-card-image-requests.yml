@@ -1,0 +1,59 @@
+name: NexTv 3.5.0 - trace TMDB card image requests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - nextv-3.5.0-test66-landscape-backdrops
+    paths:
+      - '.github/workflows/trace-tmdb-card-image-requests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install apktool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+      - name: Download and decode test 65
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download nextv-3.5.0-teste-65 --repo oresio/NextGen-Lab --pattern "NexTv_3.5.0_teste_65.apk" --dir "$RUNNER_TEMP"
+          java -jar apktool.jar d -f "$RUNNER_TEMP/NexTv_3.5.0_teste_65.apk" -o decoded
+      - name: Trace TMDB image-language methods and backdrop mapping
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("decoded")
+          patterns = [
+              re.compile(r'include_image_language|,en,null|images,videos'),
+              re.compile(r'getBackdropPath|iso_639_1|backdrops'),
+          ]
+          for pat in patterns:
+              print("\\n========== MATCHES:", pat.pattern, "==========")
+              count = 0
+              for f in root.glob("smali*/**/*.smali"):
+                  lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+                  hits = [i for i,line in enumerate(lines) if pat.search(line)]
+                  if not hits: continue
+                  for i in hits:
+                      start=max(0,i-24); end=min(len(lines),i+25)
+                      print(f"\\n--- {f}:{i+1} ---")
+                      print("\\n".join(f"{j+1}: {lines[j]}" for j in range(start,end)))
+                      count += 1
+                      if count >= 160:
+                          print("TRUNCATED after 160 matches")
+                          break
+                  if count >= 160: break
+              print("TOTAL PRINTED:", count)
+          PY
