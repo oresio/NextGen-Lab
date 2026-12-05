@@ -99,6 +99,10 @@ jobs:
               raise SystemExit("DefaultRenderersFactory 1.6.1 class was not extracted")
           if not list(hls_dir.rglob("HlsMediaSource.class")):
               raise SystemExit("HlsMediaSource 1.6.1 runtime class was not extracted")
+          # D8 needs a JAR, not a directory tree.
+          with zipfile.ZipFile(source / "media3-hls-runtime.jar", "w", zipfile.ZIP_DEFLATED) as jar:
+              for class_file in hls_dir.rglob("*.class"):
+                  jar.write(class_file, class_file.relative_to(hls_dir).as_posix())
           print("NewPipe runtime jars:", ", ".join(sorted(p.name for p in newpipe_dir.glob("*.jar"))))
           print("DefaultRenderersFactory classes:", len(list(factory_dir.rglob("DefaultRenderersFactory*.class"))))
           print("HLS runtime classes:", len(list(hls_dir.rglob("*.class"))))
@@ -129,7 +133,7 @@ jobs:
             --output "$RUNNER_TEMP/trailer-dex" \
             "$RUNNER_TEMP/trailer-classes"/app/nextv/trailer/*.class \
             "$RUNNER_TEMP/media3-factory"/androidx/media3/exoplayer/DefaultRenderersFactory*.class \
-            "$RUNNER_TEMP/media3-hls-runtime" \
+            "$RUNNER_TEMP/media3-artifacts/media3-hls-runtime.jar" \
             "$RUNNER_TEMP/newpipe-jars"/*.jar
           # Inspect the DEX class_defs table, not the string pool: compiled
           # trailer classes legitimately reference Media3 APIs supplied by test 50.
