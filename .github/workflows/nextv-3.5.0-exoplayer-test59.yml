@@ -4,7 +4,7 @@ name: NexTv 3.5.0 TRAILER 01
 on:
   push:
     branches:
-      - test/newpipe-trailer-trailer01
+      - test/newpipe-trailer-test67
   pull_request:
     branches:
       - main
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: test/newpipe-trailer-trailer01
+          ref: test/newpipe-trailer-test67
 
       - name: Install Android build tools
         run: |
@@ -195,30 +195,30 @@ jobs:
           zipalign -f -p 4 "$RUNNER_TEMP/trailer01-unsigned.apk" "$RUNNER_TEMP/trailer01-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" "$RUNNER_TEMP/trailer01-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$RUNNER_TEMP/trailer01-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" >/dev/null
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" >/dev/null
           # Verify the exact runtime DEX files survived APK insertion and alignment.
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
           for name in "${dex_names[@]}"; do
-            unzip -p "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" "$name" > "$RUNNER_TEMP/final-$name"
+            unzip -p "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$name" > "$RUNNER_TEMP/final-$name"
             cmp "$RUNNER_TEMP/$name" "$RUNNER_TEMP/final-$name"
           done
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk.sha256"
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk.sha256"
 
       - name: Publish TRAILER 01 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-66"
+          tag="nextv-3.5.0-trailer-01"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk.sha256" --clobber
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_66.apk.sha256" \
-              --title "NexTv 3.5.0 TRAILER 01 - TRAILER - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON" \
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_01.apk.sha256" \
+              --title "NexTv 3.5.0 TRAILER 01 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON" \
               --notes "Base binária exata do teste 50. Substitui apenas o runtime do trailer: NewPipe Extractor 0.26.5 obtém streams do YouTube e Media3 1.6.1 reproduz inline. O poster, clearlogo, sinopse e composição do banner permanecem os do teste 50. NewPipe e dependências próprias são incluídos no DEX, sem duplicar classes Media3."
           fi
-          gh release edit "$tag" --title "NexTv 3.5.0 TRAILER 01 - TRAILER - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON"
+          gh release edit "$tag" --title "NexTv 3.5.0 TRAILER 01 - NewPipe Extractor 0.26.5 + Media3 1.6.1 + NanoJSON"
