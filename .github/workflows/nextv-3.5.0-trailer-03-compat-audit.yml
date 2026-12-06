@@ -440,30 +440,11 @@ jobs:
             adb install -r "$RUNNER_TEMP/compat/app/build/outputs/apk/debug/app-debug.apk"
             adb logcat -c
             adb shell am start -n app.nextv.runtimeaudit/app.nextv.runtimeaudit.RuntimeSmokeActivity
-            python3 - <<'PY'
-            import os, pathlib, subprocess, time, sys
-            for _ in range(90):
-                result = subprocess.run(["adb", "logcat", "-d"], capture_output=True, text=True)
-                if "NEXTRUNTIME_SMOKE" in result.stdout and "SMOKE_DONE" in result.stdout:
-                    break
-                time.sleep(2)
-            else:
-                print("Smoke test timed out waiting for SMOKE_DONE")
-            result = subprocess.run(["adb", "logcat", "-d"], capture_output=True, text=True)
-            log = result.stdout
-            log_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "runtime-smoke.log"
-            log_path.write_text(log, encoding="utf-8")
-            print("Saved runtime log:", log_path)
-            for line in log.splitlines():
-                if any(term in line for term in ("NEXTRUNTIME_SMOKE", "FATAL EXCEPTION", "NoClassDefFoundError", "NoSuchMethodError")):
-                    print(line)
-            if "NEXTRUNTIME_SMOKE" not in log or "RHINO_OK:42" not in log:
-                sys.exit("Rhino runtime check failed on Android API 30")
-            if "NEWPIPE_OK:stream-extracted" in log:
-                print("NewPipe extracted a real YouTube stream on Android API 30.")
-            else:
-                print("::warning::Rhino ran, but YouTube extraction did not complete; inspect runtime-smoke.log.")
-            PY
+            for i in $(seq 1 90); do adb logcat -d > "$RUNNER_TEMP/runtime-smoke.log"; grep -q "NEXTRUNTIME_SMOKE.*SMOKE_DONE" "$RUNNER_TEMP/runtime-smoke.log" && break; sleep 2; done
+            adb logcat -d > "$RUNNER_TEMP/runtime-smoke.log"
+            grep -E "NEXTRUNTIME_SMOKE|FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError" "$RUNNER_TEMP/runtime-smoke.log" || true
+            grep -q "NEXTRUNTIME_SMOKE.*RHINO_OK:42" "$RUNNER_TEMP/runtime-smoke.log"
+            if grep -q "NEXTRUNTIME_SMOKE.*NEWPIPE_OK:stream-extracted" "$RUNNER_TEMP/runtime-smoke.log"; then echo "NewPipe extracted a real YouTube stream on Android API 30."; else echo "::warning::Rhino ran, but YouTube extraction did not complete; inspect runtime-smoke.log."; fi
 
       - name: Publish audit summary
         if: always()
