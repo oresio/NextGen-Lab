@@ -446,10 +446,21 @@ jobs:
             adb logcat -c
             adb shell am start -n app.nextv.runtimeaudit/app.nextv.runtimeaudit.RuntimeSmokeActivity
             sleep 120
-            adb logcat -d > "$RUNNER_TEMP/runtime-smoke.log"
-            grep -E "NEXTRUNTIME_SMOKE|FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError" "$RUNNER_TEMP/runtime-smoke.log" || true
+            adb logcat -d -v threadtime > "$RUNNER_TEMP/runtime-smoke.log"
+            grep -E "NEXTRUNTIME_SMOKE|NexTvNewPipe|FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError" "$RUNNER_TEMP/runtime-smoke.log" || true
             grep -q "NEXTRUNTIME_SMOKE.*RHINO_OK:42" "$RUNNER_TEMP/runtime-smoke.log"
-            if grep -q "NEXTRUNTIME_SMOKE.*NEWPIPE_OK:stream-extracted" "$RUNNER_TEMP/runtime-smoke.log"; then echo "NewPipe extracted a real YouTube stream on Android API 30."; else echo "::warning::Rhino ran, but YouTube extraction did not complete; inspect runtime-smoke.log."; fi
+            grep -q "NEXTRUNTIME_SMOKE.*NEWPIPE_OK:stream-extracted" "$RUNNER_TEMP/runtime-smoke.log"
+            echo "Rhino and NewPipe both passed on Android API 30."
+
+      - name: Upload Android 11 extraction diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trailer-03-android11-newpipe-diagnostics
+          path: |
+            ${{ runner.temp }}/runtime-smoke.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Publish audit summary
         if: always()
@@ -460,7 +471,7 @@ jobs:
             echo "- NewPipe Extractor: 0.27.1."
             echo "- Target runtime: Android API 30 / Fire OS 8."
             echo "- Gradle core-library NIO desugaring: enabled for the isolated compatibility build."
-            echo "- Android API 30 emulator: Rhino execution is required; NewPipe extraction outcome is recorded separately."
+            echo "- Android API 30 emulator: Rhino and successful NewPipe YouTube stream extraction are both required."
             echo "- Media3 1.6.1 delta: only missing classes included; duplicate base DEX classes rejected." 
             echo "- Banner source files were compiled without changing their UI source."
           } >> "$GITHUB_STEP_SUMMARY"
