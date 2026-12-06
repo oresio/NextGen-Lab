@@ -46,6 +46,12 @@
       <artifactId>rhino</artifactId>
       <version>1.8.1</version>
     </dependency>
+    <!-- NewPipe Extractor 0.27.1 declares Jsoup as a runtime dependency; resolve it into the Android DEX explicitly. -->
+    <dependency>
+      <groupId>org.jsoup</groupId>
+      <artifactId>jsoup</artifactId>
+      <version>1.24.1</version>
+    </dependency>
     <!-- Keep the exact NanoJSON fork used by TeamNewPipe pinned explicitly. -->
     <dependency>
       <groupId>com.github.TeamNewPipe</groupId>
