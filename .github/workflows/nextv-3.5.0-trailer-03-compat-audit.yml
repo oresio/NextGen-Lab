@@ -441,7 +441,7 @@ jobs:
             adb logcat -c
             adb shell am start -n app.nextv.runtimeaudit/app.nextv.runtimeaudit.RuntimeSmokeActivity
             python3 - <<'PY'
-            import subprocess, time, sys
+            import os, pathlib, subprocess, time, sys
             for _ in range(90):
                 result = subprocess.run(["adb", "logcat", "-d"], capture_output=True, text=True)
                 if "NEXTRUNTIME_SMOKE" in result.stdout and "SMOKE_DONE" in result.stdout:
@@ -451,8 +451,9 @@ jobs:
                 print("Smoke test timed out waiting for SMOKE_DONE")
             result = subprocess.run(["adb", "logcat", "-d"], capture_output=True, text=True)
             log = result.stdout
-            with open("$RUNNER_TEMP/runtime-smoke.log", "w", encoding="utf-8") as f:
-                f.write(log)
+            log_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "runtime-smoke.log"
+            log_path.write_text(log, encoding="utf-8")
+            print("Saved runtime log:", log_path)
             for line in log.splitlines():
                 if any(term in line for term in ("NEXTRUNTIME_SMOKE", "FATAL EXCEPTION", "NoClassDefFoundError", "NoSuchMethodError")):
                     print(line)
