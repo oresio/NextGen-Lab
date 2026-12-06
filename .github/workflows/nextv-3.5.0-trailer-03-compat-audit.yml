@@ -454,6 +454,7 @@ jobs:
 
       - name: Upload Android 11 extraction diagnostics
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: trailer-03-android11-newpipe-diagnostics
