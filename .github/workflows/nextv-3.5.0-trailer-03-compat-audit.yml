@@ -428,6 +428,8 @@ jobs:
 
       - name: Run Rhino and NewPipe smoke test on Android 11 emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: default
