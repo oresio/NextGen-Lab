@@ -1,5 +1,6 @@
 name: NexTv 3.5.0 TRAILER 03
 # NewPipe Extractor 0.27.1 + Media3 1.6.1 missing-class delta + Android 11 desugaring
+# This workflow is also installed on the default branch so workflow_run events are received.
 
 on:
   workflow_run:
