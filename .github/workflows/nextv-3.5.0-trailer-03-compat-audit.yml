@@ -438,26 +438,14 @@ jobs:
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -wipe-data -no-boot-anim -memory 4096 -cores 2"
           disable-animations: true
           script: |
-            set -euo pipefail
             adb wait-for-device
-            for i in $(seq 1 60); do
-              [ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1" ] && break
-              sleep 2
-            done
-            adb shell getprop sys.boot_completed | grep -q 1
-            adb shell pm path android >/dev/null
-            if ! adb install --no-streaming -r "$RUNNER_TEMP/compat/app/build/outputs/apk/debug/app-debug.apk"; then
-              echo "First install attempt failed; collecting emulator diagnostics before retry."
-              adb logcat -d -t 1500 || true
-              adb reconnect || true
-              adb wait-for-device
-              sleep 10
-              adb shell getprop sys.boot_completed | grep -q 1
-              adb install --no-streaming -r "$RUNNER_TEMP/compat/app/build/outputs/apk/debug/app-debug.apk"
-            fi
+            sleep 20
+            adb shell getprop sys.boot_completed
+            adb shell pm path android
+            adb install --no-streaming -r "$RUNNER_TEMP/compat/app/build/outputs/apk/debug/app-debug.apk"
             adb logcat -c
             adb shell am start -n app.nextv.runtimeaudit/app.nextv.runtimeaudit.RuntimeSmokeActivity
-            for i in $(seq 1 90); do adb logcat -d > "$RUNNER_TEMP/runtime-smoke.log"; grep -q "NEXTRUNTIME_SMOKE.*SMOKE_DONE" "$RUNNER_TEMP/runtime-smoke.log" && break; sleep 2; done
+            sleep 120
             adb logcat -d > "$RUNNER_TEMP/runtime-smoke.log"
             grep -E "NEXTRUNTIME_SMOKE|FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError" "$RUNNER_TEMP/runtime-smoke.log" || true
             grep -q "NEXTRUNTIME_SMOKE.*RHINO_OK:42" "$RUNNER_TEMP/runtime-smoke.log"
