@@ -476,3 +476,5 @@ jobs:
             echo "- Media3 1.6.1 delta: only missing classes included; duplicate base DEX classes rejected." 
             echo "- Banner source files were compiled without changing their UI source."
           } >> "$GITHUB_STEP_SUMMARY"
+
+# Re-trigger compatibility audit after hardening the TRAILER 03 build gate.
