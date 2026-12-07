@@ -74,7 +74,7 @@ public final class TrailerBannerView extends FrameLayout {
         @Override public void run() {
             if (released || player == null || videoId == null || started || !isTelevision()) return;
             started = true;
-            player.setPlayWhenReady(true);
+            invokePlaybackCommand(true);
             TrailerDiagnostics.log(getContext(), "ExoPlayer autoplay after 5-second hero hold");
         }
     };
@@ -311,7 +311,7 @@ public final class TrailerBannerView extends FrameLayout {
                             try {
                                 MediaSource media = makeSource(source);
                                 prepareSourceCompat(media);
-                                player.setPlayWhenReady(false);
+                                player.pause();
                                 TrailerDiagnostics.log(getContext(), "Source prepared id=" + id
                                         + " height=" + source.height + " hls=" + source.hls
                                         + " separateAudio=" + source.hasSeparateAudio()
@@ -439,7 +439,7 @@ public final class TrailerBannerView extends FrameLayout {
         super.onAttachedToWindow();
         if (player != null && videoId != null && isTelevision()) {
             started = false; autoplayAt = System.currentTimeMillis() + 5000L;
-            player.seekTo(0L); player.setPlayWhenReady(false);
+            player.seekTo(0L); player.pause();
             main.removeCallbacks(autoplay); main.postDelayed(autoplay, 5000L);
         } else if (contentKey != null && videoId == null && isTelevision()) {
             Object m = model; String f = fallbackId; contentKey = null; setContentModel(m, f);
@@ -454,6 +454,30 @@ public final class TrailerBannerView extends FrameLayout {
         if (player != null) player.pause();
         TrailerDiagnostics.log(getContext(), "ExoPlayer detached; playback paused");
         super.onDetachedFromWindow();
+    }
+
+    /** Avoid linking setPlayWhenReady, which is absent from the Media3 interface in the base APK. */
+    private void invokePlaybackCommand(boolean play) {
+        if (player == null) return;
+        String primary = play ? "play" : "pause";
+        try {
+            java.lang.reflect.Method method = player.getClass().getMethod(primary);
+            method.invoke(player);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer " + primary + "() invoked through runtime API");
+            return;
+        } catch (NoSuchMethodException ignored) {
+            // Older runtime fallback below.
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "ExoPlayer " + primary + "() failed", error);
+            return;
+        }
+        try {
+            java.lang.reflect.Method method = player.getClass().getMethod("setPlayWhenReady", boolean.class);
+            method.invoke(player, Boolean.valueOf(play));
+            TrailerDiagnostics.log(getContext(), "ExoPlayer setPlayWhenReady invoked reflectively");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "No compatible ExoPlayer playback command", error);
+        }
     }
 
     private void releasePlayer() {
