@@ -114,11 +114,11 @@ jobs:
           d8 --min-api 28 --lib "$ANDROID_HOME/platforms/android-35/android.jar" \
             --output "$RUNNER_TEMP/trailer-dex" "$RUNNER_TEMP/trailer-classes"/app/nextv/trailer/*.class
           test -s "$RUNNER_TEMP/trailer-dex/classes.dex"
-          cp "$RUNNER_TEMP/trailer-dex/classes.dex" "$RUNNER_TEMP/classes6.dex"
+          cp "$RUNNER_TEMP/trailer-dex/classes.dex" "$RUNNER_TEMP/classes7.dex"
           for name in TrailerBannerView TrailerCompose TrailerSelectionRegistry TrailerPlaybackSourceV2 NexTv_trailer_extractor; do
-            grep -a -F -q "app/nextv/trailer/$name" "$RUNNER_TEMP/classes6.dex"
+            grep -a -F -q "app/nextv/trailer/$name" "$RUNNER_TEMP/classes7.dex"
           done
-          if grep -a -F -q 'TmdbTrailerResolver' "$RUNNER_TEMP/classes6.dex"; then
+          if grep -a -F -q 'TmdbTrailerResolver' "$RUNNER_TEMP/classes7.dex"; then
             echo "::error::Unnecessary TMDB resolver was included in the trailer runtime."
             exit 1
           fi
@@ -135,11 +135,11 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test69-unsigned.apk"
-          if unzip -l "$RUNNER_TEMP/test69-unsigned.apk" | grep -q 'classes6.dex'; then
-            echo "::error::classes6.dex already exists in the rebuilt base APK."
+          if unzip -l "$RUNNER_TEMP/test69-unsigned.apk" | grep -q 'classes7.dex'; then
+            echo "::error::classes7.dex already exists in the rebuilt base APK."
             exit 1
           fi
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test69-unsigned.apk" classes6.dex)
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test69-unsigned.apk" classes7.dex)
           zipalign -f -p 4 "$RUNNER_TEMP/test69-unsigned.apk" "$RUNNER_TEMP/test69-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
