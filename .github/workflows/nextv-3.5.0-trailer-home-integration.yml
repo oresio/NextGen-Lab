@@ -166,7 +166,7 @@ jobs:
           fi
           echo "Trailer runtime DEX compiled; only the app-owned extractor and required player classes are included."
 
-      - name: Rebuild, append trailer DEX, align and sign test 69
+      - name: Rebuild, append trailer DEX, align and sign test 70
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -176,33 +176,33 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test69-unsigned.apk"
-          if unzip -l "$RUNNER_TEMP/test69-unsigned.apk" | grep -q 'classes7.dex'; then
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test70-unsigned.apk"
+          if unzip -l "$RUNNER_TEMP/test70-unsigned.apk" | grep -q 'classes7.dex'; then
             echo "::error::classes7.dex already exists in the rebuilt base APK."
             exit 1
           fi
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test69-unsigned.apk" classes7.dex)
-          zipalign -f -p 4 "$RUNNER_TEMP/test69-unsigned.apk" "$RUNNER_TEMP/test69-aligned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test70-unsigned.apk" classes7.dex)
+          zipalign -f -p 4 "$RUNNER_TEMP/test70-unsigned.apk" "$RUNNER_TEMP/test70-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk" "$RUNNER_TEMP/test69-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" "$RUNNER_TEMP/test70-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk.sha256"
 
-      - name: Publish integrated test 69
+      - name: Publish integrated test 70
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-69"
+          tag="nextv-3.5.0-teste-70"
           notes="Built from the stable test 50 base. The Home hero Compose patch is applied to the APK: original Coil artwork remains in the same slot and the inline ExoPlayer surface is layered above it. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 only. No alternative extractor, IFrame, WebView, or mobile-specific code. Build/signature checks passed; Fire TV playback still requires runtime confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 69 - Home trailer integration" --notes "$notes"
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk.sha256" --clobber
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 70 - Home trailer integration" --notes "$notes"
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_69.apk.sha256" \
-              --title "NexTv 3.5.0 teste 69 - Home trailer integration" --notes "$notes"
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk.sha256" \
+              --title "NexTv 3.5.0 teste 70 - Home trailer integration" --notes "$notes"
           fi
