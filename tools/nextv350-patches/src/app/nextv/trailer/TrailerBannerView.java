@@ -98,6 +98,8 @@ public final class TrailerBannerView extends FrameLayout {
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         surface = new SurfaceView(context);
         surface.setZOrderOnTop(false);
+        // Fire OS compositor must place the video Surface above the Compose backdrop.
+        surface.setZOrderMediaOverlay(true);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         surface.getHolder().addCallback(surfaceCallback);
@@ -311,7 +313,7 @@ public final class TrailerBannerView extends FrameLayout {
                             try {
                                 MediaSource media = makeSource(source);
                                 prepareSourceCompat(media);
-                                player.pause();
+                                invokePlaybackCommand(false);
                                 TrailerDiagnostics.log(getContext(), "Source prepared id=" + id
                                         + " height=" + source.height + " hls=" + source.hls
                                         + " separateAudio=" + source.hasSeparateAudio()
@@ -437,23 +439,33 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (player != null && videoId != null && isTelevision()) {
-            started = false; autoplayAt = System.currentTimeMillis() + 5000L;
-            player.seekTo(0L); player.pause();
-            main.removeCallbacks(autoplay); main.postDelayed(autoplay, 5000L);
-        } else if (contentKey != null && videoId == null && isTelevision()) {
-            Object m = model; String f = fallbackId; contentKey = null; setContentModel(m, f);
+        if (contentKey == null && model != null && isTelevision()) {
+            Object m = model; String f = fallbackId;
+            setContentModel(m, f);
         }
     }
 
     @Override protected void onDetachedFromWindow() {
-        main.removeCallbacks(autoplay);
-        started = false; viewport.setVisibility(View.INVISIBLE);
-        if (task != null) task.cancel(true);
-        task = null;
-        if (player != null) player.pause();
-        TrailerDiagnostics.log(getContext(), "ExoPlayer detached; playback paused");
+        stopPlayback("AndroidView detached");
         super.onDetachedFromWindow();
+    }
+
+    /** Hard-stop all asynchronous work and release native playback on title/screen changes. */
+    void stopPlayback(String reason) {
+        generation++;
+        main.removeCallbacks(autoplay);
+        started = false;
+        videoId = null;
+        contentKey = null;
+        if (task != null) {
+            task.cancel(true);
+            task = null;
+        }
+        try { viewport.animate().cancel(); } catch (Throwable ignored) {}
+        viewport.setAlpha(0f);
+        viewport.setVisibility(View.INVISIBLE);
+        releasePlayer();
+        TrailerDiagnostics.log(getContext(), "Trailer fully stopped: " + reason);
     }
 
     /** Avoid linking setPlayWhenReady, which is absent from the Media3 interface in the base APK. */
