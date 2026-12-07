@@ -47,6 +47,11 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
+# Test 50 may already contain the earlier sibling AndroidView bridge. Remove
+# that old call before installing the Box-owned player, otherwise two surfaces
+# would be attached to the same hero slot.
+legacy_call = r"(?m)^\s*invoke-static(?:/range)?\s+\{[^}]+\}, Lapp/nextv/trailer/TrailerCompose;->hero\(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;\)V\s*$"
+method = re.sub(legacy_call, "", method)
 helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
 if helper_call not in method:
     locals_match = re.search(r"(?m)^\s*\.locals\s+(\d+)(?:\s+#.*)?\s*$", method)
