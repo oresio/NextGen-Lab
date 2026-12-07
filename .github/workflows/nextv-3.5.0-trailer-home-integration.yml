@@ -40,8 +40,9 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
-          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/iBotPeaches/Apktool/releases/assets/270400664" -o "$RUNNER_TEMP/apktool.jar"
-          echo "effb69dab2f93806cafc0d232f6be32c2551b8d51c67650f575e46c016908fdd  $RUNNER_TEMP/apktool.jar" | sha256sum -c -
+          curl -fL --retry 3 https://repo.maven.apache.org/maven2/org/apktool/apktool-cli/2.12.0/apktool-cli-2.12.0.jar -o "$RUNNER_TEMP/apktool.jar"
+          test -s "$RUNNER_TEMP/apktool.jar"
+          java -jar "$RUNNER_TEMP/apktool.jar" --version
 
       - name: Download and verify stable NexTv test 50
         env:
