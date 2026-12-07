@@ -1,0 +1,147 @@
+name: YTDLPDroid Fire OS 8 extraction test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout test workflow
+        uses: actions/checkout@v4
+        with:
+          ref: test/ytdlp-droid-fireos8-extraction
+
+      - name: Checkout pinned YTDLPDroid source
+        uses: actions/checkout@v4
+        with:
+          repository: HLahwani/yt-dlp-android
+          ref: 60903fc693786e72d9b20ca2db2e70d1f12392c4
+          path: ytdlp-android
+
+      - name: Configure Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install CMake and NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Replace sample screen with five-video extraction diagnostic
+        working-directory: ytdlp-android
+        run: |
+          cat > sample/src/main/kotlin/com/ytdlpdroid/sample/MainActivity.kt <<'KOTLIN'
+          package com.ytdlpdroid.sample
+
+          import android.os.Bundle
+          import android.view.View
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.lifecycle.lifecycleScope
+          import com.ytdlpdroid.YTDLPDroid
+          import com.ytdlpdroid.model.YTDLPError
+          import com.ytdlpdroid.sample.databinding.ActivityMainBinding
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
+
+          class MainActivity : AppCompatActivity() {
+              private lateinit var binding: ActivityMainBinding
+              private val ids = listOf(
+                  "P3uI5sLosKU",
+                  "AyIZ9tiiN8I",
+                  "vfTiEyJTcjU",
+                  "84o1Q6fB20k",
+                  "YbBAb0FxDbU"
+              )
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  binding = ActivityMainBinding.inflate(layoutInflater)
+                  setContentView(binding.root)
+                  binding.urlInputLayout.visibility = View.GONE
+                  binding.playButton.text = "Testar os 5 trailers"
+                  binding.errorText.visibility = View.VISIBLE
+                  binding.errorText.text = "Fire OS 8 / Android API 30\nPronto. Carrega no botão para testar os cinco IDs."
+                  binding.playButton.setOnClickListener { runTests() }
+              }
+
+              private fun runTests() {
+                  binding.playButton.isEnabled = false
+                  binding.errorText.text = "A iniciar extração...\n"
+                  lifecycleScope.launch {
+                      val ytdlp = withContext(Dispatchers.IO) {
+                          YTDLPDroid.Builder(cacheDir).build()
+                      }
+                      for ((index, id) in ids.withIndex()) {
+                          append("\n[${index + 1}/5] $id\n")
+                          try {
+                              val result = withContext(Dispatchers.IO) {
+                                  ytdlp.extract("https://www.youtube.com/watch?v=$id")
+                              }
+                              val video = result.videoStream
+                              val muxed = result.muxedStream
+                              append("OK | ${result.metadata.title}\n")
+                              append("MUXED: ${muxed?.mimeType ?: "não disponível"}")
+                              if (muxed != null) append(" | codec=${muxed.codec} | ${muxed.width}x${muxed.height}")
+                              append("\nVIDEO: ${video?.mimeType ?: "não disponível"}")
+                              if (video != null) append(" | codec=${video.codec} | ${video.width}x${video.height}")
+                              append("\nAUDIO: ${result.audioStream.mimeType} | ${result.audioStream.codec}\n")
+                              append("UA: ${result.streamUserAgent.take(70)}...\n")
+                          } catch (e: YTDLPError) {
+                              append("ERRO EXTRACTOR: ${e.javaClass.simpleName}: ${e.message}\n")
+                          } catch (e: Exception) {
+                              append("ERRO: ${e.javaClass.simpleName}: ${e.message}\n")
+                          }
+                      }
+                      append("\nTESTE TERMINADO. Envia o texto do ecrã ou o logcat.\n")
+                      binding.playButton.isEnabled = true
+                  }
+              }
+
+              private fun append(text: String) {
+                  runOnUiThread {
+                      binding.errorText.append(text)
+                      binding.errorText.post {
+                          val layout = binding.errorText.layout ?: return@post
+                          val scroll = layout.getLineTop(binding.errorText.lineCount) - binding.errorText.height
+                          if (scroll > 0) binding.errorText.scrollTo(0, scroll)
+                      }
+                  }
+              }
+          }
+          KOTLIN
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("sample/src/main/res/layout/activity_main.xml")
+          s = p.read_text()
+          s = s.replace('android:layout_height="wrap_content"\n        android:layout_marginTop="8dp"\n        android:text="Play" />',
+                        'android:layout_height="wrap_content"\n        android:layout_marginTop="8dp"\n        android:text="Testar os 5 trailers" />')
+          s = s.replace('android:layout_width="match_parent"\n        android:layout_height="wrap_content"\n        android:layout_marginTop="8dp"\n        android:textColor="@android:color/holo_red_dark"\n        android:visibility="gone" />',
+                        'android:layout_width="match_parent"\n        android:layout_height="0dp"\n        android:layout_weight="1"\n        android:layout_marginTop="8dp"\n        android:padding="8dp"\n        android:textColor="@android:color/white"\n        android:textSize="12sp"\n        android:fontFamily="monospace"\n        android:background="#202020"\n        android:scrollbars="vertical"\n        android:visibility="visible" />')
+          s = s.replace('<androidx.media3.ui.PlayerView\n        android:id="@+id/playerView"\n        android:layout_width="match_parent"\n        android:layout_height="0dp"\n        android:layout_weight="1"\n        android:layout_marginTop="8dp" />', '')
+          p.write_text(s)
+          PY
+
+          sed -n '1,180p' sample/src/main/AndroidManifest.xml
+
+      - name: Build diagnostic APK
+        working-directory: ytdlp-android
+        run: ./gradlew :sample:assembleDebug --stacktrace
+
+      - name: Publish APK and build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: YTDLPDroid-FireOS8-test
+          path: ytdlp-android/sample/build/outputs/apk/debug/sample-debug.apk
+          if-no-files-found: error
+          retention-days: 14
