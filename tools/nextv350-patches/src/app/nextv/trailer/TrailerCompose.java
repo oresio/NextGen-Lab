@@ -217,7 +217,7 @@ public final class TrailerCompose {
     /**
      * Replaces the original Coil node with a real Compose Box. The Box receives
      * the original image Modifier, and both Coil and AndroidView are BoxScope
-     * matchParentSize children. Poster first, transparent IFrame second.
+     * matchParentSize children. Poster first, transparent ExoPlayer video surface second.
      */
     public static void heroBox(final Object state, final Object background,
                                final Object imageModel, final Object imageModifier,
