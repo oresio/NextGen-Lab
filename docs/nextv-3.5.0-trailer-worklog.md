@@ -667,3 +667,13 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 - O patch foi alterado em `tools/nextv350-patches/patch_home_hero_trailer.py`; o workflow passa a exigir a chamada `TrailerCompose.hero` e rejeitar `heroBox`.
 - Teste 71 está em compilação a partir da base 50. Ainda não está validado em execução nem publicado. Não promover teste 70 nem declarar reprodução funcional.
 - Em caso de nova falha, é obrigatório recolher logcat/FATAL EXCEPTION da entrada na Home antes de fazer mais alterações; não repetir mudanças especulativas ao Compose.
+
+
+### Segunda falha encontrada na análise da base 50 — runtime Media3 incompleto
+
+- O audit real da APK teste 50 (GitHub Actions run `47848030584`, 2026-12-07) enumerou os DEX: `classes.dex`, `classes2.dex`, `classes3.dex`, `classes4.dex`, `classes5.dex`, `classes6.dex`. O DEX adicional correto é `classes7.dex`; esta numeração estava correta.
+- A mesma auditoria confirmou que teste 50 tem Media3 1.6.1 parcial: 114 classes Media3 retidas, incluindo `ExoPlayer` e `HlsMediaSource`, mas faltam `DefaultRenderersFactory`, `RenderersFactory`, `MediaCodecVideoRenderer`, `MediaCodecAudioRenderer`, `DefaultMediaSourceFactory`, `DefaultLoadControl`, `DefaultTrackSelector`, `MediaCodecSelector` e `ExoPlayer$Builder`.
+- A build 70 compilou `TrailerBannerView` contra os AARs Media3, mas só acrescentou as classes da app em `classes7.dex`; não acrescentou as classes Media3 que faltavam na APK. Isto repete o problema de runtime já visto em `TRAILER 02` (`NoClassDefFoundError: DefaultRenderersFactory`).
+- Correção incluída no pipeline teste 71: construir `media3-delta.jar` com as classes Media3 1.6.1 ausentes na base 50, excluindo descritores já existentes em qualquer DEX da APK, e passá-lo ao D8 junto com as classes NexTv. Verificações obrigatórias no DEX final: `DefaultRenderersFactory`, `RenderersFactory`, `ExoPlayer$Builder`, `MediaCodecVideoRenderer` e `MediaCodecAudioRenderer`.
+- Não adicionar NewPipe, Rhino ou qualquer extractor externo. Só o delta dos AARs Media3 1.6.1.
+- O teste 71 também usa o Android 11 API 30 emulator já existente no workflow de compatibilidade para arrancar a APK e confirmar que o processo continua vivo depois de 60 segundos; logcat é guardado como artifact.
