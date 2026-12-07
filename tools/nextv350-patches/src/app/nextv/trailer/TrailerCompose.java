@@ -14,8 +14,18 @@ public final class TrailerCompose {
     private static volatile java.lang.ref.WeakReference<TrailerBannerView> ACTIVE_VIEW =
             new java.lang.ref.WeakReference<TrailerBannerView>(null);
 
-    static void registerView(TrailerBannerView view) {
+    static synchronized void registerView(TrailerBannerView view) {
+        TrailerBannerView previous = activeView();
+        if (previous != null && previous != view) {
+            previous.stopPlayback("replaced by newer Compose AndroidView");
+        }
         ACTIVE_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(view);
+    }
+
+    static synchronized void stopActiveView(String reason) {
+        TrailerBannerView current = activeView();
+        if (current != null) current.stopPlayback(reason);
+        ACTIVE_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(null);
     }
 
     private static TrailerBannerView activeView() {
@@ -157,6 +167,7 @@ public final class TrailerCompose {
             // This bridge is injected into a shared scaffold-background function.
             // First restrict it to the supported hero screen family.
             if (!allowed) {
+                stopActiveView("left VOD hero screen: " + screenClass);
                 TrailerDiagnostics.log(null, "Hero overlay skipped for non-VOD screen=" + screenClass);
                 return;
             }
@@ -180,6 +191,7 @@ public final class TrailerCompose {
                 validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
             }
             if (!validVodModel) {
+                stopActiveView("no valid movie/series selection");
                 TrailerDiagnostics.log(null, "Hero overlay skipped: no valid movie/series model; screen="
                         + screenClass + "; identifier=" + String.valueOf(identifier)
                         + "; model=" + (model == null ? "none" : model.getClass().getName()));
