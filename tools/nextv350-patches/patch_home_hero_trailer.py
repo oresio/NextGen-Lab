@@ -68,6 +68,10 @@ if helper_call not in method:
     # growing the frame. The newly allocated v-registers then become scratch.
     for index in range(6):
         method = re.sub(r"\bv" + str(local_count + index) + r"\b", "p" + str(index), method)
+    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
+    match = re.search(pattern, method)
+    if not match:
+        raise SystemExit("Could not locate the original Coil landscape image call")
     scratch = local_count
     bridge = (
         f"    move-object/from16 v{scratch}, p1\n"
