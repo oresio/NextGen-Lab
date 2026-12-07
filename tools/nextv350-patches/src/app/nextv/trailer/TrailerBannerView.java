@@ -420,11 +420,22 @@ public final class TrailerBannerView extends FrameLayout {
 
     private void releasePlayer() {
         if (player != null) {
+            ExoPlayer old = player;
+            player = null;
             try { invokeSurfaceOutput(null); } catch (Throwable ignored) {}
-            try { player.release(); } catch (Throwable error) {
+            // Use runtime reflection for lifecycle methods so this DEX remains
+            // compatible with the older Media3 Player interface in the base APK.
+            try { old.getClass().getMethod("stop").invoke(old); }
+            catch (Throwable error) {
+                TrailerDiagnostics.error(getContext(), "ExoPlayer stop failed during content switch", error);
+            }
+            try { old.getClass().getMethod("clearMediaItems").invoke(old); }
+            catch (Throwable error) {
+                TrailerDiagnostics.error(getContext(), "ExoPlayer media clear failed during content switch", error);
+            }
+            try { old.release(); } catch (Throwable error) {
                 TrailerDiagnostics.error(getContext(), "ExoPlayer release failed", error);
             }
-            player = null;
         }
     }
 
