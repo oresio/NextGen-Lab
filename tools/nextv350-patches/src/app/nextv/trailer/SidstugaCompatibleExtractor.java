@@ -46,16 +46,19 @@ public final class SidstugaCompatibleExtractor {
                 }
             };
 
+    /*
+     * Keep extraction independent from the Android version/device.
+     * WEB is the primary InnerTube profile; VISIONOS is a fallback profile.
+     * Do not spoof Android/iOS app clients: current NewPipe removed those
+     * request profiles because their PoToken flow is no longer available.
+     */
     private static final Client[] CLIENTS = new Client[] {
-        new Client("visionos", "101", "1.02",
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
-            "VISIONOS", "Apple", "RealityDevice17,1", "visionOS", "26.5.23O471", 0, 0),
-        new Client("android", "3", "20.10.35",
-            "com.google.android.youtube/20.10.35 (Linux; U; Android 14; en_US) gzip",
-            "ANDROID", null, null, "Android", "14", 34, 1),
-        new Client("ios", "5", "20.10.1",
-            "com.google.ios.youtube/20.10.1 (iPhone16,2; U; CPU iOS 17_4 like Mac OS X)",
-            "IOS", null, "iPhone16,2", "iPhone", "17.4.0.21E219", 0, 2)
+        new Client("web", "1", "2.20260805.01.00",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
+            "WEB", null, null, "Windows", "10.0", 0, 0),
+        new Client("visionos", "101", "1.04",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 26_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+            "VISIONOS", "Apple", "RealityDevice17,1", "visionOS", "26.6.0.23O770", 0, 1)
     };
 
     private static final class Client {
@@ -198,8 +201,7 @@ public final class SidstugaCompatibleExtractor {
         JSONObject c = new JSONObject();
         c.put("clientName", client.clientName);
         c.put("clientVersion", client.version);
-        c.put("hl", "en");
-        c.put("gl", "US");
+        c.put("hl", "en"); // Language preference only; no country or device-location data.
         c.put("osName", client.osName);
         c.put("osVersion", client.osVersion);
         if (!"visionos".equals(client.key)) c.put("platform", "MOBILE");
