@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y openjdk-17-jdk curl unzip zip python3 maven
+          sudo apt-get install -y openjdk-17-jdk curl unzip zip python3 maven apktool
           mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
           curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076718_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
           unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
@@ -38,10 +38,7 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
-          curl -fL --retry 3 "https://downloads.sourceforge.net/project/apktool.mirror/v2.12.0/apktool_2.12.0.jar" -o "$RUNNER_TEMP/apktool.jar"
-          echo "effb69dab2f93806cafc0d232f6be32c2551b8d51c67650f575e46c016908fdd  $RUNNER_TEMP/apktool.jar" | sha256sum -c -
-          test -s "$RUNNER_TEMP/apktool.jar"
-          java -jar "$RUNNER_TEMP/apktool.jar" --version
+          apktool --version
 
       - name: Download and verify stable NexTv test 50
         env:
@@ -57,7 +54,7 @@ jobs:
       - name: Patch the actual Home hero into the test 50 APK
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
+          apktool d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/decoded"
           # Replace the previous experimental trailer package instead of
           # leaving duplicate classes or an old player inside the base APK.
@@ -233,7 +230,7 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test71-unsigned.apk"
+          apktool b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test71-unsigned.apk"
           if unzip -l "$RUNNER_TEMP/test71-unsigned.apk" | grep -q 'classes7.dex'; then
             echo "::error::classes7.dex already exists in the rebuilt base APK."
             exit 1
