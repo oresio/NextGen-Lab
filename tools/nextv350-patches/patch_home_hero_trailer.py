@@ -48,26 +48,34 @@ if start < 0 or end < 0:
 method = src[start:end]
 helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
 if helper_call not in method:
-    if ".locals 39" not in method:
-        raise SystemExit("Unexpected ScaffoldBackground local-register layout")
-    method = method.replace(".locals 39", ".locals 49", 1)
     import re
-    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
+    locals_match = re.search(r"(?m)^\\.locals\\s+(\\d+)\\s*$", method)
+    if not locals_match:
+        raise SystemExit("Could not read ScaffoldBackground local-register count")
+    local_count = int(locals_match.group(1))
+    # Add ten scratch locals without changing the meaning of parameter aliases.
+    # Smali's p0..p5 aliases remain stable when the local register count grows.
+    for index in range(6):
+        method = re.sub(r"\\bv" + str(local_count + index) + r"\\b", "p" + str(index), method)
+    method = re.sub(r"(?m)^\\.locals\\s+\\d+\\s*$",
+                    ".locals " + str(local_count + 10), method, count=1)
+    pattern = r"(?m)^    invoke-static/range \\{v13 \\.\\. v20\\}, Lx/k;->a\\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\\)V"
     match = re.search(pattern, method)
     if not match:
         raise SystemExit("Could not locate the original Coil landscape image call")
+    scratch = local_count
     bridge = (
-        "    move-object/from16 v39, p1\n"
-        "    move-object/from16 v40, p2\n"
-        "    move-object/from16 v41, v13\n"
-        "    move-object/from16 v42, v14\n"
-        "    move-object/from16 v43, v15\n"
-        "    move-object/from16 v44, v16\n"
-        "    move-object/from16 v45, v17\n"
-        "    move-object/from16 v46, v18\n"
-        "    move/from16 v47, v19\n"
-        "    move/from16 v48, v20\n"
-        "    invoke-static/range {v39 .. v48}, Lapp/nextv/trailer/TrailerCompose;->heroBox(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II)V"
+        f"    move-object/from16 v{scratch}, p1\\n"
+        f"    move-object/from16 v{scratch+1}, p2\\n"
+        f"    move-object/from16 v{scratch+2}, v13\\n"
+        f"    move-object/from16 v{scratch+3}, v14\\n"
+        f"    move-object/from16 v{scratch+4}, v15\\n"
+        f"    move-object/from16 v{scratch+5}, v16\\n"
+        f"    move-object/from16 v{scratch+6}, v17\\n"
+        f"    move-object/from16 v{scratch+7}, v18\\n"
+        f"    move/from16 v{scratch+8}, v19\\n"
+        f"    move/from16 v{scratch+9}, v20\\n"
+        f"    invoke-static/range {{v{scratch} .. v{scratch+9}}}, Lapp/nextv/trailer/TrailerCompose;->heroBox(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II)V"
     )
     method = method[:match.start()] + bridge + method[match.end():]
     src = src[:start] + method + src[end:]
