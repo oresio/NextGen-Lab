@@ -632,3 +632,22 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 - R2: sources/nextv/releases/NexTv_3.5.0_teste_15.apk e respetivo .sha256.
 - GitHub Release: https://github.com/oresio/NextGen-Lab/releases/tag/nextv-3.5.0-teste-15
 - Estado funcional: build e assinatura validadas; ainda não instalada/testada pelo utilizador no Fire TV. Não declarar trailers TMDB ou dimensão do clearlogo aprovados até receber esse teste.
+
+
+## Integração real do NexTv_trailer_extractor na Home — 2026-12-07
+
+- O utilizador confirmou que o extractor próprio `NexTv_trailer_extractor` já tinha sido testado na Fire TV; não substituir, copiar nem voltar a experimentar outros extractors.
+- Locale fixo do extractor: `en_US` (pedido HTTP usa `hl=en`, `gl=US` e `Accept-Language: en-US,en;q=0.9`). Não ler locale/localização do dispositivo.
+- A integração foi portada para `main`, usando a base binária estável teste 50:
+  - `TrailerBannerView.java`: ExoPlayer inline com Media3 1.6.1; usa diretamente o ID de trailer já existente no modelo VOD, recebido através de `TrailerSelectionRegistry`; não faz uma nova consulta TMDB.
+  - `NexTv_trailer_extractor.java`: extractor app-owned, sem dependências de terceiros.
+  - `TrailerPlaybackSourceV2.java`: mantém suporte a vídeo/áudio separados ou HLS.
+  - `TrailerCompose.java` e `TrailerSelectionRegistry.java`: ponte Compose e associação do modelo VOD ao identificador do banner.
+- O patch Smali `patch_home_hero_trailer.py` foi adaptado ao layout de registos real do teste 50 (`.locals` ou `.registers`) e remove a chamada antiga de overlay lateral antes de inserir o Box do hero.
+- O workflow `.github/workflows/nextv-3.5.0-trailer-home-integration.yml` reconstrói a APK teste 50 com a ligação Home efetivamente aplicada. O teste 50 contém seis DEX originais; o runtime novo é acrescentado como `classes7.dex`.
+- Antes de compilar, o workflow remove as classes antigas `app/nextv/trailer` e a biblioteca antiga `androidyoutubeplayer`, para evitar classes duplicadas e não incluir o player antigo. Também remove os recursos HTML/layout antigos e as respetivas declarações em `public.xml`.
+- Histórico de execução:
+  - Run `47917045533`: patch Home passou; dependências Media3 e compilação das classes passaram; rebuild falhou porque `public.xml` ainda declarava os dois recursos antigos removidos.
+  - Run atual: `47917327075`, a executar com a correção das declarações de recursos. Ainda não declarar APK publicada ou reprodução validada.
+- A compilação das classes do player/extractor já passou no run anterior; falta concluir rebuild, assinatura, publicação e validação runtime da integração completa na Fire TV.
+- Não afirmar que a integração está funcional até a reprodução no banner da Home ser confirmada. O teste de extractor na Fire TV já foi feito anteriormente; a próxima validação é da APK integrada.
