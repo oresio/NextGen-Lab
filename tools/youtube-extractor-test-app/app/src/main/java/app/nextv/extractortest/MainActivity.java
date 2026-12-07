@@ -10,7 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import app.nextv.trailer.SidstugaCompatibleExtractor;
+import app.nextv.trailer.YouTubeInnerTubeExtractor;
 import app.nextv.trailer.TrailerPlaybackSourceV2;
 
 import java.util.concurrent.ExecutorService;
@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
                 final long start = System.currentTimeMillis();
                 try {
                     TrailerPlaybackSourceV2 source =
-                            SidstugaCompatibleExtractor.extract(id, 720, true);
+                            YouTubeInnerTubeExtractor.extract(id, 720, true);
                     final String line = "OK  " + id
                             + "\n  height=" + source.height
                             + " videoMime=" + source.videoMimeType
