@@ -71,6 +71,20 @@ jobs:
                   if target.exists():
                       shutil.rmtree(target)
                       print("Removed legacy classes:", target.relative_to(root))
+          public_xml = root / "res/values/public.xml"
+          if public_xml.exists():
+              import re
+              text = public_xml.read_text(encoding="utf-8")
+              for resource_type, resource_name in (
+                  ("layout", "nextv_youtube_player"),
+                  ("raw", "ayp_youtube_player"),
+              ):
+                  pattern = (r'(?m)^[ \t]*<public\b(?=[^>]*\btype="' + resource_type
+                             + r'")(?=[^>]*\bname="' + resource_name + r'")[^>]*/>[ \t]*\n?')
+                  text, count = re.subn(pattern, "", text)
+                  if count:
+                      print("Removed obsolete public resource:", resource_type, resource_name)
+              public_xml.write_text(text, encoding="utf-8")
           for relative in (
               "res/raw/ayp_youtube_player.html",
               "res/layout/nextv_youtube_player.xml",
