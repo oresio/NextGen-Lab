@@ -4,17 +4,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <groupId>app.nextv.build</groupId>
-  <artifactId>nextv-trailer-media3-runtime</artifactId>
+  <artifactId>nextv-trailer-runtime</artifactId>
   <version>1.0.0</version>
   <repositories>
-    <repository>
-      <id>google</id>
-      <url>https://maven.google.com</url>
-    </repository>
-    <repository>
-      <id>central</id>
-      <url>https://repo.maven.apache.org/maven2</url>
-    </repository>
+    <repository><id>google</id><url>https://maven.google.com</url></repository>
+    <repository><id>central</id><url>https://repo.maven.apache.org/maven2</url></repository>
+    <repository><id>jitpack</id><url>https://jitpack.io</url></repository>
   </repositories>
   <dependencies>
     <dependency>
@@ -22,14 +17,52 @@
       <artifactId>media3-exoplayer</artifactId>
       <type>aar</type>
       <version>1.6.1</version>
-      <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>androidx.media3</groupId>
       <artifactId>media3-exoplayer-hls</artifactId>
       <type>aar</type>
       <version>1.6.1</version>
-      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.github.teamnewpipe</groupId>
+      <artifactId>NewPipeExtractor</artifactId>
+      <version>v0.27.1</version>
+    </dependency>
+    <!-- NewPipe Extractor 0.27.1 requires NIO core-library desugaring below API 33. -->
+    <dependency>
+      <groupId>com.android.tools</groupId>
+      <artifactId>desugar_jdk_libs_nio</artifactId>
+      <version>2.0.4</version>
+    </dependency>
+    <dependency>
+      <groupId>com.android.tools</groupId>
+      <artifactId>desugar_jdk_libs_configuration_nio</artifactId>
+      <version>2.0.4</version>
+    </dependency>
+    <!-- NewPipe Extractor 0.27.1 uses Rhino directly for YouTube player JavaScript. -->
+    <dependency>
+      <groupId>org.mozilla</groupId>
+      <artifactId>rhino</artifactId>
+      <version>1.8.1</version>
+    </dependency>
+    <!-- NewPipe Extractor 0.27.1 declares Jsoup as a runtime dependency; resolve it into the Android DEX explicitly. -->
+    <dependency>
+      <groupId>org.jsoup</groupId>
+      <artifactId>jsoup</artifactId>
+      <version>1.24.1</version>
+    </dependency>
+    <!-- NewPipe's YouTube URL parser references GeneratedMessageLite at runtime. -->
+    <dependency>
+      <groupId>com.google.protobuf</groupId>
+      <artifactId>protobuf-javalite</artifactId>
+      <version>4.29.3</version>
+    </dependency>
+    <!-- Keep the exact NanoJSON fork used by TeamNewPipe pinned explicitly. -->
+    <dependency>
+      <groupId>com.github.TeamNewPipe</groupId>
+      <artifactId>nanojson</artifactId>
+      <version>e9d656ddb49a412a5a0a5d5ef20ca7ef09549996</version>
     </dependency>
   </dependencies>
 </project>
