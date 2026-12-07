@@ -151,7 +151,10 @@ jobs:
           decoded, artifacts, output = map(pathlib.Path, sys.argv[1:])
           base = set()
           for smali_root in decoded.glob("smali*"):
-              for item in (smali_root / "androidx/media3").rglob("*.smali") if (smali_root / "androidx/media3").exists() else ():
+              media3_root = smali_root / "androidx/media3"
+              if not media3_root.exists():
+                  continue
+              for item in media3_root.rglob("*.smali"):
                   base.add("L" + item.relative_to(smali_root).as_posix()[:-6] + ";")
           if not base:
               raise SystemExit("Could not find existing Media3 classes in decoded test 50")
