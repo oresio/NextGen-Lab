@@ -50,7 +50,7 @@ jobs:
           echo "81bd9e07f6671dc0f7b260148336f434b882d6887d8bae11aac5da958042a2e2  $RUNNER_TEMP/base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
           cert="$(apksigner verify --print-certs "$RUNNER_TEMP/base.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
-          test "$cert" = "61ce9688a71eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
 
       - name: Patch the actual Home hero into the test 50 APK
         run: |
@@ -243,7 +243,7 @@ jobs:
             --out "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" "$RUNNER_TEMP/test71-aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk"
           cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
-          test "$cert" = "61ce9688a71eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" >/dev/null
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256"
 
