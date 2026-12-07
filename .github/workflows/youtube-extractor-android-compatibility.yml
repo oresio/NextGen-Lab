@@ -44,6 +44,62 @@ jobs:
             tools/nextv350-patches/src/app/nextv/trailer/TrailerPlaybackSourceV2.java \
             tools/nextv350-patches/src/app/nextv/trailer/SidstugaCompatibleExtractor.java \
             tools/nextv350-patches/src/app/nextv/trailer/YouTubeTrailerExtractor.java
+      - name: Run extraction-only tests for the five trailer IDs
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/extractor-test/src/android/util" "$RUNNER_TEMP/extractor-test/classes"
+          cat > "$RUNNER_TEMP/extractor-test/src/android/util/Log.java" <<'JAVA'
+          package android.util;
+          public final class Log {
+            public static int d(String tag, String message) { System.out.println("D " + tag + " " + message); return 0; }
+            public static int i(String tag, String message) { System.out.println("I " + tag + " " + message); return 0; }
+            public static int w(String tag, String message) { System.out.println("W " + tag + " " + message); return 0; }
+          }
+          JAVA
+          cat > "$RUNNER_TEMP/extractor-test/src/ExtractorSmokeTest.java" <<'JAVA'
+          import app.nextv.trailer.SidstugaCompatibleExtractor;
+          import app.nextv.trailer.TrailerPlaybackSourceV2;
+          public final class ExtractorSmokeTest {
+            public static void main(String[] args) {
+              String[] ids = {"P3uI5sLosKU", "AyIZ9tiiN8I", "vfTiEyJTcjU", "84o1Q6fB20k", "YbBAb0FxDbU"};
+              int ok = 0;
+              for (String id : ids) {
+                long start = System.currentTimeMillis();
+                try {
+                  TrailerPlaybackSourceV2 source = SidstugaCompatibleExtractor.extract(id, 720, true);
+                  System.out.println("RESULT id=" + id
+                    + " status=EXTRACTED height=" + source.height
+                    + " videoMime=" + source.videoMimeType
+                    + " audioMime=" + source.audioMimeType
+                    + " separateAudio=" + source.hasSeparateAudio()
+                    + " hls=" + source.hls
+                    + " elapsedMs=" + (System.currentTimeMillis()-start));
+                  ok++;
+                } catch (Throwable error) {
+                  System.out.println("RESULT id=" + id + " status=FAILED type="
+                    + error.getClass().getSimpleName() + " message="
+                    + String.valueOf(error.getMessage()).replaceAll("[\\r\\n]+", " ")
+                    + " elapsedMs=" + (System.currentTimeMillis()-start));
+                }
+              }
+              System.out.println("SUMMARY passed=" + ok + " total=" + ids.length);
+              if (ok == 0) System.exit(2);
+            }
+          }
+          JAVA
+          curl -fsSL https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$RUNNER_TEMP/json.jar"
+          javac --release 8 -cp "$RUNNER_TEMP/android-sdk/platforms/android-30/android.jar:$RUNNER_TEMP/json.jar" \
+            -d "$RUNNER_TEMP/extractor-test/classes" \
+            "$RUNNER_TEMP/extractor-test/src/android/util/Log.java" \
+            "$RUNNER_TEMP/extractor-test/src/ExtractorSmokeTest.java" \
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerPlaybackSourceV2.java \
+            tools/nextv350-patches/src/app/nextv/trailer/SidstugaCompatibleExtractor.java
+          set +e
+          java -cp "$RUNNER_TEMP/extractor-test/classes:$RUNNER_TEMP/json.jar" ExtractorSmokeTest | tee "$RUNNER_TEMP/extractor-test/results.txt"
+          status=${PIPESTATUS[0]}
+          set -e
+          cat "$RUNNER_TEMP/extractor-test/results.txt" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
       - name: Enforce no device geolocation or fixed country
         run: |
           set -euo pipefail
