@@ -193,13 +193,52 @@ jobs:
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" >/dev/null
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256"
 
+      - name: Launch signed NexTv APK on the existing Android 11 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -wipe-data -no-boot-anim -memory 4096 -cores 2"
+          disable-animations: true
+          script: |
+            adb wait-for-device
+            sleep 20
+            adb shell getprop sys.boot_completed
+            adb install --no-streaming -r "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk"
+            adb logcat -c
+            PACKAGE="$(aapt dump badging "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n1)"
+            test -n "$PACKAGE"
+            adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
+            sleep 60
+            adb logcat -d -v threadtime > "$RUNNER_TEMP/nextv-home-startup.log"
+            grep -E "FATAL EXCEPTION|Process: $PACKAGE|Fatal signal|NoClassDefFoundError|NoSuchMethodError|VerifyError" "$RUNNER_TEMP/nextv-home-startup.log" || true
+            if grep -E "FATAL EXCEPTION|Process: $PACKAGE|Fatal signal|NoClassDefFoundError|NoSuchMethodError|VerifyError" "$RUNNER_TEMP/nextv-home-startup.log"; then
+              echo "NexTv process reported a fatal startup/Home error on Android 11."
+              exit 1
+            fi
+            PID="$(adb shell pidof "$PACKAGE" | tr -d '\r')"
+            test -n "$PID"
+            echo "NexTv process remained alive after 60 seconds; splash-to-Home startup smoke test passed."
+
+      - name: Upload Android 11 Home startup log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextv-test71-android11-home-startup-log
+          path: ${{ runner.temp }}/nextv-home-startup.log
+          if-no-files-found: ignore
+
       - name: Publish integrated test 71
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-71"
-          notes="Built from the stable test 50 base. The Home hero patch preserves the original Coil call unchanged and adds the inline ExoPlayer AndroidView as a sibling using the same hero modifier. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 only. No alternative extractor, IFrame, WebView, or mobile-specific code. Build/signature checks passed; Fire TV playback still requires runtime confirmation."
+          notes="Built from the stable test 50 base. The Home hero patch preserves the original Coil call unchanged and adds the inline ExoPlayer AndroidView as a sibling using the same hero modifier. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 only. No alternative extractor, IFrame, WebView, or mobile-specific code. Build, signature and Android 11 splash-to-Home startup checks passed; Fire TV playback still requires runtime confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 71 - Home trailer integration" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256" --clobber
