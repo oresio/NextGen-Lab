@@ -15,8 +15,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: test/trailer-04-owned-extractor
 
       - uses: actions/setup-java@v4
         with:
@@ -277,4 +275,11 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-trailer-04"
-          gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk.sha256" --title "NexTv 3.5.0 TRAILER 04 - NexTv-owned extractor + Media3 1.6.1" --notes "Base binária exata da TRAILER 03. Runtime do trailer substituído pelo NexTv_trailer_extractor próprio. NewPipe, Rhino, NanoJSON, Sidstuga, IFrame e YouTube Player removidos do runtime. Região en_US. Media3 1.6.1 mantido. APK assinada com o mesmo certificado da base."
+          title="NexTv 3.5.0 TRAILER 04 - NexTv-owned extractor + Media3 1.6.1"
+          notes="Base binária exata da TRAILER 03. Runtime do trailer substituído pelo NexTv_trailer_extractor próprio. NewPipe, Rhino, NanoJSON, Sidstuga, IFrame e YouTube Player removidos do runtime. Região en_US. Media3 1.6.1 mantido. APK assinada com o mesmo certificado da base."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk.sha256" --clobber
+            gh release edit "$tag" --title "$title" --notes "$notes"
+          else
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk.sha256" --title "$title" --notes "$notes"
+          fi
