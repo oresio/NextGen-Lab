@@ -1,10 +1,7 @@
 package app.nextv.trailer;
 
-import android.app.UiModeManager;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
@@ -70,7 +67,7 @@ public final class TrailerBannerView extends FrameLayout {
 
     private final Runnable autoplay = new Runnable() {
         @Override public void run() {
-            if (released || player == null || videoId == null || started || !isTelevision()) return;
+            if (released || !isAttachedToWindow() || player == null || videoId == null || started) return;
             started = true;
             player.setPlayWhenReady(true);
             TrailerDiagnostics.log(getContext(), "ExoPlayer autoplay after 5-second hero hold");
@@ -121,6 +118,8 @@ public final class TrailerBannerView extends FrameLayout {
         main.removeCallbacks(autoplay);
         if (task != null) task.cancel(true);
         releasePlayer();
+        viewport.animate().cancel();
+        viewport.setAlpha(0f);
         viewport.setVisibility(View.INVISIBLE);
         autoplayAt = System.currentTimeMillis() + 5000L;
         TrailerDiagnostics.log(getContext(), "Hero artwork retained; using selected VOD trailer ID; key=" + key);
@@ -156,8 +155,10 @@ public final class TrailerBannerView extends FrameLayout {
             player.addListener(new Player.Listener() {
                 @Override public void onRenderedFirstFrame() {
                     if (released || token != generation) return;
+                    viewport.setAlpha(0f);
                     viewport.setVisibility(View.VISIBLE);
-                    TrailerDiagnostics.log(getContext(), "ExoPlayer first video frame rendered in hero slot");
+                    viewport.animate().alpha(1f).setDuration(480L).start();
+                    TrailerDiagnostics.log(getContext(), "ExoPlayer first video frame rendered; 480ms hero crossfade started");
                 }
                 @Override public void onPlaybackStateChanged(int state) {
                     String value = state == Player.STATE_BUFFERING ? "BUFFERING" :
@@ -165,11 +166,15 @@ public final class TrailerBannerView extends FrameLayout {
                             state == Player.STATE_ENDED ? "ENDED" : "IDLE";
                     TrailerDiagnostics.log(getContext(), "ExoPlayer state=" + value + " videoId=" + videoId);
                     if (state == Player.STATE_ENDED) {
+                        viewport.animate().cancel();
+                        viewport.setAlpha(0f);
                         viewport.setVisibility(View.INVISIBLE);
                         TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
                     }
                 }
                 @Override public void onPlayerError(PlaybackException error) {
+                    viewport.animate().cancel();
+                    viewport.setAlpha(0f);
                     viewport.setVisibility(View.INVISIBLE);
                     TrailerDiagnostics.error(getContext(), "ExoPlayer error videoId=" + videoId, error);
                 }
@@ -244,16 +249,6 @@ public final class TrailerBannerView extends FrameLayout {
         return new MergingMediaSource(video, audio);
     }
 
-    private boolean isTelevision() {
-        try {
-            UiModeManager manager = (UiModeManager) getContext().getSystemService(Context.UI_MODE_SERVICE);
-            if (manager != null && manager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION) return true;
-        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "TV mode detection failed", error); }
-        String model = Build.MODEL == null ? "" : Build.MODEL.toLowerCase(java.util.Locale.ROOT);
-        String brand = Build.BRAND == null ? "" : Build.BRAND.toLowerCase(java.util.Locale.ROOT);
-        return model.contains("fire") || brand.contains("amazon");
-    }
-
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w > 0 && h > 0) {
@@ -265,11 +260,11 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (player != null && videoId != null && isTelevision()) {
+        if (player != null && videoId != null) {
             started = false; autoplayAt = System.currentTimeMillis() + 5000L;
             player.seekTo(0L); player.setPlayWhenReady(false);
             main.removeCallbacks(autoplay); main.postDelayed(autoplay, 5000L);
-        } else if (contentKey != null && videoId == null && isTelevision()) {
+        } else if (contentKey != null && videoId == null) {
             Object m = model; String f = fallbackId; contentKey = null; setContentModel(m, f);
         }
     }
