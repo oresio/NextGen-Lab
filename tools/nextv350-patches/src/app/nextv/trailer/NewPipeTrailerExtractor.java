@@ -184,6 +184,16 @@ public final class NewPipeTrailerExtractor {
         return value == null ? Collections.<T>emptyList() : value;
     }
 
+    private static String joinHeaderValues(List<String> values) {
+        StringBuilder result = new StringBuilder();
+        for (String value : values) {
+            if (value == null) continue;
+            if (result.length() > 0) result.append(", ");
+            result.append(value);
+        }
+        return result.toString();
+    }
+
     private static final class JdkDownloader extends Downloader {
         @Override public Response execute(Request request) throws java.io.IOException {
             HttpURLConnection connection = null;
@@ -193,16 +203,25 @@ public final class NewPipeTrailerExtractor {
                 connection.setReadTimeout(20000);
                 connection.setInstanceFollowRedirects(true);
                 connection.setRequestMethod(request.httpMethod());
-                connection.setRequestProperty("User-Agent",
-                        "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 Chrome/133.0.0.0 Safari/537.36");
                 Map<String, List<String>> headers = request.headers();
+                boolean hasRequestUserAgent = false;
                 if (headers != null) {
                     for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
-                        if (entry.getKey() == null || entry.getValue() == null) continue;
-                        for (String value : entry.getValue()) {
-                            connection.addRequestProperty(entry.getKey(), value);
+                        if (entry.getKey() == null || entry.getValue() == null
+                                || entry.getValue().isEmpty()) continue;
+                        if ("User-Agent".equalsIgnoreCase(entry.getKey())) {
+                            hasRequestUserAgent = true;
                         }
+                        // NewPipe's YouTube clients require their exact client User-Agent.
+                        // addRequestProperty() appended it to the generic Chrome UA above,
+                        // producing a malformed/ambiguous multi-value User-Agent header.
+                        connection.setRequestProperty(entry.getKey(),
+                                joinHeaderValues(entry.getValue()));
                     }
+                }
+                if (!hasRequestUserAgent) {
+                    connection.setRequestProperty("User-Agent",
+                            "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 Chrome/133.0.0.0 Safari/537.36");
                 }
                 byte[] body = request.dataToSend();
                 if (body != null && body.length > 0) {
@@ -230,8 +249,18 @@ public final class NewPipeTrailerExtractor {
                         responseHeaders.put(entry.getKey(), new ArrayList<>(entry.getValue()));
                     }
                 }
+                String finalUrl = connection.getURL().toString();
+                String contentType = connection.getContentType();
+                if (finalUrl.contains("youtubei") || request.url().contains("youtubei")) {
+                    String prefix = responseBody.length() > 240
+                            ? responseBody.substring(0, 240) : responseBody;
+                    Log.i(TAG, "YouTube Innertube response status=" + status
+                            + " contentType=" + contentType
+                            + " finalUrl=" + finalUrl
+                            + " bodyPrefix=" + prefix.replaceAll("\\s+", " "));
+                }
                 return new Response(status, connection.getResponseMessage(),
-                        responseHeaders, responseBody, connection.getURL().toString());
+                        responseHeaders, responseBody, finalUrl);
             } finally {
                 if (connection != null) connection.disconnect();
             }
