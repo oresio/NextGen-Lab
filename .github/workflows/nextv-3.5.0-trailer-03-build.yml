@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/nextv-3.5.0-trailer-03-build.yml'
       - 'tools/nextv350-patches/patch_apk_version.py'
+      - 'tools/nextv350-patches/media3-runtime-pom.xml'
   workflow_run:
     workflows:
       - NexTv 3.5.0 TRAILER 03 - NewPipe 0.27.1 compatibility audit
