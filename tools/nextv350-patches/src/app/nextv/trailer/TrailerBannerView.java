@@ -66,6 +66,8 @@ public final class TrailerBannerView extends FrameLayout {
     private ExoPlayer player;
     private int generation;
     private boolean released, started;
+    private boolean firstFrameListenerInstalled;
+    private Object analyticsListener;
     private long autoplayAt;
 
     private final Runnable autoplay = new Runnable() {
@@ -116,7 +118,7 @@ public final class TrailerBannerView extends FrameLayout {
                 : nextModel.getClass().getName() + ":" + nextModel.hashCode();
         if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
         contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
-        started = false;
+        started = false; firstFrameListenerInstalled = false; analyticsListener = null;
         final int token = ++generation;
         main.removeCallbacks(autoplay);
         if (task != null) task.cancel(true);
@@ -182,6 +184,7 @@ public final class TrailerBannerView extends FrameLayout {
             // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
             // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
             attachVideoSurface();
+            installFirstFrameListener(token);
             // The test 50 runtime exposes an older ExoPlayer interface without
             // Player.addListener(Player.Listener). Poll playback state reflectively
             // instead of linking that newer method into the replacement DEX.
@@ -193,6 +196,46 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
+    private void installFirstFrameListener(final int token) {
+        try {
+            final Class<?> listenerType = Class.forName("androidx.media3.exoplayer.analytics.AnalyticsListener");
+            Object listener = java.lang.reflect.Proxy.newProxyInstance(
+                    listenerType.getClassLoader(), new Class<?>[] { listenerType },
+                    new java.lang.reflect.InvocationHandler() {
+                        @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+                            if ("onRenderedFirstFrame".equals(method.getName())) {
+                                main.post(new Runnable() {
+                                    @Override public void run() { revealFirstFrame(token, "first rendered frame"); }
+                                });
+                            }
+                            if (method.getDeclaringClass() == Object.class) {
+                                if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
+                                if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
+                                if ("toString".equals(method.getName())) return "NexTvFirstFrameListener";
+                            }
+                            return null;
+                        }
+                    });
+            java.lang.reflect.Method add = player.getClass().getMethod("addAnalyticsListener", listenerType);
+            add.invoke(player, listener);
+            analyticsListener = listener;
+            firstFrameListenerInstalled = true;
+            TrailerDiagnostics.log(getContext(), "Media3 first-frame callback installed");
+        } catch (Throwable error) {
+            firstFrameListenerInstalled = false;
+            analyticsListener = null;
+            TrailerDiagnostics.error(getContext(), "First-frame callback unavailable; READY fallback retained", error);
+        }
+    }
+
+    private void revealFirstFrame(int token, String reason) {
+        if (released || token != generation || player == null || viewport.getVisibility() == View.VISIBLE) return;
+        viewport.setAlpha(0f);
+        viewport.setVisibility(View.VISIBLE);
+        viewport.animate().alpha(1f).setDuration(480L).start();
+        TrailerDiagnostics.log(getContext(), "Video revealed after " + reason + "; crossfade=480ms");
+    }
+
     private void schedulePlaybackPoll(final int token) {
         main.postDelayed(new Runnable() {
             @Override public void run() {
@@ -201,12 +244,7 @@ public final class TrailerBannerView extends FrameLayout {
                     java.lang.reflect.Method stateMethod = player.getClass().getMethod("getPlaybackState");
                     int state = ((Number) stateMethod.invoke(player)).intValue();
                     if (state == 3) { // Player.STATE_READY
-                        if (viewport.getVisibility() != View.VISIBLE) {
-                            viewport.setAlpha(0f);
-                            viewport.setVisibility(View.VISIBLE);
-                            viewport.animate().alpha(1f).setDuration(480L).start();
-                            TrailerDiagnostics.log(getContext(), "ExoPlayer READY; 480ms backdrop-to-video crossfade started");
-                        }
+                        if (!firstFrameListenerInstalled) revealFirstFrame(token, "READY fallback");
                     } else if (state == 4) { // Player.STATE_ENDED
                         viewport.animate().cancel();
                         viewport.setAlpha(0f);
@@ -423,6 +461,8 @@ public final class TrailerBannerView extends FrameLayout {
             ExoPlayer old = player;
             try { invokeSurfaceOutput(null); } catch (Throwable ignored) {}
             player = null;
+            firstFrameListenerInstalled = false;
+            analyticsListener = null;
             // Use runtime reflection for lifecycle methods so this DEX remains
             // compatible with the older Media3 Player interface in the base APK.
             try { old.getClass().getMethod("stop").invoke(old); }
