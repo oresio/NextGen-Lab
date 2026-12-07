@@ -445,6 +445,16 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
+    @Override protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != View.VISIBLE) {
+            stopPlayback("application window hidden");
+        } else if (contentKey == null && model != null && isTelevision()) {
+            Object m = model; String f = fallbackId;
+            setContentModel(m, f);
+        }
+    }
+
     @Override protected void onDetachedFromWindow() {
         stopPlayback("AndroidView detached");
         super.onDetachedFromWindow();
