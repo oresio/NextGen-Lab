@@ -1,0 +1,56 @@
+name: YouTube extractor Android compatibility check
+
+on:
+  push:
+    branches:
+      - feature/youtube-extractor-android-compatible
+    paths:
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
+      - '.github/workflows/youtube-extractor-android-compatibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android 11 compile platform
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-30"
+      - name: Compile extractor with Java 8 language/API target
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/classes"
+          ANDROID_JAR="$ANDROID_HOME/platforms/android-30/android.jar"
+          javac --release 8 -classpath "$ANDROID_JAR" -d "$RUNNER_TEMP/classes" \
+            tools/nextv350-patches/src/app/nextv/trailer/TrailerPlaybackSourceV2.java \
+            tools/nextv350-patches/src/app/nextv/trailer/SidstugaCompatibleExtractor.java \
+            tools/nextv350-patches/src/app/nextv/trailer/YouTubeTrailerExtractor.java
+      - name: Enforce no device geolocation or fixed country
+        run: |
+          set -euo pipefail
+          if grep -En 'LocationManager|FusedLocationProvider|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|latitude|longitude|gl", "[A-Z]{2}' \
+            tools/nextv350-patches/src/app/nextv/trailer/SidstugaCompatibleExtractor.java \
+            tools/nextv350-patches/src/app/nextv/trailer/YouTubeTrailerExtractor.java; then
+            echo "Unexpected device geolocation or fixed country field found"
+            exit 1
+          fi
+          echo "No device geolocation APIs, location permissions, coordinates, or fixed gl country field found in extractor sources."
