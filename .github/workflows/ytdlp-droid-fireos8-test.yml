@@ -31,13 +31,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-
       - name: Install CMake and NDK
         run: |
+          yes | sdkmanager --licenses
           sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Replace sample screen with five-video extraction diagnostic
         working-directory: ytdlp-android
