@@ -17,7 +17,7 @@ public final class TrailerCompose {
     static synchronized void registerView(TrailerBannerView view) {
         TrailerBannerView previous = activeView();
         if (previous != null && previous != view) {
-            previous.stopPlayback("replaced by newer Compose AndroidView");
+            previous.release();
         }
         ACTIVE_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(view);
     }
