@@ -179,33 +179,43 @@ public final class TrailerBannerView extends FrameLayout {
             // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
             // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
             attachVideoSurface();
-            // Leave repeat disabled by default; do not link newer Player API methods absent in test 50.
-            player.addListener(new Player.Listener() {
-                @Override public void onRenderedFirstFrame() {
-                    if (released || token != generation) return;
-                    viewport.setVisibility(View.VISIBLE);
-                    TrailerDiagnostics.log(getContext(), "ExoPlayer first video frame rendered in hero slot");
-                }
-                @Override public void onPlaybackStateChanged(int state) {
-                    String value = state == Player.STATE_BUFFERING ? "BUFFERING" :
-                            state == Player.STATE_READY ? "READY" :
-                            state == Player.STATE_ENDED ? "ENDED" : "IDLE";
-                    TrailerDiagnostics.log(getContext(), "ExoPlayer state=" + value + " videoId=" + videoId);
-                    if (state == Player.STATE_ENDED) {
-                        viewport.setVisibility(View.INVISIBLE);
-                        TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
-                    }
-                }
-                @Override public void onPlayerError(PlaybackException error) {
-                    viewport.setVisibility(View.INVISIBLE);
-                    TrailerDiagnostics.error(getContext(), "ExoPlayer error videoId=" + videoId, error);
-                }
-            });
-            TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized");
+            // The test 50 runtime exposes an older ExoPlayer interface without
+            // Player.addListener(Player.Listener). Poll playback state reflectively
+            // instead of linking that newer method into the replacement DEX.
+            TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized; listener-free compatibility polling enabled");
+            schedulePlaybackPoll(token);
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
             releasePlayer();
         }
+    }
+
+    private void schedulePlaybackPoll(final int token) {
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (released || token != generation || player == null) return;
+                try {
+                    java.lang.reflect.Method stateMethod = player.getClass().getMethod("getPlaybackState");
+                    int state = ((Number) stateMethod.invoke(player)).intValue();
+                    if (state == 3) { // Player.STATE_READY
+                        if (viewport.getVisibility() != View.VISIBLE) {
+                            viewport.setVisibility(View.VISIBLE);
+                            TrailerDiagnostics.log(getContext(), "ExoPlayer READY; hero video viewport revealed");
+                        }
+                    } else if (state == 4) { // Player.STATE_ENDED
+                        viewport.setVisibility(View.INVISIBLE);
+                        TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
+                        return;
+                    } else if (state == 2) { // Player.STATE_BUFFERING
+                        TrailerDiagnostics.log(getContext(), "ExoPlayer state=BUFFERING videoId=" + videoId);
+                    }
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Reflective ExoPlayer playback-state poll failed", error);
+                    return;
+                }
+                schedulePlaybackPoll(token);
+            }
+        }, 250L);
     }
 
     private void attachVideoSurface() {
