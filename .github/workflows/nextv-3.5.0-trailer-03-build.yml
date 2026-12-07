@@ -34,7 +34,7 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_run" ]; then
             echo "Triggered by compatibility audit conclusion: $AUDIT_CONCLUSION"
             test "$AUDIT_CONCLUSION" = "success"
-          elif [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+          elif [ "$EVENT_NAME" != "workflow_dispatch" ] && [ "$EVENT_NAME" != "push" ]; then
             echo "Unsupported trigger: $EVENT_NAME"
             exit 1
           fi
