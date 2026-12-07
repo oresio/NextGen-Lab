@@ -421,8 +421,8 @@ public final class TrailerBannerView extends FrameLayout {
     private void releasePlayer() {
         if (player != null) {
             ExoPlayer old = player;
-            player = null;
             try { invokeSurfaceOutput(null); } catch (Throwable ignored) {}
+            player = null;
             // Use runtime reflection for lifecycle methods so this DEX remains
             // compatible with the older Media3 Player interface in the base APK.
             try { old.getClass().getMethod("stop").invoke(old); }
