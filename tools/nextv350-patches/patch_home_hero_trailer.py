@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Keep NexTv's original backdrop and add a transparent inline trailer overlay."""
 from pathlib import Path
+import re
 import sys
 
 if len(sys.argv) != 2:
@@ -48,7 +49,6 @@ if start < 0 or end < 0:
 method = src[start:end]
 helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
 if helper_call not in method:
-    import re
     locals_match = re.search(r"(?m)^\s*\.locals\s+(\d+)(?:\s+#.*)?\s*$", method)
     registers_match = re.search(r"(?m)^\s*\.registers\s+(\d+)(?:\s+#.*)?\s*$", method)
     if locals_match:
@@ -95,8 +95,9 @@ method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
 if patched_method.count(helper_call) != 1:
     raise SystemExit("Expected exactly one real Compose Box hero call")
-if "Lx/k;->a(" in patched_method:
-    raise SystemExit("Original Coil call must be owned by TrailerCompose inside the Box content lambda")
+poster_call = r"(?m)^    invoke-static/range \\{v13 \\.\\. v20\\}, Lx/k;->a\\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\\)V"
+if re.search(poster_call, patched_method):
+    raise SystemExit("Original hero poster Coil call remains outside TrailerCompose Box content")
 if "TrailerCompose;->hero(" in patched_method:
     raise SystemExit("Legacy sibling overlay call must not remain in ScaffoldBackground")
 print("Replaced Coil node with a real Compose Box; original Coil and AndroidView are layered Box children.")
