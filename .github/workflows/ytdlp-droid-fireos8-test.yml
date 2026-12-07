@@ -2,6 +2,9 @@ name: YTDLPDroid Fire OS 8 extraction test
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - test/ytdlp-droid-fireos8-extraction
 
 permissions:
   contents: read
