@@ -115,7 +115,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/media3-artifacts" "$RUNNER_TEMP/media3-jars"
           resolved=0
           for attempt in 1 2 3; do
-            if mvn -B -f tools/nextv350-patches/media3-runtime-pom.xml \
+            if mvn -B -f tools/nextv350-patches/media3-1.6.1-minimal-pom.xml \
               org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
               -DoutputDirectory="$RUNNER_TEMP/media3-artifacts" \
               -DincludeScope=compile -DincludeTypes=jar,aar; then
