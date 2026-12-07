@@ -179,8 +179,7 @@ public final class TrailerBannerView extends FrameLayout {
             // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
             // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
             attachVideoSurface();
-            // Base test 50 Player API has no setVolume(float); ExoPlayer defaults to full volume.
-            player.setRepeatMode(Player.REPEAT_MODE_OFF);
+            // Leave repeat disabled by default; do not link newer Player API methods absent in test 50.
             player.addListener(new Player.Listener() {
                 @Override public void onRenderedFirstFrame() {
                     if (released || token != generation) return;
