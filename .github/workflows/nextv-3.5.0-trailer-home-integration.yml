@@ -181,8 +181,8 @@ jobs:
               "Landroidx/media3/exoplayer/DefaultRenderersFactory;",
               "Landroidx/media3/exoplayer/RenderersFactory;",
               "Landroidx/media3/exoplayer/ExoPlayer$Builder;",
-              "Landroidx/media3/exoplayer/MediaCodecVideoRenderer;",
-              "Landroidx/media3/exoplayer/MediaCodecAudioRenderer;",
+              "Landroidx/media3/exoplayer/video/MediaCodecVideoRenderer;",
+              "Landroidx/media3/exoplayer/audio/MediaCodecAudioRenderer;",
           }
           missing = required - seen - base
           if missing:
@@ -212,9 +212,11 @@ jobs:
           for name in TrailerBannerView TrailerCompose TrailerSelectionRegistry TrailerPlaybackSourceV2 NexTv_trailer_extractor; do
             grep -a -F -q "app/nextv/trailer/$name" "$RUNNER_TEMP/classes7.dex"
           done
-          for name in DefaultRenderersFactory RenderersFactory 'ExoPlayer$Builder' MediaCodecVideoRenderer MediaCodecAudioRenderer; do
+          for name in DefaultRenderersFactory RenderersFactory 'ExoPlayer$Builder'; do
             grep -a -F -q "androidx/media3/exoplayer/$name" "$RUNNER_TEMP/classes7.dex"
           done
+          grep -a -F -q 'androidx/media3/exoplayer/video/MediaCodecVideoRenderer' "$RUNNER_TEMP/classes7.dex"
+          grep -a -F -q 'androidx/media3/exoplayer/audio/MediaCodecAudioRenderer' "$RUNNER_TEMP/classes7.dex"
           if grep -a -F -q 'TmdbTrailerResolver' "$RUNNER_TEMP/classes7.dex"; then
             echo "::error::Unnecessary TMDB resolver was included in the trailer runtime."
             exit 1
