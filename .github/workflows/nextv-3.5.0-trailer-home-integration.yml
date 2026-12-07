@@ -28,7 +28,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y openjdk-17-jdk curl unzip zip python3 maven
           mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
-          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076718_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
           unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
           mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
           echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
@@ -49,7 +49,7 @@ jobs:
           echo "81bd9e07f6671dc0f7b260148336f434b882d6887d8bae11aac5da958042a2e2  $RUNNER_TEMP/base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
           cert="$(apksigner verify --print-certs "$RUNNER_TEMP/base.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
-          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          test "$cert" = "61ce9688a71eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
 
       - name: Patch the actual Home hero into the test 50 APK
         run: |
@@ -99,12 +99,12 @@ jobs:
             exit 1
           fi
           grep -q 'TrailerSelectionRegistry;->register' "$RUNNER_TEMP/decoded/smali/tc/j.smali"
-          grep -q 'TrailerCompose;->heroBox' "$RUNNER_TEMP/decoded/smali/wc/g.smali"
-          if grep -q 'TrailerCompose;->hero(' "$RUNNER_TEMP/decoded/smali/wc/g.smali"; then
-            echo "::error::Legacy hero bridge remains in the patched Home composable."
+          grep -q 'TrailerCompose;->hero' "$RUNNER_TEMP/decoded/smali/wc/g.smali"
+          if grep -q 'TrailerCompose;->heroBox' "$RUNNER_TEMP/decoded/smali/wc/g.smali"; then
+            echo "::error::Experimental Compose Box bridge remains in the patched Home composable."
             exit 1
           fi
-          echo "Verified: selected VOD model registration and Home hero Box injection are present in the decoded APK."
+          echo "Verified: selected VOD model registration and Home hero sibling AndroidView injection are present in the decoded APK."
 
       - name: Resolve Media3 1.6.1 compile dependencies
         run: |
@@ -166,7 +166,7 @@ jobs:
           fi
           echo "Trailer runtime DEX compiled; only the app-owned extractor and required player classes are included."
 
-      - name: Rebuild, append trailer DEX, align and sign test 70
+      - name: Rebuild, append trailer DEX, align and sign test 71
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -176,33 +176,33 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test70-unsigned.apk"
-          if unzip -l "$RUNNER_TEMP/test70-unsigned.apk" | grep -q 'classes7.dex'; then
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/test71-unsigned.apk"
+          if unzip -l "$RUNNER_TEMP/test71-unsigned.apk" | grep -q 'classes7.dex'; then
             echo "::error::classes7.dex already exists in the rebuilt base APK."
             exit 1
           fi
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test70-unsigned.apk" classes7.dex)
-          zipalign -f -p 4 "$RUNNER_TEMP/test70-unsigned.apk" "$RUNNER_TEMP/test70-aligned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/test71-unsigned.apk" classes7.dex)
+          zipalign -f -p 4 "$RUNNER_TEMP/test71-unsigned.apk" "$RUNNER_TEMP/test71-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" "$RUNNER_TEMP/test70-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
-          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk.sha256"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" "$RUNNER_TEMP/test71-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$cert" = "61ce9688a71eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256"
 
-      - name: Publish integrated test 70
+      - name: Publish integrated test 71
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="nextv-3.5.0-teste-70"
-          notes="Built from the stable test 50 base. The Home hero Compose patch is applied to the APK: original Coil artwork remains in the same slot and the inline ExoPlayer surface is layered above it. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 only. No alternative extractor, IFrame, WebView, or mobile-specific code. Build/signature checks passed; Fire TV playback still requires runtime confirmation."
+          tag="nextv-3.5.0-teste-71"
+          notes="Built from the stable test 50 base. The Home hero patch preserves the original Coil call unchanged and adds the inline ExoPlayer AndroidView as a sibling using the same hero modifier. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 only. No alternative extractor, IFrame, WebView, or mobile-specific code. Build/signature checks passed; Fire TV playback still requires runtime confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 teste 70 - Home trailer integration" --notes "$notes"
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk.sha256" --clobber
+            gh release edit "$tag" --title "NexTv 3.5.0 teste 71 - Home trailer integration" --notes "$notes"
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_70.apk.sha256" \
-              --title "NexTv 3.5.0 teste 70 - Home trailer integration" --notes "$notes"
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256" \
+              --title "NexTv 3.5.0 teste 71 - Home trailer integration" --notes "$notes"
           fi
