@@ -117,6 +117,8 @@ public final class SidstugaCompatibleExtractor {
         String apiKey = match(API_KEY, watch);
         String visitor = match(VISITOR, watch);
         if (apiKey == null) throw new IllegalStateException("YouTube API key missing");
+        // A watch-page visitor value is not always accepted by player requests.
+        visitor = fetchVisitorData(visitor, CLIENTS[0]);
 
         List<Candidate> videos = new ArrayList<>();
         List<Candidate> audios = new ArrayList<>();
@@ -131,7 +133,10 @@ public final class SidstugaCompatibleExtractor {
                 JSONObject status = response.optJSONObject("playabilityStatus");
                 String playStatus = status == null ? "UNKNOWN" : status.optString("status", "UNKNOWN");
                 if (!"OK".equals(playStatus)) {
-                    Log.d(TAG, "client=" + client.key + " playability=" + playStatus);
+                    String reason = status == null ? "" : status.optString("reason", "");
+                    JSONArray messages = status == null ? null : status.optJSONArray("messages");
+                    Log.d(TAG, "client=" + client.key + " playability=" + playStatus
+                            + " reason=" + reason + " messages=" + String.valueOf(messages));
                     continue;
                 }
                 JSONObject streaming = response.optJSONObject("streamingData");
@@ -198,26 +203,54 @@ public final class SidstugaCompatibleExtractor {
 
     private static JSONObject fetchPlayerResponse(String apiKey, String videoId,
                                                     String visitor, Client client) throws Exception {
+        JSONObject body = buildContext(client, visitor)
+                .put("videoId", videoId)
+                .put("contentCheckOk", true).put("racyCheckOk", true)
+                .put("playbackContext", new JSONObject().put("contentPlaybackContext",
+                        new JSONObject().put("html5Preference", "HTML5_PREF_WANTS")));
+        String endpoint = "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&t="
+                + randomCpn() + "&id=" + videoId;
+        String response = request(endpoint, body.toString(), visitor, client, client.userAgent);
+        return new JSONObject(response);
+    }
+
+    private static JSONObject buildContext(Client client, String visitor) throws Exception {
         JSONObject c = new JSONObject();
         c.put("clientName", client.clientName);
         c.put("clientVersion", client.version);
-        c.put("hl", "en"); // Language preference only; no country or device-location data.
-        c.put("osName", client.osName);
-        c.put("osVersion", client.osVersion);
-        if (!"visionos".equals(client.key)) c.put("platform", "MOBILE");
-        if (client.sdk > 0) c.put("androidSdkVersion", client.sdk);
+        c.put("clientScreen", "WATCH");
+        c.put("hl", "en");
+        if (visitor != null && !visitor.isEmpty()) c.put("visitorData", visitor);
         if (client.make != null) c.put("deviceMake", client.make);
         if (client.model != null) c.put("deviceModel", client.model);
+        if (client.osName != null) c.put("osName", client.osName);
+        if (client.osVersion != null) c.put("osVersion", client.osVersion);
+        if (client.sdk > 0) c.put("androidSdkVersion", client.sdk);
+        c.put("platform", client.key.equals("visionos") ? "MOBILE" : "DESKTOP");
+        JSONObject context = new JSONObject().put("client", c)
+                .put("request", new JSONObject().put("useSsl", true)
+                        .put("internalExperimentFlags", new JSONArray()))
+                .put("user", new JSONObject().put("lockedSafetyMode", false));
+        return new JSONObject().put("context", context);
+    }
 
-        JSONObject context = new JSONObject().put("client", c);
-        JSONObject playback = new JSONObject().put("contentPlaybackContext",
-                new JSONObject().put("html5Preference", "HTML5_PREF_WANTS"));
-        JSONObject body = new JSONObject().put("videoId", videoId)
-                .put("contentCheckOk", true).put("racyCheckOk", true)
-                .put("context", context).put("playbackContext", playback);
-        String endpoint = "https://www.youtube.com/youtubei/v1/player?key=" + apiKey;
-        String response = request(endpoint, body.toString(), visitor, client, client.userAgent);
-        return new JSONObject(response);
+    private static String fetchVisitorData(String fallback, Client client) throws Exception {
+        JSONObject body = buildContext(client, null);
+        String endpoint = "https://youtubei.googleapis.com/youtubei/v1/visitor_id?prettyPrint=false";
+        String response = request(endpoint, body.toString(), null, client, client.userAgent);
+        JSONObject root = new JSONObject(response);
+        JSONObject responseContext = root.optJSONObject("responseContext");
+        String visitor = responseContext == null ? null
+                : responseContext.optString("visitorData", null);
+        return visitor == null || visitor.isEmpty() ? fallback : visitor;
+    }
+
+    private static String randomCpn() {
+        final String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        java.security.SecureRandom random = new java.security.SecureRandom();
+        StringBuilder out = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) out.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        return out.toString();
     }
 
     private static void collect(JSONArray formats, Client client, int maxHeight,
@@ -498,6 +531,9 @@ public final class SidstugaCompatibleExtractor {
         c.setRequestProperty("Accept-Language", "en-US,en;q=0.9");
         c.setRequestProperty("Origin", "https://www.youtube.com");
         c.setRequestProperty("Referer", "https://www.youtube.com/");
+        if (client != null && client.key.equals("visionos")) {
+            c.setRequestProperty("X-Goog-Api-Format-Version", "2");
+        }
         c.setRequestProperty("Accept", payload == null ? "text/html,application/json" : "application/json");
         if (visitor != null && visitor.length()>0) c.setRequestProperty("X-Goog-Visitor-Id", visitor);
         if (payload != null) {
