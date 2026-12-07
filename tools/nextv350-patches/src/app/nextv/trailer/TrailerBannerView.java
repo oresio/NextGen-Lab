@@ -122,6 +122,7 @@ public final class TrailerBannerView extends FrameLayout {
         if (task != null) task.cancel(true);
         releasePlayer();
         viewport.setVisibility(View.INVISIBLE);
+        viewport.setAlpha(0f);
         autoplayAt = System.currentTimeMillis() + 5000L;
         TrailerDiagnostics.log(getContext(), "Hero artwork retained; resolving TMDB trailer for ExoPlayer; key=" + key);
         if (!isTelevision()) {
@@ -133,7 +134,9 @@ public final class TrailerBannerView extends FrameLayout {
                 try {
                     // Prefer the TMDB English trailer. If TMDB has no usable
                     // entry, use the legacy YouTube key already present in the VOD model.
-                    String resolved = nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel);
+                    String resolved = nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
+                            ? nextFallback
+                            : (nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel));
                     final String id = resolved != null && resolved.matches("[A-Za-z0-9_-]{11}")
                             ? resolved
                             : (nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
@@ -199,10 +202,14 @@ public final class TrailerBannerView extends FrameLayout {
                     int state = ((Number) stateMethod.invoke(player)).intValue();
                     if (state == 3) { // Player.STATE_READY
                         if (viewport.getVisibility() != View.VISIBLE) {
+                            viewport.setAlpha(0f);
                             viewport.setVisibility(View.VISIBLE);
-                            TrailerDiagnostics.log(getContext(), "ExoPlayer READY; hero video viewport revealed");
+                            viewport.animate().alpha(1f).setDuration(480L).start();
+                            TrailerDiagnostics.log(getContext(), "ExoPlayer READY; 480ms backdrop-to-video crossfade started");
                         }
                     } else if (state == 4) { // Player.STATE_ENDED
+                        viewport.animate().cancel();
+                        viewport.setAlpha(0f);
                         viewport.setVisibility(View.INVISIBLE);
                         TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
                         return;
@@ -258,7 +265,7 @@ public final class TrailerBannerView extends FrameLayout {
         task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final TrailerPlaybackSourceV2 source = NewPipeTrailerExtractor.extract(id, 1080, true);
+                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 1080, true);
                     if (Thread.currentThread().isInterrupted()) return;
                     main.post(new Runnable() {
                         @Override public void run() {
@@ -279,7 +286,7 @@ public final class TrailerBannerView extends FrameLayout {
                         }
                     });
                 } catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "NewPipe extractor failed for " + id, error);
+                    TrailerDiagnostics.error(getContext(), "NexTv_trailer_extractor failed for " + id, error);
                 }
             }
         });
