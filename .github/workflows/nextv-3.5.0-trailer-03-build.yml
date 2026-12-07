@@ -139,6 +139,7 @@ jobs:
           done
           test -f "$RUNNER_TEMP/newpipe-jars/$(basename "$extractor")"
           test "$(find "$RUNNER_TEMP/newpipe-jars" -iname '*nanojson*.jar' | wc -l)" -gt 0
+          test -f "$RUNNER_TEMP/newpipe-jars/protobuf-javalite-4.29.3.jar"
           python3 - "$RUNNER_TEMP/resolved" "$RUNNER_TEMP/base-retained-class-defs.txt" "$RUNNER_TEMP/media3-delta.jar" <<'PY'
           import io, pathlib, sys, zipfile
           source, base_file, output = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
@@ -281,6 +282,7 @@ jobs:
               "Landroidx/media3/exoplayer/DefaultRenderersFactory;",
               "Landroidx/media3/exoplayer/ExoPlayer$Builder;",
               "Lcom/grack/nanojson/JsonObject;",
+              "Lcom/google/protobuf/GeneratedMessageLite;",
               "Lapp/nextv/trailer/TrailerBannerView;",
               "Lapp/nextv/trailer/NewPipeTrailerExtractor;",
               "Lapp/nextv/trailer/TrailerCompose;",
