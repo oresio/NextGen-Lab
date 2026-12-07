@@ -13,7 +13,7 @@ import java.util.Map;
 
 /** Minimal InnerTube extractor for the NexTv banner. Call only from a worker thread. */
 public final class YouTubeTrailerExtractor {
-    private static final String UA = "com.google.android.youtube/20.10.35 (Linux; U; Android 14; en_US) gzip";
+    private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
     private static final String WATCH_UA = "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
     private static final long CACHE_MS = 3 * 60 * 60 * 1000L;
     private static final Map<String, CacheEntry> CACHE = new LinkedHashMap<String, CacheEntry>(32, .75f, true) {
@@ -39,14 +39,10 @@ public final class YouTubeTrailerExtractor {
         if (apiKey == null) throw new IllegalStateException("YouTube API key not found in watch page");
 
         JSONObject client = new JSONObject();
-        client.put("clientName", "ANDROID");
-        client.put("clientVersion", "20.10.35");
-        client.put("androidSdkVersion", 34);
-        client.put("osName", "Android");
-        client.put("osVersion", "14");
+        client.put("clientName", "WEB");
+        client.put("clientVersion", "2.20260805.01.00");
         client.put("hl", "en");
-        client.put("platform", "MOBILE");
-        client.put("gl", "US");
+        client.put("platform", "DESKTOP");
         if (visitor != null) client.put("visitorData", visitor);
         JSONObject context = new JSONObject().put("client", client);
         JSONObject playback = new JSONObject().put("contentPlaybackContext",
@@ -95,8 +91,8 @@ public final class YouTubeTrailerExtractor {
         if (payload!=null) {
             c.setRequestMethod("POST"); c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
-            c.setRequestProperty("X-YouTube-Client-Name", "3");
-            c.setRequestProperty("X-YouTube-Client-Version", "20.10.35");
+            c.setRequestProperty("X-YouTube-Client-Name", "1");
+            c.setRequestProperty("X-YouTube-Client-Version", "2.20260805.01.00");
             byte[] data=payload.getBytes(StandardCharsets.UTF_8);
             try (OutputStream out=c.getOutputStream()) { out.write(data); }
         }
