@@ -2,6 +2,12 @@ name: NexTv 3.5.0 TRAILER 03
 # NewPipe Extractor 0.27.1 + Media3 1.6.1 missing-class delta + Android 11 desugaring
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/nextv-3.5.0-trailer-03-build.yml'
+      - 'tools/nextv350-patches/patch_apk_version.py'
   workflow_run:
     workflows:
       - NexTv 3.5.0 TRAILER 03 - NewPipe 0.27.1 compatibility audit
@@ -334,11 +340,14 @@ jobs:
           done
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
           (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/trailer03-unsigned.apk" "${dex_names[@]}")
+          python3 tools/nextv350-patches/patch_apk_version.py "$RUNNER_TEMP/trailer03-unsigned.apk"
           zipalign -f -p 4 "$RUNNER_TEMP/trailer03-unsigned.apk" "$RUNNER_TEMP/trailer03-aligned.apk"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
             --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_03.apk" "$RUNNER_TEMP/trailer03-aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_03.apk"
+          aapt dump badging "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_03.apk" | tee "$RUNNER_TEMP/final-badging.txt"
+          grep -F "versionName='3.5.0 TRAILER 03'" "$RUNNER_TEMP/final-badging.txt"
           cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_03.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_03.apk" >/dev/null
