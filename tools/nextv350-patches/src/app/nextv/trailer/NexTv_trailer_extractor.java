@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
 public final class NexTv_trailer_extractor {
     private static final String TAG = "NexTvTrailerExtractor";
     private static final String WATCH_URL = "https://www.youtube.com/watch?v=";
-    private static final String REGION = "US";\n    private static final String LANGUAGE = "en";
+    private static final String REGION = "US";
+    private static final String LANGUAGE = "en";
     private static final String WEB_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
     private static final String VISION_UA =
