@@ -118,7 +118,6 @@ public final class SidstugaCompatibleExtractor {
         String visitor = match(VISITOR, watch);
         if (apiKey == null) throw new IllegalStateException("YouTube API key missing");
         // A watch-page visitor value is not always accepted by player requests.
-        visitor = fetchVisitorData(visitor, CLIENTS[0]);
 
         List<Candidate> videos = new ArrayList<>();
         List<Candidate> audios = new ArrayList<>();
@@ -129,7 +128,8 @@ public final class SidstugaCompatibleExtractor {
         for (Client client : CLIENTS) {
             if (System.currentTimeMillis() >= deadline) break;
             try {
-                JSONObject response = fetchPlayerResponse(apiKey, videoId, visitor, client);
+                String clientVisitor = fetchVisitorData(visitor, client);
+                JSONObject response = fetchPlayerResponse(apiKey, videoId, clientVisitor, client);
                 JSONObject status = response.optJSONObject("playabilityStatus");
                 String playStatus = status == null ? "UNKNOWN" : status.optString("status", "UNKNOWN");
                 if (!"OK".equals(playStatus)) {
