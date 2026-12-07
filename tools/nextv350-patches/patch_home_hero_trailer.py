@@ -49,20 +49,25 @@ method = src[start:end]
 helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
 if helper_call not in method:
     import re
-    locals_match = re.search(r"(?m)^\.locals\s+(\d+)\s*$", method)
-    if not locals_match:
-        raise SystemExit("Could not read ScaffoldBackground local-register count")
-    local_count = int(locals_match.group(1))
-    # Add ten scratch locals without changing the meaning of parameter aliases.
-    # Smali's p0..p5 aliases remain stable when the local register count grows.
+    locals_match = re.search(r"(?m)^\s*\.locals\s+(\d+)(?:\s+#.*)?\s*$", method)
+    registers_match = re.search(r"(?m)^\s*\.registers\s+(\d+)(?:\s+#.*)?\s*$", method)
+    if locals_match:
+        local_count = int(locals_match.group(1))
+        method = re.sub(r"(?m)^(\s*)\.locals\s+\d+(?:\s+#.*)?\s*$",
+                        lambda m: m.group(1) + ".locals " + str(local_count + 10), method, count=1)
+    elif registers_match:
+        register_count = int(registers_match.group(1))
+        local_count = register_count - 6  # wc.g.f is static and has six parameter registers.
+        if local_count < 0:
+            raise SystemExit("Invalid ScaffoldBackground register count")
+        method = re.sub(r"(?m)^(\s*)\.registers\s+\d+(?:\s+#.*)?\s*$",
+                        lambda m: m.group(1) + ".registers " + str(register_count + 10), method, count=1)
+    else:
+        raise SystemExit("Could not read ScaffoldBackground local/register count")
+    # Convert the old explicit parameter-register aliases to p0..p5 before
+    # growing the frame. The newly allocated v-registers then become scratch.
     for index in range(6):
         method = re.sub(r"\bv" + str(local_count + index) + r"\b", "p" + str(index), method)
-    method = re.sub(r"(?m)^\.locals\s+\d+\s*$",
-                    ".locals " + str(local_count + 10), method, count=1)
-    pattern = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
-    match = re.search(pattern, method)
-    if not match:
-        raise SystemExit("Could not locate the original Coil landscape image call")
     scratch = local_count
     bridge = (
         f"    move-object/from16 v{scratch}, p1\n"
