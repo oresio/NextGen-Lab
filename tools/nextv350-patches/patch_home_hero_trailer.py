@@ -95,7 +95,7 @@ method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
 if patched_method.count(helper_call) != 1:
     raise SystemExit("Expected exactly one real Compose Box hero call")
-poster_call = r"(?m)^    invoke-static/range \\{v13 \\.\\. v20\\}, Lx/k;->a\\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\\)V"
+poster_call = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
 if re.search(poster_call, patched_method):
     raise SystemExit("Original hero poster Coil call remains outside TrailerCompose Box content")
 if "TrailerCompose;->hero(" in patched_method:
