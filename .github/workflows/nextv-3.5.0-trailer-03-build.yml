@@ -40,7 +40,7 @@ jobs:
           fi
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || 'test/trailer-03-newpipe-0271-audit' }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha || 'test/trailer-03-newpipe-0271-audit' }}
 
       - name: Install Android build tools
         run: |
