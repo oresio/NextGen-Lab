@@ -291,37 +291,61 @@ public final class TrailerBannerView extends FrameLayout {
      * setMediaSource(MediaSource); resolve the supported entry point at runtime.
      */
     private void prepareSourceCompat(MediaSource media) throws Exception {
-        String[] candidates = {"setMediaSource", "prepare"};
-        for (String name : candidates) {
-            try {
-                java.lang.reflect.Method method =
-                        player.getClass().getMethod(name, MediaSource.class);
-                method.invoke(player, media);
-                TrailerDiagnostics.log(getContext(),
-                        "ExoPlayer source installed through compatible API: " + name + "(MediaSource)");
-                // Some legacy implementations prepare as part of prepare(MediaSource),
-                // while modern implementations require a separate prepare() call.
-                if ("setMediaSource".equals(name)) player.prepare();
-                return;
-            } catch (NoSuchMethodException ignored) {
-                // Try the next API supported by the runtime.
-            } catch (java.lang.reflect.InvocationTargetException error) {
-                Throwable cause = error.getCause() == null ? error : error.getCause();
-                if (cause instanceof Exception) throw (Exception) cause;
-                throw new RuntimeException(cause);
-            }
-        }
-        StringBuilder available = new StringBuilder();
+        // The APK's retained Media3 ExoPlayer is older than the compile-time
+        // API. Resolve a compatible setMediaSource overload without emitting
+        // an invoke-interface reference to a method that may not exist.
+        java.lang.reflect.Method selected = null;
+        Object[] selectedArgs = null;
         for (java.lang.reflect.Method method : player.getClass().getMethods()) {
-            String name = method.getName();
-            if (name.toLowerCase(java.util.Locale.ROOT).contains("media")
-                    || "prepare".equals(name)) {
-                if (available.length() > 0) available.append(", ");
-                available.append(name).append(java.util.Arrays.toString(method.getParameterTypes()));
+            if (!"setMediaSource".equals(method.getName())) continue;
+            Class<?>[] types = method.getParameterTypes();
+            if (types.length == 0 || !types[0].isAssignableFrom(media.getClass())) continue;
+            Object[] args = new Object[types.length];
+            args[0] = media;
+            boolean supported = true;
+            for (int i = 1; i < types.length; i++) {
+                if (types[i] == boolean.class || types[i] == Boolean.class) {
+                    args[i] = Boolean.TRUE;
+                } else if (types[i] == long.class || types[i] == Long.class) {
+                    args[i] = -9223372036854775807L; // C.TIME_UNSET
+                } else if (types[i] == int.class || types[i] == Integer.class) {
+                    args[i] = 0;
+                } else {
+                    supported = false;
+                    break;
+                }
+            }
+            if (supported) {
+                selected = method;
+                selectedArgs = args;
+                break;
             }
         }
-        throw new NoSuchMethodException(
-                "No compatible ExoPlayer MediaSource preparation API; methods=" + available);
+        if (selected == null) {
+            StringBuilder available = new StringBuilder();
+            for (java.lang.reflect.Method method : player.getClass().getMethods()) {
+                if ("setMediaSource".equals(method.getName())) {
+                    if (available.length() > 0) available.append(", ");
+                    available.append(java.util.Arrays.toString(method.getParameterTypes()));
+                }
+            }
+            throw new NoSuchMethodException(
+                    "No compatible ExoPlayer setMediaSource overload; available=" + available);
+        }
+        try {
+            selected.invoke(player, selectedArgs);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer source installed through runtime overload "
+                    + selected.toGenericString());
+            // prepare() is also resolved reflectively to avoid linking against
+            // a newer Player interface on the stable test 50 runtime.
+            java.lang.reflect.Method prepare = player.getClass().getMethod("prepare");
+            prepare.invoke(player);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer prepare() invoked through runtime API");
+        } catch (java.lang.reflect.InvocationTargetException error) {
+            Throwable cause = error.getCause() == null ? error : error.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            throw new RuntimeException(cause);
+        }
     }
 
     private MediaSource makeSource(TrailerPlaybackSourceV2 source) {
