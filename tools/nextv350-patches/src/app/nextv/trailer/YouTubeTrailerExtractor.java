@@ -10,7 +10,7 @@ public final class YouTubeTrailerExtractor {
 
     public static String extract(String videoId) throws Exception {
         TrailerPlaybackSourceV2 source =
-                YouTubeInnerTubeExtractor.extract(videoId, 720, true);
+                NexTv_trailer_extractor.extract(videoId, 720, true);
         return source == null ? null : source.videoUrl;
     }
 }
