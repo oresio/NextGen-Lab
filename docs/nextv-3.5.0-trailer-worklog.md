@@ -651,3 +651,19 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
   - Run atual: `47917327075`, a executar com a correção das declarações de recursos. Ainda não declarar APK publicada ou reprodução validada.
 - A compilação das classes do player/extractor já passou no run anterior; falta concluir rebuild, assinatura, publicação e validação runtime da integração completa na Fire TV.
 - Não afirmar que a integração está funcional até a reprodução no banner da Home ser confirmada. O teste de extractor na Fire TV já foi feito anteriormente; a próxima validação é da APK integrada.
+
+
+## Regressão teste 70 e correção — 2026-12-07
+
+- O utilizador reportou que a APK teste 70 fecha imediatamente depois do splash screen, ao entrar na Home.
+- A causa mais provável foi identificada na alteração de composição da Home: o patch substituiu a chamada original Coil `x/k.a(...)` por `TrailerCompose.heroBox(...)`, que cria um Compose Box por reflexão e volta a invocar Coil dentro de uma lambda dinâmica. Isto é precisamente a família de alteração que já tinha provocado crash em builds anteriores.
+- Histórico recuperado: em 2026-12-03 o utilizador confirmou que teste 35 crashava e que a base seguinte devia ser teste 34, não teste 28. O teste 35 tinha trocado `TrailerCompose.hero()` por `heroBox()`, alterado Coil/Smali e o ciclo de vida. O diagnóstico anterior já suspeitava do caminho `heroBox`. Em 2026-12-07 foi repetida a mesma substituição na build 70, desta vez sobre a base visual teste 50. O crash após splash/Home é consistente com essa regressão.
+- Não existe no contexto recuperado um FATAL EXCEPTION/logcat do crash 70; a causa ainda é uma conclusão técnica fortemente sustentada pela regressão repetida, não uma stack trace confirmada.
+- Correção aplicada para teste 71:
+  - manter a chamada original Coil exatamente como está;
+  - usar `TrailerCompose.hero(...)` como AndroidView irmão imediatamente depois do Coil, no mesmo modifier/slot da imagem;
+  - não chamar `heroBox()` nem substituir a composição original;
+  - manter a associação do modelo VOD em `tc.j.d`, extractor próprio `NexTv_trailer_extractor`, locale `en_US` e Media3 1.6.1.
+- O patch foi alterado em `tools/nextv350-patches/patch_home_hero_trailer.py`; o workflow passa a exigir a chamada `TrailerCompose.hero` e rejeitar `heroBox`.
+- Teste 71 está em compilação a partir da base 50. Ainda não está validado em execução nem publicado. Não promover teste 70 nem declarar reprodução funcional.
+- Em caso de nova falha, é obrigatório recolher logcat/FATAL EXCEPTION da entrada na Home antes de fazer mais alterações; não repetir mudanças especulativas ao Compose.
