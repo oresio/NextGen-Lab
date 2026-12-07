@@ -143,6 +143,54 @@ jobs:
           PY
           test -f "$RUNNER_TEMP/media3-artifacts/media3-exoplayer-1.6.1.aar"
 
+      - name: Build only the missing Media3 1.6.1 classes against test 50
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/media3-artifacts" "$RUNNER_TEMP/media3-delta.jar" <<'PY'
+          import io, pathlib, sys, zipfile
+          decoded, artifacts, output = map(pathlib.Path, sys.argv[1:])
+          base = set()
+          for smali_root in decoded.glob("smali*"):
+              for item in (smali_root / "androidx/media3").rglob("*.smali") if (smali_root / "androidx/media3").exists() else ():
+                  base.add("L" + item.relative_to(smali_root).as_posix()[:-6] + ";")
+          if not base:
+              raise SystemExit("Could not find existing Media3 classes in decoded test 50")
+          print("Existing Media3 class definitions retained from test 50:", len(base))
+          seen = set()
+          written = 0
+          with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
+              for aar_path in sorted(artifacts.glob("media3-*.aar")):
+                  with zipfile.ZipFile(aar_path) as aar:
+                      members = [m for m in aar.namelist()
+                                 if m == "classes.jar" or (m.startswith("libs/") and m.endswith(".jar"))]
+                      for member in members:
+                          with zipfile.ZipFile(io.BytesIO(aar.read(member))) as classes:
+                              for name in classes.namelist():
+                                  if not name.endswith(".class"):
+                                      continue
+                                  descriptor = "L" + name[:-6] + ";"
+                                  if descriptor in base:
+                                      continue
+                                  if descriptor in seen:
+                                      raise SystemExit("Duplicate Media3 class across AARs: " + descriptor)
+                                  seen.add(descriptor)
+                                  out.writestr(name, classes.read(name))
+                                  written += 1
+          required = {
+              "Landroidx/media3/exoplayer/DefaultRenderersFactory;",
+              "Landroidx/media3/exoplayer/RenderersFactory;",
+              "Landroidx/media3/exoplayer/ExoPlayer$Builder;",
+              "Landroidx/media3/exoplayer/MediaCodecVideoRenderer;",
+              "Landroidx/media3/exoplayer/MediaCodecAudioRenderer;",
+          }
+          missing = required - seen - base
+          if missing:
+              raise SystemExit("Media3 1.6.1 delta is missing required classes: " + ", ".join(sorted(missing)))
+          print("Media3 1.6.1 missing class definitions added:", written)
+          print("DefaultRenderersFactory and ExoPlayer.Builder are included; existing test 50 classes are not duplicated.")
+          PY
+          test -s "$RUNNER_TEMP/media3-delta.jar"
+
       - name: Compile only the NexTv player and tested extractor
         run: |
           set -euo pipefail
@@ -157,11 +205,14 @@ jobs:
             tools/nextv350-patches/src/app/nextv/trailer/TrailerPlaybackSourceV2.java \
             tools/nextv350-patches/src/app/nextv/trailer/NexTv_trailer_extractor.java
           d8 --min-api 28 --lib "$ANDROID_HOME/platforms/android-35/android.jar" \
-            --output "$RUNNER_TEMP/trailer-dex" "$RUNNER_TEMP/trailer-classes"/app/nextv/trailer/*.class
+            --output "$RUNNER_TEMP/trailer-dex" "$RUNNER_TEMP/trailer-classes"/app/nextv/trailer/*.class "$RUNNER_TEMP/media3-delta.jar"
           test -s "$RUNNER_TEMP/trailer-dex/classes.dex"
           cp "$RUNNER_TEMP/trailer-dex/classes.dex" "$RUNNER_TEMP/classes7.dex"
           for name in TrailerBannerView TrailerCompose TrailerSelectionRegistry TrailerPlaybackSourceV2 NexTv_trailer_extractor; do
             grep -a -F -q "app/nextv/trailer/$name" "$RUNNER_TEMP/classes7.dex"
+          done
+          for name in DefaultRenderersFactory RenderersFactory 'ExoPlayer$Builder' MediaCodecVideoRenderer MediaCodecAudioRenderer; do
+            grep -a -F -q "androidx/media3/exoplayer/$name" "$RUNNER_TEMP/classes7.dex"
           done
           if grep -a -F -q 'TmdbTrailerResolver' "$RUNNER_TEMP/classes7.dex"; then
             echo "::error::Unnecessary TMDB resolver was included in the trailer runtime."
@@ -240,7 +291,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-teste-71"
-          notes="Built from the stable test 50 base. The Home hero patch preserves the original Coil call unchanged and adds the inline ExoPlayer AndroidView as a sibling using the same hero modifier. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 only. No alternative extractor, IFrame, WebView, or mobile-specific code. Build, signature and Android 11 splash-to-Home startup checks passed; Fire TV playback still requires runtime confirmation."
+          notes="Built from the stable test 50 base. The Home hero patch preserves the original Coil call unchanged and adds the inline ExoPlayer AndroidView as a sibling using the same hero modifier. Uses the existing VOD trailer ID and the already-tested NexTv_trailer_extractor with en_US locale. Media3 1.6.1 with only missing classes added to the existing test 50 runtime. No alternative extractor, IFrame, WebView, or mobile-specific code. Build, signature and Android 11 splash-to-Home startup checks passed; Fire TV playback still requires runtime confirmation."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 teste 71 - Home trailer integration" --notes "$notes"
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk" "$RUNNER_TEMP/NexTv_3.5.0_teste_71.apk.sha256" --clobber
