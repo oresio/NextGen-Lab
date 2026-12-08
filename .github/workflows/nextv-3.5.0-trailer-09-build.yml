@@ -6,7 +6,7 @@ name: NexTv 3.5.0 TRAILER 09 - TextureView + poster reveal
 on:
   push:
     branches:
-      - test/trailer-09-layering-zoom
+      - test/trailer-09-textureview-poster
   workflow_dispatch:
 
 permissions:
@@ -274,14 +274,14 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/trailer08-unsigned.apk"
+          cp "$RUNNER_TEMP/base.apk" "$RUNNER_TEMP/trailer09-unsigned.apk"
           for n in {6..20}; do
-            unzip -l "$RUNNER_TEMP/trailer08-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/trailer08-unsigned.apk" "classes${n}.dex" || true
+            unzip -l "$RUNNER_TEMP/trailer09-unsigned.apk" "classes${n}.dex" | grep -q "classes${n}.dex" && zip -q -d "$RUNNER_TEMP/trailer09-unsigned.apk" "classes${n}.dex" || true
           done
           mapfile -t dex_names < "$RUNNER_TEMP/runtime-dex-names.txt"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/trailer08-unsigned.apk" "${dex_names[@]}")
-          zipalign -f -p 4 "$RUNNER_TEMP/trailer08-unsigned.apk" "$RUNNER_TEMP/trailer08-aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" "$RUNNER_TEMP/trailer08-aligned.apk"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/trailer09-unsigned.apk" "${dex_names[@]}")
+          zipalign -f -p 4 "$RUNNER_TEMP/trailer09-unsigned.apk" "$RUNNER_TEMP/trailer09-aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" "$RUNNER_TEMP/trailer09-aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk"
           cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
