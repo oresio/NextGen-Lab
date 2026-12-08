@@ -258,6 +258,7 @@ public final class TrailerCompose {
 
             // Preserve the original image path on all non-VOD screens.
             if (!allowed || background == null) {
+                stopActiveView("left VOD hero screen: " + screenClass);
                 invokeOriginalPoster(imageModel, imageModifier, contentScale,
                         contentDescription, imageContent, composer);
                 return;
@@ -268,6 +269,17 @@ public final class TrailerCompose {
             String fallbackId = TrailerSelectionRegistry.find(identifier);
             if (model == null && fallbackId == null) {
                 fallbackId = videoId(state, identifier);
+            }
+
+            // Do not create a player from a generic scaffold/playlist identifier.
+            // Only a resolved movie or series model is allowed to own the VOD hero.
+            String modelName = model == null ? "none" : model.getClass().getName();
+            if (!"md.c".equals(modelName) && !"md.d".equals(modelName)) {
+                stopActiveView("no valid movie/series model");
+                invokeOriginalPoster(imageModel, imageModifier, contentScale,
+                        contentDescription, imageContent, composer);
+                TrailerDiagnostics.log(null, "Compose Box skipped: invalid VOD model=" + modelName);
+                return;
             }
 
             final Object selectedModel = model;
@@ -323,6 +335,7 @@ public final class TrailerCompose {
                     + "; legacyFallback=" + (selectedFallback == null ? "none" : "present")
                     + "; poster and AndroidView are matchParentSize siblings");
         } catch (Throwable error) {
+            stopActiveView("Compose Box failed");
             TrailerDiagnostics.error(null, "Compose Box hero failed; restoring original Coil poster", error);
             Log.e("NexTvTrailer", "Compose Box hero failed", error);
             try {
