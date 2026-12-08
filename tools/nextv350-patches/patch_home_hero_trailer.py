@@ -76,8 +76,9 @@ method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
 if "TrailerCompose;->heroBox" in patched_method:
     raise SystemExit("Compose Box bridge must not be present")
-if patched_method.count("TrailerCompose;->hero(") != 1:
-    raise SystemExit("Expected exactly one sibling hero overlay call")
+hero_calls = [line.strip() for line in patched_method.splitlines() if "TrailerCompose;" in line and "->hero" in line]
+if len(hero_calls) != 1:
+    raise SystemExit("Expected exactly one sibling hero overlay call; found " + repr(hero_calls) + "\\n" + patched_method[-1800:])
 if "Lx/k;->a(" not in patched_method:
     raise SystemExit("Original Coil image call must remain in ScaffoldBackground")
 print("Preserved original Coil node; added sibling AndroidView overlay without Compose Box.")
