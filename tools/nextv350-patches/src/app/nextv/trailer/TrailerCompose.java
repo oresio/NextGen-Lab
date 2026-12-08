@@ -1,6 +1,8 @@
 package app.nextv.trailer;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -143,6 +145,27 @@ public final class TrailerCompose {
         }
     }
 
+    /** Restore the full Compose banner state after a VOD return emits None. */
+    private static void scheduleLoadedStateRestore(final Object state) {
+        if (state == null) return;
+        final Object loaded = TrailerSelectionRegistry.findLastLoadedVodState();
+        if (loaded == null || !TrailerSelectionRegistry.beginStateRestore()) return;
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override public void run() {
+                try {
+                    Class<?> contentState = Class.forName("tc.j$c");
+                    Method setter = state.getClass().getMethod("q", contentState);
+                    setter.invoke(state, loaded);
+                    TrailerDiagnostics.log(null, "Restored complete VOD Loaded state after navigation");
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(null, "Could not restore complete VOD Loaded state", error);
+                } finally {
+                    TrailerSelectionRegistry.finishStateRestore();
+                }
+            }
+        });
+    }
+
     /** Adds the trailer as the first child of the main-screen scaffold background. */
     public static void hero(final Object state, final Object background,
                             final Object modifier, final Object composer) {
@@ -184,6 +207,7 @@ public final class TrailerCompose {
                 TrailerDiagnostics.log(null, "Non-VOD screen uses native poster-only hero=" + screenClass);
                 return;
             }
+            TrailerSelectionRegistry.rememberLoadedState(background);
             Object identifier = background.getClass().getMethod("a").invoke(background);
             TrailerDiagnostics.log(null, "Hero identifier class="
                     + (identifier == null ? "null" : identifier.getClass().getName())
@@ -196,6 +220,7 @@ public final class TrailerCompose {
                         || identifierText.contains("value=-1")
                         || "-1".equals(identifierText);
                 if (emptyVODSelection) {
+                    scheduleLoadedStateRestore(state);
                     Object lastModel = TrailerSelectionRegistry.findLastVodModel();
                     if (lastModel != null && ("md.c".equals(lastModel.getClass().getName())
                             || "md.d".equals(lastModel.getClass().getName()))) {
