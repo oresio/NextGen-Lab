@@ -205,9 +205,8 @@ public final class TrailerCompose {
             if (!validVodModel) {
                 TrailerBannerView posterView = activeView();
                 if (posterView != null) {
-                    posterView.stopPlayback("no valid movie/series selection");
                     posterView.setBackdrop(imageUrl);
-                    posterView.setContentModel(null, null);
+                    posterView.deferStopForInvalidSelection("no valid movie/series selection");
                 } else {
                     renderAndroidView(imageUrl, null, null, modifier, composer);
                     posterView = activeView();
