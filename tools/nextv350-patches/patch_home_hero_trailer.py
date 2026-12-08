@@ -59,6 +59,17 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate focused VOD background builder tc.j.d")
 method = src[start:end]
+# Invalidate the previous Loaded hero snapshot as soon as a new VOD
+# background build starts. The async builder may emit None before the
+# newly selected model is registered at :goto_1 below.
+begin_call = "Lapp/nextv/trailer/TrailerSelectionRegistry;->beginVODSelection"
+if begin_call not in method:
+    locals_match = re.search(r"(?m)^    \.locals \\d+$", method)
+    if not locals_match:
+        raise SystemExit("Could not locate tc.j.d local-register declaration")
+    method = method[:locals_match.end()] + (
+        "\\n    invoke-static {}, Lapp/nextv/trailer/TrailerSelectionRegistry;->beginVODSelection()V"
+    ) + method[locals_match.end():]
 register_call = "Lapp/nextv/trailer/TrailerSelectionRegistry;->register"
 if register_call not in method:
     anchor = "    :goto_1\n    move-object v9, p2"
