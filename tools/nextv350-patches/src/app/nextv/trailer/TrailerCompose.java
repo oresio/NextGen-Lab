@@ -191,6 +191,23 @@ public final class TrailerCompose {
             model = TrailerSelectionRegistry.findModel(identifier);
             fallbackId = TrailerSelectionRegistry.find(identifier);
             if (model == null && fallbackId == null) {
+                String identifierText = String.valueOf(identifier);
+                boolean emptyVODSelection = identifier == null
+                        || identifierText.contains("value=-1")
+                        || "-1".equals(identifierText);
+                if (emptyVODSelection) {
+                    Object lastModel = TrailerSelectionRegistry.findLastVodModel();
+                    if (lastModel != null && ("md.c".equals(lastModel.getClass().getName())
+                            || "md.d".equals(lastModel.getClass().getName()))) {
+                        model = lastModel;
+                        String lastBackdrop = TrailerSelectionRegistry.findLastVodBackdrop();
+                        if (imageUrl == null || imageUrl.length() == 0) imageUrl = lastBackdrop;
+                        TrailerDiagnostics.log(null, "VOD None state recovered last registered selection; backdrop="
+                                + (imageUrl == null ? "missing" : "restored"));
+                    }
+                }
+            }
+            if (model == null && fallbackId == null) {
                 TrailerDiagnostics.log(null, "Hero registry miss; trying legacy selected-content state lookup");
                 fallbackId = videoId(state, identifier);
             }
