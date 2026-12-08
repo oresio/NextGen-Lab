@@ -254,9 +254,9 @@ public final class TrailerBannerView extends FrameLayout {
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
             // Keep trailer audio at half volume (50%) without changing device volume.
             applyTrailerVolume(0.5f);
-            // Crop the decoded video to fill the banner, restoring the previous
-            // zoom behaviour that hides letterbox/pillarbox bars without scaling
-            // the SurfaceView itself (which breaks SurfaceView composition on Android 11).
+            // Restore the established trailer zoom factor (1.4x) to crop out
+            // letterbox/pillarbox bars. Keep the decoder crop-to-fill mode as well.
+            applyTrailerZoom(1.4f);
             applyTrailerCropToFill();
             // SurfaceView avoids a full-banner TextureView GPU allocation on Fire OS 8.
             attachVideoSurface();
@@ -267,6 +267,19 @@ public final class TrailerBannerView extends FrameLayout {
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
             releasePlayer();
+        }
+    }
+
+    /** Apply the established 1.4x trailer zoom around the banner centre. */
+    private void applyTrailerZoom(float zoom) {
+        try {
+            surface.setPivotX(surface.getWidth() / 2f);
+            surface.setPivotY(surface.getHeight() / 2f);
+            surface.setScaleX(zoom);
+            surface.setScaleY(zoom);
+            TrailerDiagnostics.log(getContext(), "Trailer zoom applied: " + zoom + "x");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not apply trailer zoom", error);
         }
     }
 
