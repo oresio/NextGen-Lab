@@ -97,9 +97,11 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setVisibility(View.INVISIBLE);
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         surface = new SurfaceView(context);
-        surface.setZOrderOnTop(false);
-        // Fire OS compositor must place the video Surface above the Compose backdrop.
-        surface.setZOrderMediaOverlay(true);
+        // This SurfaceView is confined to the banner viewport. Put it above the
+        // Compose/Coil backdrop in the Android compositor; media-overlay ordering
+        // alone left audio playing while the actual video surface stayed obscured.
+        surface.setZOrderMediaOverlay(false);
+        surface.setZOrderOnTop(true);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         surface.getHolder().addCallback(surfaceCallback);
@@ -133,41 +135,50 @@ public final class TrailerBannerView extends FrameLayout {
             TrailerDiagnostics.log(getContext(), "Mobile autoplay disabled");
             return;
         }
-        task = worker.submit(new Runnable() {
+        // Debounce focus movement: do not contact TMDB/YouTube or allocate a
+        // decoder while the user is still browsing the VOD carousel. The original
+        // artwork remains visible and updates independently.
+        main.postDelayed(new Runnable() {
             @Override public void run() {
-                try {
-                    // Prefer the TMDB English trailer. If TMDB has no usable
-                    // entry, use the legacy YouTube key already present in the VOD model.
-                    String resolved = nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
-                            ? nextFallback
-                            : (nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel));
-                    final String id = resolved != null && resolved.matches("[A-Za-z0-9_-]{11}")
-                            ? resolved
-                            : (nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
-                                    ? nextFallback : null);
-                    TrailerDiagnostics.log(getContext(), "Trailer key resolution: tmdb="
-                            + (resolved == null ? "none" : "valid")
-                            + "; legacyFallback=" + (nextFallback == null ? "none" : "present")
-                            + "; selected=" + (id == null ? "none" : "valid"));
-                    if (Thread.currentThread().isInterrupted()) return;
-                    main.post(new Runnable() {
-                        @Override public void run() {
-                            if (released || token != generation) return;
-                            if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
-                                TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube trailer; artwork retained");
-                                return;
-                            }
-                            videoId = id;
-                            TrailerDiagnostics.log(getContext(), "TMDB trailer selected; extracting stream; videoId=" + id);
-                            createPlayer(token);
-                            extractAndPrepare(id, token);
+                if (released || token != generation || !key.equals(contentKey)) return;
+                TrailerDiagnostics.log(getContext(), "Hero selection stable for 5s; starting trailer resolution");
+                task = worker.submit(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            // A valid trailer ID already stored in the selected model wins;
+                            // TMDB lookup is only a fallback when that field is absent.
+                            String resolved = nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
+                                    ? nextFallback
+                                    : (nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel));
+                            final String id = resolved != null && resolved.matches("[A-Za-z0-9_-]{11}")
+                                    ? resolved
+                                    : (nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
+                                            ? nextFallback : null);
+                            TrailerDiagnostics.log(getContext(), "Trailer key resolution: tmdb="
+                                    + (resolved == null ? "none" : "valid")
+                                    + "; legacyFallback=" + (nextFallback == null ? "none" : "present")
+                                    + "; selected=" + (id == null ? "none" : "valid"));
+                            if (Thread.currentThread().isInterrupted()) return;
+                            main.post(new Runnable() {
+                                @Override public void run() {
+                                    if (released || token != generation || !key.equals(contentKey)) return;
+                                    if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
+                                        TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube trailer; artwork retained");
+                                        return;
+                                    }
+                                    videoId = id;
+                                    TrailerDiagnostics.log(getContext(), "TMDB trailer selected; extracting stream; videoId=" + id);
+                                    createPlayer(token);
+                                    extractAndPrepare(id, token);
+                                }
+                            });
+                        } catch (Throwable error) {
+                            TrailerDiagnostics.error(getContext(), "TMDB trailer resolution failed", error);
                         }
-                    });
-                } catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "TMDB trailer resolution failed", error);
-                }
+                    }
+                });
             }
-        });
+        }, 5000L);
     }
 
     private void createPlayer(final int token) {
