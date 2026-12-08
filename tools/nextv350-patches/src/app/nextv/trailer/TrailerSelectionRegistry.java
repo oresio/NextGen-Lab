@@ -70,6 +70,38 @@ public final class TrailerSelectionRegistry {
                 + "; legacyTrailer=" + (videoId == null ? "none" : "present"));
     }
 
+    /**
+     * Adds the movie/series release year to the same caption row that already
+     * displays the TMDB rating and genres below the synopsis.
+     */
+    public static void appendReleaseYear(Object background, Object model) {
+        if (background == null || model == null) return;
+        try {
+            Object date = model.getClass().getMethod("i0").invoke(model);
+            if (date == null) return;
+            Object yearValue = date.getClass().getMethod("j").invoke(date);
+            if (!(yearValue instanceof Number)) return;
+            String year = String.valueOf(((Number) yearValue).intValue());
+            Object captionsValue = background.getClass().getMethod("S").invoke(background);
+            if (!(captionsValue instanceof java.util.List)) return;
+            java.util.List<?> captions = (java.util.List<?>) captionsValue;
+            if (captions.contains(year)) return;
+            java.util.ArrayList<Object> updated = new java.util.ArrayList<Object>(captions);
+            updated.add(year);
+            for (java.lang.reflect.Field field : background.getClass().getDeclaredFields()) {
+                if (java.util.List.class.isAssignableFrom(field.getType())) {
+                    field.setAccessible(true);
+                    field.set(background, updated);
+                    Log.i(TAG, "Release year appended to hero metadata row: " + year);
+                    return;
+                }
+            }
+            Log.w(TAG, "Could not locate hero captions field to append release year");
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not append release year to hero metadata", error);
+        }
+    }
+
     public static Object findModel(Object identifier) {
         String lookupKey = key(identifier);
         if (lookupKey == null) return null;
