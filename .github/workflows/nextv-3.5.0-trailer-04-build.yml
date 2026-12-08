@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/trailer-04-owned-extractor
+      - test/trailer-04-box-surfaceview
   workflow_dispatch:
 
 permissions:
