@@ -221,9 +221,8 @@ public final class TrailerCompose {
                     + "; tmdbModel=" + (model == null ? "none" : model.getClass().getName())
                     + "; fallbackTrailer=" + (fallbackId == null ? "none" : "present")
                     + "; backdrop=" + (imageUrl == null ? "null" : "present"));
-            // The original Coil image stays in the composition. This AndroidView
-            // contains only a transparent video surface and is added as an overlay;
-            // it never downloads or paints a second landscape image.
+            // Coil has been replaced at this exact composition node. This single
+            // AndroidView owns the native poster ImageView and video SurfaceView.
             renderAndroidView(imageUrl, model, fallbackId, modifier, composer);
 
             // AndroidView's update lambda is not reliably re-run by NexTv's
