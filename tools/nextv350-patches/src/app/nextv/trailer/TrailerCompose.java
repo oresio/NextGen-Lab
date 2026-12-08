@@ -195,9 +195,10 @@ public final class TrailerCompose {
             }
             if (!validVodModel) {
                 stopActiveView("no valid movie/series selection");
-                TrailerDiagnostics.log(null, "Hero overlay skipped: no valid movie/series model; screen="
-                        + screenClass + "; identifier=" + String.valueOf(identifier)
-                        + "; model=" + (model == null ? "none" : model.getClass().getName()));
+                TrailerDiagnostics.log(null, "Hero player disabled: no valid movie/series model; retaining native poster");
+                renderAndroidView(imageUrl, null, null, modifier, composer);
+                TrailerBannerView posterView = activeView();
+                if (posterView != null) posterView.setBackdrop(imageUrl);
                 return;
             }
 
@@ -218,6 +219,7 @@ public final class TrailerCompose {
                 TrailerDiagnostics.log(null, "Direct hero update; model="
                         + (model == null ? "none" : model.getClass().getName())
                         + "; fallback=" + (fallbackId == null ? "none" : "present"));
+                current.setBackdrop(imageUrl);
                 current.setContentModel(model, fallbackId);
             } else {
                 TrailerDiagnostics.log(null, "Direct hero update skipped: no active AndroidView yet");
