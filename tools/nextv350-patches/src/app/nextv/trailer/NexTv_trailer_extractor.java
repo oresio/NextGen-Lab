@@ -69,7 +69,6 @@ public final class NexTv_trailer_extractor {
         List<Format> muxed = new ArrayList<>();
         List<Format> video = new ArrayList<>();
         List<Format> audio = new ArrayList<>();
-        String hls = null;
         String lastStatus = "No player response";
 
         for (Client client : CLIENTS) {
@@ -91,7 +90,6 @@ public final class NexTv_trailer_extractor {
                 if (streaming == null) continue;
                 collect(streaming.optJSONArray("formats"), true, maxHeight, h264Only, muxed, video, audio);
                 collect(streaming.optJSONArray("adaptiveFormats"), false, maxHeight, h264Only, muxed, video, audio);
-                if (hls == null) hls = streaming.optString("hlsManifestUrl", null);
                 if (!muxed.isEmpty() || (!video.isEmpty() && !audio.isEmpty())) break;
             } catch (Exception e) {
                 lastStatus = e.getClass().getSimpleName() + ": " + e.getMessage();
@@ -104,13 +102,9 @@ public final class NexTv_trailer_extractor {
             return new TrailerPlaybackSourceV2(bestMuxed.url, null, bestMuxed.mime,
                     null, bestMuxed.height, false);
         }
-        // Prefer a single adaptive HLS source over manually merging two
-        // independently downloaded tracks. Separate-track MergingMediaSource
-        // repeatedly stalled in BUFFERING on Fire OS 8 during device tests.
-        if (hls != null && !hls.isEmpty()) {
-            return new TrailerPlaybackSourceV2(hls, null, "application/x-mpegURL",
-                    null, 0, true);
-        }
+        // Do not return HLS here: the retained NexTv base APK contains an older
+        // media3-exoplayer-hls implementation which is binary-incompatible with
+        // the injected Media3 1.6.1 runtime. Prefer progressive muxed/AAC tracks.
         Format bestVideo = choose(video, maxHeight);
         Format bestAudio = chooseAudio(audio);
         if (bestVideo != null && bestAudio != null) {
