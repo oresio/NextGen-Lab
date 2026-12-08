@@ -51,16 +51,14 @@ if len(existing_hero_calls) > 1:
     raise SystemExit("Multiple native hero calls found: " + repr(existing_hero_calls))
 
 coil = r"(?m)^\s*invoke-static(?:/range)?\s+\{[^}]+\},\s*Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V\s*$"
-if not existing_hero_calls:
-    locals_match = re.search(r"(?m)^    \.locals (\d+)$", method)
-    if not locals_match:
-        raise SystemExit("Could not read ScaffoldBackground local-register count")
-    first = int(locals_match.group(1))
-    new_count = first + 4
-    if new_count > 255:
-        raise SystemExit("ScaffoldBackground register count exceeds DEX range")
-    method = method[:locals_match.start()] + "    .locals " + str(new_count) + method[locals_match.end():]
-    match = re.search(coil, method)
+match = re.search(coil, method)
+if existing_hero_calls:
+    # The base APK already contains the native hero call from the earlier
+    # overlay. Remove only the competing Coil poster call; do not insert a
+    # second AndroidView or change the register layout again.
+    if match:
+        method = method[:match.start()] + "    # Coil hero removed; native TrailerCompose hero owns poster and video.\n" + method[match.end():]
+else:
     if not match:
         candidates = [
             line.strip() for line in method.splitlines()
@@ -70,6 +68,14 @@ if not existing_hero_calls:
             "Could not locate the original Coil landscape image call. "
             "Candidate static calls: " + repr(candidates[:80])
         )
+    locals_match = re.search(r"(?m)^    \.locals (\d+)$", method)
+    if not locals_match:
+        raise SystemExit("Could not read ScaffoldBackground local-register count")
+    first = int(locals_match.group(1))
+    new_count = first + 4
+    if new_count > 255:
+        raise SystemExit("ScaffoldBackground register count exceeds DEX range")
+    method = method[:locals_match.start()] + "    .locals " + str(new_count) + method[locals_match.end():]
     regs = [f"v{i}" for i in range(first, first + 4)]
     bridge = (
         f"    # Replace Coil hero with one native poster/video AndroidView.\n"
