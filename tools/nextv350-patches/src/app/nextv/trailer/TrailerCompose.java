@@ -170,8 +170,17 @@ public final class TrailerCompose {
             // This bridge is injected into a shared scaffold-background function.
             // First restrict it to the supported hero screen family.
             if (!allowed) {
-                stopActiveView("left VOD hero screen: " + screenClass);
-                TrailerDiagnostics.log(null, "Hero overlay skipped for non-VOD screen=" + screenClass);
+                TrailerBannerView posterView = activeView();
+                if (posterView != null) {
+                    posterView.stopPlayback("left VOD hero screen: " + screenClass);
+                    posterView.setBackdrop(imageUrl);
+                    posterView.setContentModel(null, null);
+                } else {
+                    renderAndroidView(imageUrl, null, null, modifier, composer);
+                    posterView = activeView();
+                    if (posterView != null) posterView.setBackdrop(imageUrl);
+                }
+                TrailerDiagnostics.log(null, "Non-VOD screen uses native poster-only hero=" + screenClass);
                 return;
             }
             Object identifier = background.getClass().getMethod("a").invoke(background);
