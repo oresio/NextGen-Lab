@@ -133,7 +133,7 @@ public final class TrailerBannerView extends FrameLayout {
                     final float edge = Math.abs(middle * 2f - 1f);
                     // Centre remains at the original fade width; only the
                     // top/bottom edges gain additional horizontal reach.
-                    final float reach = width * (0.42f + 0.20f * edge * edge);
+                    final float reach = width * (0.42f + 0.32f * edge * edge);
                     gradientPaint.setShader(new LinearGradient(
                             0f, 0f, reach, 0f, colors, stops, Shader.TileMode.CLAMP));
                     canvas.drawRect(0f, top, reach, bottom, gradientPaint);
