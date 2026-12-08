@@ -35,8 +35,8 @@ if caption_start < 0 or caption_end < 0:
 caption_method = caption_src[caption_start:caption_end]
 logo_call = "Lapp/nextv/trailer/TrailerMetadataCompose;->maybeRenderRatingLogo"
 if logo_call not in caption_method:
-    locals_line = re.search(r"(?m)^    \\.locals \\d+$", caption_method)
-    registers_line = re.search(r"(?m)^    \\.registers \\d+$", caption_method)
+    locals_line = re.search(r"(?m)^    \.locals \d+$", caption_method)
+    registers_line = re.search(r"(?m)^    \.registers \d+$", caption_method)
     directive = locals_line or registers_line
     if not directive:
         raise SystemExit("Could not locate CaptionView register declaration")
