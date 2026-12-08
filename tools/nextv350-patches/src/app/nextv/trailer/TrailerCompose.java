@@ -212,24 +212,12 @@ public final class TrailerCompose {
                         || identifierText.contains("value=-1")
                         || "-1".equals(identifierText);
                 if (emptyVODSelection) {
-                    scheduleLoadedStateRestore(state);
-                    // Recover only from a complete Loaded state whose identifier
-                    // still matches the registry's current VOD selection. Never
-                    // substitute an unqualified LAST_VOD_MODEL here: during a title
-                    // change the app can briefly emit None, and that fallback pins
-                    // the previous title/banner and can replay its trailer.
-                    Object lastLoaded = TrailerSelectionRegistry.findLastLoadedVodState();
-                    if (lastLoaded != null) {
-                        Object lastIdentifier = lastLoaded.getClass().getMethod("a").invoke(lastLoaded);
-                        model = TrailerSelectionRegistry.findModel(lastIdentifier);
-                        fallbackId = TrailerSelectionRegistry.find(lastIdentifier);
-                        if (model != null) {
-                            String lastBackdrop = TrailerSelectionRegistry.findLastVodBackdrop();
-                            if (imageUrl == null || imageUrl.length() == 0) imageUrl = lastBackdrop;
-                            TrailerDiagnostics.log(null, "VOD None state recovered only matching Loaded selection; backdrop="
-                                    + (imageUrl == null ? "missing" : "restored"));
-                        }
-                    }
+                    // The scaffold is shared by VOD, EPG and Live TV. A None/-1
+                    // identifier is not a VOD selection: restoring the last Loaded
+                    // item here leaves its banner visible over Live TV and pins
+                    // stale artwork during card transitions. Wait for the next
+                    // positively identified VOD model instead.
+                    TrailerDiagnostics.log(null, "Empty hero selection; suppressing stale VOD banner instead of restoring previous title");
                 }
             }
             if (model == null && fallbackId == null) {
