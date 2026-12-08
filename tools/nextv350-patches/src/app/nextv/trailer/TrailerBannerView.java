@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
@@ -45,6 +46,7 @@ public final class TrailerBannerView extends FrameLayout {
     private final ExecutorService posterWorker = Executors.newSingleThreadExecutor();
     private final FrameLayout viewport;
     private final ImageView poster;
+    private final View leftGradient;
     private String backdropUrl;
     private int posterGeneration;
     private final TextureView textureView;
@@ -103,6 +105,18 @@ public final class TrailerBannerView extends FrameLayout {
         poster.setFocusable(false);
         poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // Slightly extend the existing left-side dark gradient beneath the
+        // clearlogo/synopsis without changing the hero bounds or alignment.
+        leftGradient = new View(context);
+        leftGradient.setFocusable(false);
+        leftGradient.setClickable(false);
+        leftGradient.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        GradientDrawable shade = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[] { Color.argb(0x38, 0, 0, 0), Color.argb(0x1c, 0, 0, 0), Color.TRANSPARENT });
+        leftGradient.setBackground(shade);
+        viewport.addView(leftGradient, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setBackdrop(imageUrl);
         TrailerCompose.registerView(this);
         TrailerDiagnostics.log(context, "Inline ExoPlayer TextureView created inside original hero viewport; poster overlays video until first frame");
