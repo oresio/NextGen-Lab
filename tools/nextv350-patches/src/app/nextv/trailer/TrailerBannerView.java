@@ -67,6 +67,7 @@ public final class TrailerBannerView extends FrameLayout {
     private boolean released, started;
     private boolean firstFrameListenerInstalled;
     private Object analyticsListener;
+    private Object playerListener;
     private long autoplayAt;
 
     private final Runnable autoplay = new Runnable() {
@@ -121,7 +122,7 @@ public final class TrailerBannerView extends FrameLayout {
                 : nextModel.getClass().getName() + ":" + nextModel.hashCode();
         if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
         contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
-        started = false; firstFrameListenerInstalled = false; analyticsListener = null;
+        started = false; firstFrameListenerInstalled = false; analyticsListener = null; playerListener = null;
         final int token = ++generation;
         main.removeCallbacks(autoplay);
         if (task != null) task.cancel(true);
@@ -197,10 +198,8 @@ public final class TrailerBannerView extends FrameLayout {
             // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
             attachVideoSurface();
             installFirstFrameListener(token);
-            // The test 50 runtime exposes an older ExoPlayer interface without
-            // Player.addListener(Player.Listener). Poll playback state reflectively
-            // instead of linking that newer method into the replacement DEX.
-            TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized; listener-free compatibility polling enabled");
+            installPlayerDiagnosticsListener();
+            TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized; runtime diagnostics listeners installed");
             schedulePlaybackPoll(token);
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
@@ -240,6 +239,46 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
+    private void installPlayerDiagnosticsListener() {
+        try {
+            final Class<?> listenerType = Class.forName("androidx.media3.common.Player$Listener");
+            Object listener = java.lang.reflect.Proxy.newProxyInstance(
+                    listenerType.getClassLoader(), new Class<?>[] { listenerType },
+                    new java.lang.reflect.InvocationHandler() {
+                        @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
+                            String name = method.getName();
+                            if ("onPlayerError".equals(name) && args != null && args.length > 0) {
+                                Object error = args[0];
+                                TrailerDiagnostics.error(getContext(), "PLAYER_ERROR: " + String.valueOf(error), null);
+                            } else if ("onVideoSizeChanged".equals(name) && args != null && args.length > 0) {
+                                TrailerDiagnostics.log(getContext(), "VIDEO_SIZE_CHANGED " + String.valueOf(args[0]));
+                            } else if ("onIsPlayingChanged".equals(name) && args != null && args.length > 0) {
+                                TrailerDiagnostics.log(getContext(), "IS_PLAYING=" + String.valueOf(args[0]));
+                            } else if ("onPlaybackStateChanged".equals(name) && args != null && args.length > 0) {
+                                TrailerDiagnostics.log(getContext(), "PLAYBACK_STATE=" + String.valueOf(args[0]));
+                            } else if ("onTracksChanged".equals(name)) {
+                                TrailerDiagnostics.log(getContext(), "TRACKS_CHANGED");
+                            } else if ("onRenderedFirstFrame".equals(name)) {
+                                TrailerDiagnostics.log(getContext(), "PLAYER_LISTENER_RENDERED_FIRST_FRAME");
+                            }
+                            if (method.getDeclaringClass() == Object.class) {
+                                if ("hashCode".equals(name)) return Integer.valueOf(System.identityHashCode(proxy));
+                                if ("equals".equals(name)) return Boolean.valueOf(proxy == args[0]);
+                                if ("toString".equals(name)) return "NexTvPlayerDiagnosticsListener";
+                            }
+                            return null;
+                        }
+                    });
+            java.lang.reflect.Method add = player.getClass().getMethod("addListener", listenerType);
+            add.invoke(player, listener);
+            playerListener = listener;
+            TrailerDiagnostics.log(getContext(), "Player.Listener diagnostics callback installed");
+        } catch (Throwable error) {
+            playerListener = null;
+            TrailerDiagnostics.error(getContext(), "Player.Listener diagnostics callback unavailable", error);
+        }
+    }
+
     private void revealFirstFrame(int token, String reason) {
         if (released || token != generation || player == null || viewport.getVisibility() == View.VISIBLE) return;
         viewport.setAlpha(0f);
@@ -256,6 +295,12 @@ public final class TrailerBannerView extends FrameLayout {
                     java.lang.reflect.Method stateMethod = player.getClass().getMethod("getPlaybackState");
                     int state = ((Number) stateMethod.invoke(player)).intValue();
                     if (state == 3) { // Player.STATE_READY
+                        try {
+                            Object playing = player.getClass().getMethod("isPlaying").invoke(player);
+                            Object position = player.getClass().getMethod("getCurrentPosition").invoke(player);
+                            TrailerDiagnostics.log(getContext(), "PLAYER_POLL READY isPlaying="
+                                    + playing + " positionMs=" + position);
+                        } catch (Throwable ignored) {}
                         if (!firstFrameListenerInstalled) revealFirstFrame(token, "READY fallback");
                     } else if (state == 4) { // Player.STATE_ENDED
                         viewport.animate().cancel();
@@ -421,7 +466,30 @@ public final class TrailerBannerView extends FrameLayout {
         if (!source.hasSeparateAudio()) return video;
         MediaSource audio = new ProgressiveMediaSource.Factory(data)
                 .createMediaSource(MediaItem.fromUri(source.audioUrl));
-        return new MergingMediaSource(video, audio);
+        return createMergingSourceCompat(video, audio);
+    }
+
+    /** Resolve the MergingMediaSource constructor actually present in the retained APK. */
+    private MediaSource createMergingSourceCompat(MediaSource video, MediaSource audio) {
+        try {
+            Class<?> type = Class.forName("androidx.media3.exoplayer.source.MergingMediaSource");
+            try {
+                java.lang.reflect.Constructor<?> ctor = type.getConstructor(
+                        boolean.class, boolean.class, MediaSource[].class);
+                Object merged = ctor.newInstance(Boolean.TRUE, Boolean.TRUE,
+                        (Object) new MediaSource[] { video, audio });
+                TrailerDiagnostics.log(getContext(), "MergingMediaSource using aligned/clip constructor");
+                return (MediaSource) merged;
+            } catch (NoSuchMethodException absent) {
+                java.lang.reflect.Constructor<?> ctor = type.getConstructor(MediaSource[].class);
+                Object merged = ctor.newInstance((Object) new MediaSource[] { video, audio });
+                TrailerDiagnostics.log(getContext(), "MergingMediaSource using legacy varargs constructor");
+                return (MediaSource) merged;
+            }
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Compatible MergingMediaSource constructor unavailable", error);
+            throw new IllegalStateException("Cannot merge separate MP4 video and AAC audio tracks", error);
+        }
     }
 
     private boolean isTelevision() {
@@ -515,6 +583,7 @@ public final class TrailerBannerView extends FrameLayout {
             player = null;
             firstFrameListenerInstalled = false;
             analyticsListener = null;
+            playerListener = null;
             // Use runtime reflection for lifecycle methods so this DEX remains
             // compatible with the older Media3 Player interface in the base APK.
             try { old.getClass().getMethod("stop").invoke(old); }
