@@ -104,15 +104,18 @@ public final class NexTv_trailer_extractor {
             return new TrailerPlaybackSourceV2(bestMuxed.url, null, bestMuxed.mime,
                     null, bestMuxed.height, false);
         }
+        // Prefer a single adaptive HLS source over manually merging two
+        // independently downloaded tracks. Separate-track MergingMediaSource
+        // repeatedly stalled in BUFFERING on Fire OS 8 during device tests.
+        if (hls != null && !hls.isEmpty()) {
+            return new TrailerPlaybackSourceV2(hls, null, "application/x-mpegURL",
+                    null, 0, true);
+        }
         Format bestVideo = choose(video, maxHeight);
         Format bestAudio = chooseAudio(audio);
         if (bestVideo != null && bestAudio != null) {
             return new TrailerPlaybackSourceV2(bestVideo.url, bestAudio.url,
                     bestVideo.mime, bestAudio.mime, bestVideo.height, false);
-        }
-        if (hls != null && !hls.isEmpty()) {
-            return new TrailerPlaybackSourceV2(hls, null, "application/x-mpegURL",
-                    null, 0, true);
         }
         throw new IllegalStateException("No playable YouTube source (" + lastStatus + ")");
     }
@@ -159,7 +162,10 @@ public final class NexTv_trailer_extractor {
                         && !codecs.contains("avc1")) continue;
                 Format item = new Format(url, mime, height, bitrate);
                 if (progressive) muxed.add(item); else video.add(item);
-            } else if (mime.startsWith("audio/")) {
+            } else if (mime.startsWith("audio/")
+                    && (codecs.contains("audio/mp4") || codecs.contains("mp4a.40"))) {
+                // Android 11 Fire OS 8 does not reliably decode the Opus/WebM
+                // adaptive tracks returned by some YouTube clients. Keep AAC only.
                 audio.add(new Format(url, mime, 0, bitrate));
             }
         }
