@@ -106,7 +106,7 @@ public final class TrailerBannerView extends FrameLayout {
         });
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot");
+        TrailerDiagnostics.log(context, "Inline ExoPlayer TextureView created in original hero slot");
         setContentModel(model, fallbackId);
         clearFocus();
     }
@@ -192,9 +192,8 @@ public final class TrailerBannerView extends FrameLayout {
                 }
             };
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
-            // The base APK contains an older Media3 Player interface without
-            // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
-            // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
+            // The base APK contains an older Media3 Player interface. Bind through the
+            // compatible TextureView API so video respects the banner's normal UI layer order.
             attachVideoSurface();
             installFirstFrameListener(token);
             installPlayerDiagnosticsListener();
@@ -369,7 +368,7 @@ public final class TrailerBannerView extends FrameLayout {
         task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 1080, true);
+                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 480, true);
                     if (Thread.currentThread().isInterrupted()) return;
                     main.post(new Runnable() {
                         @Override public void run() {
