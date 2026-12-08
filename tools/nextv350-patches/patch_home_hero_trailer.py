@@ -50,7 +50,7 @@ method = src[start:end]
 # below now owns the poster and video as matchParentSize siblings.
 import re
 method, removed_legacy = re.subn(
-    r"(?m)^\\s*invoke-static(?:/range)? \\{[^}]+\\}, Lapp/nextv/trailer/TrailerCompose;->hero\\(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Lh0/l;\\)V\\s*$",
+    r"(?m)^\s*invoke-static(?:/range)? \{[^}]+\}, Lapp/nextv/trailer/TrailerCompose;->hero\(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Lh0/l;\)V\s*$",
     "",
     method,
 )
