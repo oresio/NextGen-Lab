@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Keep NexTv's original backdrop and add a transparent inline trailer overlay."""
+"""Replace NexTv's Coil hero image with one native poster/video AndroidView."""
 from pathlib import Path
+import re
 import sys
 
 if len(sys.argv) != 2:
@@ -36,9 +37,8 @@ if register_call not in method:
     src = src[:start] + method + src[end:]
     tc.write_text(src, encoding="utf-8")
 
-# Preserve the original Coil composable call exactly as shipped. Add the
-# transparent AndroidView as a sibling after it; do not invoke Compose Box
-# internals or wrap the image in a custom composable.
+# Replace the original Coil hero call itself. The replacement AndroidView owns
+# both the native ImageView poster and the ExoPlayer SurfaceView in one FrameLayout.
 src = wc.read_text(encoding="utf-8")
 sig = ".method public static final f(Landroidx/compose/ui/e;Ltc/j;Ltc/j$c;Lh0/l;II)V"
 start = src.find(sig)
@@ -46,10 +46,11 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
-import re
 existing_hero_calls = [line for line in method.splitlines() if "TrailerCompose;" in line and "->hero(" in line]
 if len(existing_hero_calls) > 1:
-    raise SystemExit("Base APK already contains multiple hero overlay calls: " + repr(existing_hero_calls))
+    raise SystemExit("Multiple native hero calls found: " + repr(existing_hero_calls))
+
+coil = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
 if not existing_hero_calls:
     locals_match = re.search(r"(?m)^    \.locals (\d+)$", method)
     if not locals_match:
@@ -59,13 +60,12 @@ if not existing_hero_calls:
     if new_count > 255:
         raise SystemExit("ScaffoldBackground register count exceeds DEX range")
     method = method[:locals_match.start()] + "    .locals " + str(new_count) + method[locals_match.end():]
-    coil = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
     match = re.search(coil, method)
     if not match:
         raise SystemExit("Could not locate the original Coil landscape image call")
     regs = [f"v{i}" for i in range(first, first + 4)]
     bridge = (
-        f"    # Native poster and SurfaceView now share one AndroidView container.\n"
+        f"    # Replace Coil hero with one native poster/video AndroidView.\n"
         f"    move-object/from16 {regs[0]}, p1\n"
         f"    move-object/from16 {regs[1]}, p2\n"
         f"    move-object/from16 {regs[2]}, v14\n"
@@ -73,18 +73,16 @@ if not existing_hero_calls:
         f"    invoke-static/range {{{regs[0]} .. {regs[3]}}}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
     method = method[:match.start()] + bridge + method[match.end():]
+
 src = src[:start] + method + src[end:]
 wc.write_text(src, encoding="utf-8")
 
 patched = wc.read_text(encoding="utf-8")
 method_start = patched.find(sig)
 patched_method = patched[method_start:patched.find(".end method", method_start)]
-if "TrailerCompose;->heroBox" in patched_method:
-    raise SystemExit("Compose Box bridge must not be present")
-hero_calls = [line.strip() for line in patched_method.splitlines() if "TrailerCompose;" in line and "->hero" in line]
+hero_calls = [line.strip() for line in patched_method.splitlines() if "TrailerCompose;" in line and "->hero(" in line]
 if len(hero_calls) != 1:
-    raise SystemExit("Expected exactly one sibling hero overlay call; found " + repr(hero_calls) + "\\n" + patched_method[-1800:])
-original_hero_coil = r"(?m)^    invoke-static/range \\{v13 \\.\\. v20\\}, Lx/k;->a\\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\\)V"
-if re.search(original_hero_coil, patched_method):
-    raise SystemExit("Original Coil landscape hero call remains; native poster/video replacement was not applied")
-print("Replaced Coil hero node with shared native poster/video AndroidView; no Compose Box.")
+    raise SystemExit("Expected exactly one native hero replacement; found " + repr(hero_calls))
+if re.search(coil, patched_method):
+    raise SystemExit("Original Coil hero call remains; replacement was not applied")
+print("Replaced original Coil hero with one native poster/video AndroidView.")
