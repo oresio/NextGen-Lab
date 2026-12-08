@@ -48,6 +48,7 @@ public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService posterWorker = Executors.newSingleThreadExecutor();
+    private Future<?> posterTask;
     private final FrameLayout viewport;
     private final ImageView poster;
     private final View leftGradient;
@@ -159,8 +160,15 @@ public final class TrailerBannerView extends FrameLayout {
         if (url.equals(backdropUrl) && poster.getDrawable() != null) return;
         backdropUrl = url;
         final int token = ++posterGeneration;
+        // A single-thread queue can otherwise spend several seconds downloading
+        // posters for titles the user has already left. Cancel the previous
+        // request so the newest selected title gets the worker immediately.
+        if (posterTask != null) {
+            posterTask.cancel(true);
+            posterTask = null;
+        }
         poster.setVisibility(View.VISIBLE);
-        posterWorker.submit(new Runnable() {
+        posterTask = posterWorker.submit(new Runnable() {
             @Override public void run() {
                 HttpURLConnection connection = null;
                 InputStream input = null;
