@@ -79,9 +79,11 @@ public final class TrailerBannerView extends FrameLayout {
         surface = new SurfaceView(context);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        surface.setZOrderOnTop(false);
-        surface.setAlpha(0f); // Keep the holder alive without covering the poster before first frame.
-        surface.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
+        // Place video above ordinary media surfaces but keep the app window/UI above it.
+        // This is the intended SurfaceView layer for video embedded beneath Compose overlays.
+        surface.setZOrderMediaOverlay(true);
+        surface.setAlpha(0f); // Keep the poster visible until the first decoded frame.
+        surface.getHolder().setFormat(android.graphics.PixelFormat.OPAQUE);
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) { surfaceAvailable = true; attachVideoSurface(); }
             @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) { surfaceAvailable = true; attachVideoSurface(); }
@@ -505,9 +507,10 @@ public final class TrailerBannerView extends FrameLayout {
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w > 0 && h > 0) {
-            surface.setPivotX(w / 2f); surface.setPivotY(h / 2f);
-            surface.setScaleX(1f); surface.setScaleY(1f);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView retains original banner slot " + w + "x" + h);
+            // Do not apply post-layout transforms: SurfaceView transparent-region
+            // calculation on Android 11 is based on the untransformed view bounds.
+            TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView retains original banner slot " + w + "x" + h
+                    + "; mediaOverlay=true; format=OPAQUE");
         }
     }
 
