@@ -321,23 +321,20 @@ public final class TrailerBannerView extends FrameLayout {
         if (player == null || !surfaceAvailable || surface.getHolder().getSurface() == null
                 || !surface.getHolder().getSurface().isValid()) return;
         try {
-            java.lang.reflect.Method method = player.getClass().getMethod("setVideoSurfaceView", SurfaceView.class);
-            method.invoke(player, surface);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer attached SurfaceView through runtime API");
-        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "ExoPlayer SurfaceView attach failed", error); }
+            // Bind the Surface owned by SurfaceHolder. This avoids linking
+            // setVideoSurfaceView(), which is absent from the older Player API
+            // shipped inside the NexTv base APK.
+            player.setVideoSurface(surface.getHolder().getSurface());
+            TrailerDiagnostics.log(getContext(), "ExoPlayer attached SurfaceView Surface output");
+        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "ExoPlayer Surface attach failed", error); }
     }
 
     private void clearSurfaceOutput() {
         if (player == null) return;
         try {
-            java.lang.reflect.Method method = player.getClass().getMethod("clearVideoSurfaceView", SurfaceView.class);
-            method.invoke(player, surface);
-        } catch (NoSuchMethodException absent) {
-            try {
-                java.lang.reflect.Method method = player.getClass().getMethod("setVideoSurfaceView", SurfaceView.class);
-                method.invoke(player, new Object[] { null });
-            } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "SurfaceView output clear failed", error); }
-        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "SurfaceView output clear failed", error); }
+            player.setVideoSurface(null);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer Surface output cleared");
+        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "Surface output clear failed", error); }
     }
 
     private void extractAndPrepare(final String id, final int token) {

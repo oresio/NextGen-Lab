@@ -46,6 +46,14 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
+# Remove a legacy sibling SurfaceView hook from earlier test APKs. The real Box
+# below now owns the poster and video as matchParentSize siblings.
+import re
+method, removed_legacy = re.subn(
+    r"(?m)^\\s*invoke-static(?:/range)? \\{[^}]+\\}, Lapp/nextv/trailer/TrailerCompose;->hero\\(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Lh0/l;\\)V\\s*$",
+    "",
+    method,
+)
 helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
 if helper_call not in method:
     if ".locals 39" not in method:

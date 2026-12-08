@@ -229,6 +229,161 @@ public final class TrailerCompose {
     }
 
 
+    /**
+     * Replaces the original Coil node with a real Compose Box. The Box receives
+     * the original image Modifier, and both Coil and AndroidView are BoxScope
+     * matchParentSize children. Poster first, transparent ExoPlayer video surface second.
+     */
+    public static void heroBox(final Object state, final Object background,
+                               final Object imageModel, final Object imageModifier,
+                               final Object contentScale, final String contentDescription,
+                               final Object imageContent, final Object composer,
+                               final int changed, final int defaultMask) {
+        TrailerDiagnostics.installFromRuntime();
+        boolean posterDrawn = false;
+        try {
+            String screenClass = "unknown";
+            boolean allowed = false;
+            if (state != null) {
+                Object screen = state.getClass().getMethod("j").invoke(state);
+                if (screen != null) {
+                    screenClass = screen.getClass().getName();
+                    allowed = "tc.j$e$b".equals(screenClass);
+                    if ("tc.j$e$c".equals(screenClass)) {
+                        Object group = screen.getClass().getMethod("b").invoke(screen);
+                        allowed = Class.forName("fd.g").isInstance(group);
+                    }
+                }
+            }
+
+            // Preserve the original image path on all non-VOD screens.
+            if (!allowed || background == null) {
+                invokeOriginalPoster(imageModel, imageModifier, contentScale,
+                        contentDescription, imageContent, composer);
+                return;
+            }
+
+            Object identifier = background.getClass().getMethod("a").invoke(background);
+            Object model = TrailerSelectionRegistry.findModel(identifier);
+            String fallbackId = TrailerSelectionRegistry.find(identifier);
+            if (model == null && fallbackId == null) {
+                fallbackId = videoId(state, identifier);
+            }
+
+            final Object selectedModel = model;
+            final String selectedFallback = fallbackId;
+            final Object originalImageModel = imageModel;
+            final Object originalContentScale = contentScale;
+            final String originalDescription = contentDescription;
+            final Object originalImageContent = imageContent;
+
+            Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
+            Class<?> alignmentClass = Class.forName("u0.InterfaceC6571e");
+            Class<?> composerClass = Class.forName("h0.l");
+            Class<?> fn3 = Class.forName("kotlin.jvm.functions.Function3");
+
+            Object alignmentHolder = alignmentClass.getField("f55171a").get(null);
+            Object centerAlignment = alignmentHolder.getClass().getMethod("o").invoke(alignmentHolder);
+
+            final Object boxContent = function3(new Content3Call() {
+                @Override public Object run(Object[] args) throws Throwable {
+                    Object childComposer = args != null && args.length > 1 && args[1] != null
+                            ? args[1] : composer;
+                    Object childModifier = matchParentSizeModifier(args[0], modifierClass);
+
+                    // Keep the original Coil request, painter, contentScale and slot.
+                    try {
+                        invokeOriginalPoster(originalImageModel, childModifier,
+                                originalContentScale, originalDescription,
+                                originalImageContent, childComposer);
+                    } catch (Throwable posterError) {
+                        TrailerDiagnostics.error(null, "Original Coil poster could not be composed inside Box", posterError);
+                    }
+
+                    // AndroidView is the second Box child, so the transparent video
+                    // is layered above the poster without changing the banner bounds.
+                    try {
+                        renderAndroidView(null, selectedModel, selectedFallback,
+                                childModifier, childComposer);
+                    } catch (Throwable videoError) {
+                        TrailerDiagnostics.error(null, "YouTube AndroidView could not be composed inside Box", videoError);
+                    }
+                    return unit();
+                }
+            });
+
+            Class<?> boxClass = Class.forName("F.AbstractC2222i");
+            Method box = boxClass.getMethod("a", modifierClass, alignmentClass,
+                    boolean.class, fn3, composerClass, int.class, int.class);
+            box.invoke(null, imageModifier, centerAlignment, Boolean.FALSE,
+                    boxContent, composer, Integer.valueOf(0), Integer.valueOf(0));
+
+            TrailerDiagnostics.log(null, "Real Compose Box composed; screen=" + screenClass
+                    + "; model=" + (selectedModel == null ? "none" : selectedModel.getClass().getName())
+                    + "; legacyFallback=" + (selectedFallback == null ? "none" : "present")
+                    + "; poster and AndroidView are matchParentSize siblings");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(null, "Compose Box hero failed; restoring original Coil poster", error);
+            Log.e("NexTvTrailer", "Compose Box hero failed", error);
+            try {
+                invokeOriginalPoster(imageModel, imageModifier, contentScale,
+                        contentDescription, imageContent, composer);
+            } catch (Throwable posterError) {
+                TrailerDiagnostics.error(null, "Original poster fallback failed", posterError);
+            }
+        }
+    }
+
+    private static Object matchParentSizeModifier(Object scope, Class<?> modifierClass) throws Exception {
+        Object receiver = scope;
+        Method match;
+        try {
+            match = receiver.getClass().getMethod("d", modifierClass);
+        } catch (Throwable missing) {
+            Class<?> scopeImpl = Class.forName("androidx.compose.foundation.layout.b");
+            receiver = scopeImpl.getField("a").get(null);
+            match = scopeImpl.getMethod("d", modifierClass);
+        }
+        Object empty = modifierClass.getField("f29002a").get(null);
+        return match.invoke(receiver, empty);
+    }
+
+    private static void invokeOriginalPoster(Object model, Object modifier, Object scale,
+                                             String description, Object imageContent,
+                                             Object composer) throws Exception {
+        Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
+        Class<?> scaleClass = Class.forName("y.F");
+        Class<?> fn3 = Class.forName("kotlin.jvm.functions.Function3");
+        Class<?> composerClass = Class.forName("h0.l");
+        Method image = Class.forName("x.k").getMethod("a", Object.class,
+                modifierClass, scaleClass, String.class, fn3, composerClass,
+                int.class, int.class);
+        image.invoke(null, model, modifier, scale, description, imageContent,
+                composer, Integer.valueOf(0), Integer.valueOf(0));
+    }
+
+    private interface Content3Call { Object run(Object[] args) throws Throwable; }
+
+    private static Object function3(final Content3Call call) {
+        try {
+            final Class<?> fn = Class.forName("kotlin.jvm.functions.Function3");
+            return Proxy.newProxyInstance(fn.getClassLoader(), new Class<?>[] { fn },
+                    new InvocationHandler() {
+                        @Override public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+                            if (method.getDeclaringClass() == Object.class) {
+                                if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
+                                if ("equals".equals(method.getName())) return Boolean.valueOf(proxy == args[0]);
+                                if ("toString".equals(method.getName())) return "NexTvHeroBoxContent";
+                            }
+                            if ("invoke".equals(method.getName())) return call.run(args);
+                            return null;
+                        }
+                    });
+        } catch (Exception error) {
+            throw new IllegalStateException("Kotlin Function3 unavailable", error);
+        }
+    }
+
     private static void renderAndroidView(String imageUrl, Object model, String fallbackId,
                                           Object modifier, Object composer) throws Exception {
         Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
