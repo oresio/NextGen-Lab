@@ -396,6 +396,7 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     /** Resolve setVideoTextureView on the concrete retained ExoPlayer implementation. */
+    // TextureView stays within viewport; poster is its sibling overlay until first frame.
     private void setVideoTextureViewCompat(TextureView output) throws Exception {
         if (player == null) return;
         java.lang.reflect.Method method = player.getClass().getMethod(
