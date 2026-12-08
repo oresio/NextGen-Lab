@@ -677,7 +677,7 @@ public final class TrailerBannerView extends FrameLayout {
                 stopPlayback(reason + " (selection remained invalid)");
             }
         };
-        main.postDelayed(invalidSelectionTimeout, 1800L);
+        main.postDelayed(invalidSelectionTimeout, 300L);
         TrailerDiagnostics.log(getContext(), "Transient invalid hero selection; retaining current poster/model for 1800ms");
     }
 
