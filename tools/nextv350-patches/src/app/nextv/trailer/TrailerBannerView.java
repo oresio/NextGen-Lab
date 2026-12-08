@@ -4,6 +4,10 @@ import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.graphics.LinearGradient;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Bitmap;
@@ -105,16 +109,41 @@ public final class TrailerBannerView extends FrameLayout {
         poster.setFocusable(false);
         poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        // Slightly extend the existing left-side dark gradient beneath the
-        // clearlogo/synopsis without changing the hero bounds or alignment.
-        leftGradient = new View(context);
+        // Keep the existing darkening reach through the centre of the banner.
+        // Extend the same soft fade only towards the upper and lower corners,
+        // matching the curved C-shaped contour requested for the hero.
+        leftGradient = new View(context) {
+            private final Paint gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                final float width = getWidth();
+                final float height = getHeight();
+                if (width <= 0f || height <= 0f) return;
+                final int bands = 64;
+                final int[] colors = new int[] {
+                        Color.argb(0x38, 0, 0, 0),
+                        Color.argb(0x1c, 0, 0, 0),
+                        Color.TRANSPARENT
+                };
+                final float[] stops = new float[] { 0f, 0.42f, 1f };
+                for (int i = 0; i < bands; i++) {
+                    final float top = height * i / bands;
+                    final float bottom = height * (i + 1) / bands;
+                    final float middle = (top + bottom) * 0.5f / height;
+                    final float edge = Math.abs(middle * 2f - 1f);
+                    // Centre remains at the original fade width; only the
+                    // top/bottom edges gain additional horizontal reach.
+                    final float reach = width * (0.42f + 0.20f * edge * edge);
+                    gradientPaint.setShader(new LinearGradient(
+                            0f, 0f, reach, 0f, colors, stops, Shader.TileMode.CLAMP));
+                    canvas.drawRect(0f, top, reach, bottom, gradientPaint);
+                }
+                gradientPaint.setShader(null);
+            }
+        };
         leftGradient.setFocusable(false);
         leftGradient.setClickable(false);
         leftGradient.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        GradientDrawable shade = new GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { Color.argb(0x38, 0, 0, 0), Color.argb(0x1c, 0, 0, 0), Color.TRANSPARENT });
-        leftGradient.setBackground(shade);
         viewport.addView(leftGradient, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setBackdrop(imageUrl);
@@ -683,7 +712,9 @@ public final class TrailerBannerView extends FrameLayout {
         main.removeCallbacks(autoplay);
         started = false;
         videoId = null;
-        contentKey = null;
+        // Keep the last content identity while suspended. Clearing it here
+        // makes onAttachedToWindow treat the same title as a fresh selection
+        // and resolve/autoplay its trailer again after navigation.
         if (task != null) {
             task.cancel(true);
             task = null;
