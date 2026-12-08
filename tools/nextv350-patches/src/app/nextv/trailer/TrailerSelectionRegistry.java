@@ -86,6 +86,15 @@ public final class TrailerSelectionRegistry {
             if (!(captionsValue instanceof java.util.List)) return;
             java.util.List<?> captions = (java.util.List<?>) captionsValue;
             if (captions.contains(year)) return;
+            try {
+                @SuppressWarnings("unchecked")
+                java.util.List<Object> mutable = (java.util.List<Object>) captions;
+                mutable.add(year);
+                Log.i(TAG, "Release year appended to mutable hero metadata row: " + year);
+                return;
+            } catch (Throwable immutableCaptions) {
+                // Some NexTv builds wrap captions in an immutable collection.
+            }
             java.util.ArrayList<Object> updated = new java.util.ArrayList<Object>(captions);
             updated.add(year);
             for (java.lang.reflect.Field field : background.getClass().getDeclaredFields()) {
