@@ -86,20 +86,14 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setClipToPadding(true);
         viewport.setVisibility(View.VISIBLE);
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        poster = new ImageView(context);
-        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        poster.setBackgroundColor(Color.BLACK);
-        poster.setFocusable(false);
-        poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        setBackdrop(imageUrl);
+        // Use the standard SurfaceView layer behind the app window. The native poster
+        // is deliberately added AFTER the SurfaceView, so it is a normal window view
+        // covering the video until the first frame arrives. Compose/UI overlays remain
+        // in the app window and therefore stay above the video surface.
         surface = new SurfaceView(context);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        // Place video above ordinary media surfaces but keep the app window/UI above it.
-        // This is the intended SurfaceView layer for video embedded beneath Compose overlays.
-        surface.setZOrderMediaOverlay(true);
-        surface.setAlpha(0f); // Keep the poster visible until the first decoded frame.
+        surface.setZOrderMediaOverlay(false);
         surface.getHolder().setFormat(android.graphics.PixelFormat.OPAQUE);
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) { surfaceAvailable = true; attachVideoSurface(); }
@@ -113,8 +107,15 @@ public final class TrailerBannerView extends FrameLayout {
             }
         });
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        poster = new ImageView(context);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setBackgroundColor(Color.BLACK);
+        poster.setFocusable(false);
+        poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        setBackdrop(imageUrl);
         TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot");
+        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created behind native poster in original hero slot");
         setContentModel(model, fallbackId);
         clearFocus();
     }
@@ -169,7 +170,6 @@ public final class TrailerBannerView extends FrameLayout {
         main.removeCallbacks(autoplay);
         if (task != null) task.cancel(true);
         releasePlayer();
-        surface.setAlpha(0f);
         poster.setVisibility(View.VISIBLE);
         viewport.setVisibility(View.VISIBLE);
         autoplayAt = System.currentTimeMillis() + 5000L;
@@ -336,8 +336,6 @@ public final class TrailerBannerView extends FrameLayout {
 
     private void revealFirstFrame(int token, String reason) {
         if (released || token != generation || player == null || surface.getAlpha() >= 0.999f) return;
-        surface.setVisibility(View.VISIBLE);
-        surface.setAlpha(1f);
         poster.setVisibility(View.GONE);
         TrailerDiagnostics.log(getContext(), "SurfaceView video revealed after " + reason + "; native poster hidden");
     }
@@ -358,7 +356,6 @@ public final class TrailerBannerView extends FrameLayout {
                         } catch (Throwable ignored) {}
                         if (!firstFrameListenerInstalled) revealFirstFrame(token, "READY fallback");
                     } else if (state == 4) { // Player.STATE_ENDED
-                        surface.setAlpha(0f);
                         poster.setVisibility(View.VISIBLE);
                         TrailerDiagnostics.log(getContext(), "Trailer ended; native hero poster restored");
                         return;
@@ -603,7 +600,6 @@ public final class TrailerBannerView extends FrameLayout {
             task.cancel(true);
             task = null;
         }
-        surface.setAlpha(0f);
         poster.setVisibility(View.VISIBLE);
         viewport.setVisibility(View.VISIBLE);
         releasePlayer();
