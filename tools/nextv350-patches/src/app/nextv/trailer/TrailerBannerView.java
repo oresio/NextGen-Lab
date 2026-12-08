@@ -335,7 +335,7 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private void revealFirstFrame(int token, String reason) {
-        if (released || token != generation || player == null || surface.getAlpha() >= 0.999f) return;
+        if (released || token != generation || player == null) return;
         poster.setVisibility(View.GONE);
         TrailerDiagnostics.log(getContext(), "SurfaceView video revealed after " + reason + "; native poster hidden");
     }
@@ -562,7 +562,7 @@ public final class TrailerBannerView extends FrameLayout {
             // Do not apply post-layout transforms: SurfaceView transparent-region
             // calculation on Android 11 is based on the untransformed view bounds.
             TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView retains original banner slot " + w + "x" + h
-                    + "; mediaOverlay=true; format=OPAQUE");
+                    + "; mediaOverlay=false; format=OPAQUE");
         }
     }
 
