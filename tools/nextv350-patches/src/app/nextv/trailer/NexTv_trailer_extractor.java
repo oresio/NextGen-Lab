@@ -99,6 +99,8 @@ public final class NexTv_trailer_extractor {
 
         Format bestMuxed = choose(muxed, maxHeight);
         if (bestMuxed != null) {
+            Log.i(TAG, "selected muxed MP4/H264 height=" + bestMuxed.height
+                    + " bitrate=" + bestMuxed.bitrate + " mime=" + bestMuxed.mime);
             return new TrailerPlaybackSourceV2(bestMuxed.url, null, bestMuxed.mime,
                     null, bestMuxed.height, false);
         }
@@ -108,9 +110,14 @@ public final class NexTv_trailer_extractor {
         Format bestVideo = choose(video, maxHeight);
         Format bestAudio = chooseAudio(audio);
         if (bestVideo != null && bestAudio != null) {
+            Log.i(TAG, "selected separate MP4 tracks videoHeight=" + bestVideo.height
+                    + " videoBitrate=" + bestVideo.bitrate + " videoMime=" + bestVideo.mime
+                    + " audioBitrate=" + bestAudio.bitrate + " audioMime=" + bestAudio.mime);
             return new TrailerPlaybackSourceV2(bestVideo.url, bestAudio.url,
                     bestVideo.mime, bestAudio.mime, bestVideo.height, false);
         }
+        Log.w(TAG, "no compatible MP4/H264 + MP4/AAC tracks; muxed=" + muxed.size()
+                + " video=" + video.size() + " audio=" + audio.size());
         throw new IllegalStateException("No playable YouTube source (" + lastStatus + ")");
     }
 
@@ -150,17 +157,23 @@ public final class NexTv_trailer_extractor {
             String mime = f.optString("mimeType", "");
             int height = f.optInt("height", 0);
             int bitrate = f.optInt("averageBitrate", f.optInt("bitrate", 0));
-            String codecs = mime.toLowerCase();
-            if (mime.startsWith("video/")) {
-                if (h264Only && codecs.contains("codecs=")
-                        && !codecs.contains("avc1")) continue;
+            String codecs = mime.toLowerCase(java.util.Locale.ROOT);
+            if (codecs.startsWith("video/mp4")) {
+                // The Fire OS 8 path is deliberately restricted to progressive
+                // MP4/H.264. Reject unknown codecs instead of silently passing
+                // VP9/AV1/WebM or a format without an explicit codec declaration.
+                if (h264Only && !codecs.contains("avc1")) {
+                    Log.d(TAG, "reject video format: not explicit H.264 mime=" + mime);
+                    continue;
+                }
                 Format item = new Format(url, mime, height, bitrate);
                 if (progressive) muxed.add(item); else video.add(item);
-            } else if (mime.startsWith("audio/")
-                    && (codecs.contains("audio/mp4") || codecs.contains("mp4a.40"))) {
-                // Android 11 Fire OS 8 does not reliably decode the Opus/WebM
-                // adaptive tracks returned by some YouTube clients. Keep AAC only.
+            } else if (codecs.startsWith("audio/mp4") && codecs.contains("mp4a.40")) {
+                // Fire OS 8: accept AAC in MP4 only; reject Opus/WebM and
+                // audio formats whose codec is not explicitly identified.
                 audio.add(new Format(url, mime, 0, bitrate));
+            } else if (codecs.startsWith("video/") || codecs.startsWith("audio/")) {
+                Log.d(TAG, "reject unsupported format mime=" + mime);
             }
         }
     }
