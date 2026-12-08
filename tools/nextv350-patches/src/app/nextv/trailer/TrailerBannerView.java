@@ -59,6 +59,9 @@ public final class TrailerBannerView extends FrameLayout {
     private Object playerListener;
     private long autoplayAt;
     private Runnable invalidSelectionTimeout;
+    // Remember a naturally completed title so detaching/reattaching the banner
+    // does not replay the same trailer after it has already finished.
+    private String finishedContentKey;
 
     private final Runnable autoplay = new Runnable() {
         @Override public void run() {
@@ -157,6 +160,7 @@ public final class TrailerBannerView extends FrameLayout {
             invalidSelectionTimeout = null;
         }
         if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
+        if (!key.equals(finishedContentKey)) finishedContentKey = null;
         contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
         started = false; firstFrameListenerInstalled = false; analyticsListener = null; playerListener = null;
         final int token = ++generation;
@@ -377,8 +381,7 @@ public final class TrailerBannerView extends FrameLayout {
                         } catch (Throwable ignored) {}
                         if (!firstFrameListenerInstalled) revealFirstFrame(token, "READY fallback");
                     } else if (state == 4) { // Player.STATE_ENDED
-                        poster.setVisibility(View.VISIBLE);
-                        TrailerDiagnostics.log(getContext(), "Trailer ended; native hero poster restored");
+                        finishTrailer();
                         return;
                     } else if (state == 2) { // Player.STATE_BUFFERING
                         TrailerDiagnostics.log(getContext(), "ExoPlayer state=BUFFERING videoId=" + videoId);
@@ -619,7 +622,28 @@ public final class TrailerBannerView extends FrameLayout {
         TrailerDiagnostics.log(getContext(), "Transient invalid hero selection; retaining current poster/model for 1800ms");
     }
 
-    /** Hard-stop all asynchronous work and release native playback on title/screen changes. */
+    /**
+     * Natural trailer completion: restore the artwork and release only the
+     * finished player. Preserve the selected VOD model and content key.
+     */
+    private void finishTrailer() {
+        if (released) return;
+        if (contentKey != null) finishedContentKey = contentKey;
+        generation++;
+        main.removeCallbacks(autoplay);
+        if (task != null) {
+            task.cancel(true);
+            task = null;
+        }
+        started = false;
+        videoId = null;
+        poster.setVisibility(View.VISIBLE);
+        viewport.setVisibility(View.VISIBLE);
+        releasePlayer();
+        TrailerDiagnostics.log(getContext(), "Trailer naturally finished; poster restored and ExoPlayer released; selected model preserved");
+    }
+
+    /** Hard-stop playback while retaining the selected VOD model for re-entry. */
     void stopPlayback(String reason) {
         generation++;
         if (invalidSelectionTimeout != null) {
