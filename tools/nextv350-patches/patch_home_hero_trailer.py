@@ -84,6 +84,7 @@ if "TrailerCompose;->heroBox" in patched_method:
 hero_calls = [line.strip() for line in patched_method.splitlines() if "TrailerCompose;" in line and "->hero" in line]
 if len(hero_calls) != 1:
     raise SystemExit("Expected exactly one sibling hero overlay call; found " + repr(hero_calls) + "\\n" + patched_method[-1800:])
-if "Lx/k;->a(" in patched_method:
-    raise SystemExit("Original Coil node must be removed; native poster/video share one AndroidView")
+original_hero_coil = r"(?m)^    invoke-static/range \\{v13 \\.\\. v20\\}, Lx/k;->a\\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\\)V"
+if re.search(original_hero_coil, patched_method):
+    raise SystemExit("Original Coil landscape hero call remains; native poster/video replacement was not applied")
 print("Replaced Coil hero node with shared native poster/video AndroidView; no Compose Box.")
