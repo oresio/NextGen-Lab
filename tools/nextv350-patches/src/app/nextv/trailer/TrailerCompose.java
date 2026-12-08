@@ -221,14 +221,22 @@ public final class TrailerCompose {
                         || "-1".equals(identifierText);
                 if (emptyVODSelection) {
                     scheduleLoadedStateRestore(state);
-                    Object lastModel = TrailerSelectionRegistry.findLastVodModel();
-                    if (lastModel != null && ("md.c".equals(lastModel.getClass().getName())
-                            || "md.d".equals(lastModel.getClass().getName()))) {
-                        model = lastModel;
-                        String lastBackdrop = TrailerSelectionRegistry.findLastVodBackdrop();
-                        if (imageUrl == null || imageUrl.length() == 0) imageUrl = lastBackdrop;
-                        TrailerDiagnostics.log(null, "VOD None state recovered last registered selection; backdrop="
-                                + (imageUrl == null ? "missing" : "restored"));
+                    // Recover only from a complete Loaded state whose identifier
+                    // still matches the registry's current VOD selection. Never
+                    // substitute an unqualified LAST_VOD_MODEL here: during a title
+                    // change the app can briefly emit None, and that fallback pins
+                    // the previous title/banner and can replay its trailer.
+                    Object lastLoaded = TrailerSelectionRegistry.findLastLoadedVodState();
+                    if (lastLoaded != null) {
+                        Object lastIdentifier = lastLoaded.getClass().getMethod("a").invoke(lastLoaded);
+                        model = TrailerSelectionRegistry.findModel(lastIdentifier);
+                        fallbackId = TrailerSelectionRegistry.find(lastIdentifier);
+                        if (model != null) {
+                            String lastBackdrop = TrailerSelectionRegistry.findLastVodBackdrop();
+                            if (imageUrl == null || imageUrl.length() == 0) imageUrl = lastBackdrop;
+                            TrailerDiagnostics.log(null, "VOD None state recovered only matching Loaded selection; backdrop="
+                                    + (imageUrl == null ? "missing" : "restored"));
+                        }
                     }
                 }
             }
