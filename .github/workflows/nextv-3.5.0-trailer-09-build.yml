@@ -7,6 +7,7 @@ on:
   push:
     branches:
       - test/trailer-09-textureview-poster
+      - fix/trailer-selection-after-end-gradient-31
   workflow_dispatch:
 
 permissions:
