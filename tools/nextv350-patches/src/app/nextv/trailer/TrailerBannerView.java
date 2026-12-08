@@ -254,6 +254,10 @@ public final class TrailerBannerView extends FrameLayout {
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
             // Keep trailer audio at half volume (50%) without changing device volume.
             applyTrailerVolume(0.5f);
+            // Crop the decoded video to fill the banner, restoring the previous
+            // zoom behaviour that hides letterbox/pillarbox bars without scaling
+            // the SurfaceView itself (which breaks SurfaceView composition on Android 11).
+            applyTrailerCropToFill();
             // SurfaceView avoids a full-banner TextureView GPU allocation on Fire OS 8.
             attachVideoSurface();
             installFirstFrameListener(token);
@@ -263,6 +267,19 @@ public final class TrailerBannerView extends FrameLayout {
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
             releasePlayer();
+        }
+    }
+
+    /** Restore the trailer's zoom-to-fill behaviour using MediaCodec scaling. */
+    private void applyTrailerCropToFill() {
+        if (player == null) return;
+        try {
+            // MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING = 2.
+            java.lang.reflect.Method method = player.getClass().getMethod("setVideoScalingMode", int.class);
+            method.invoke(player, Integer.valueOf(2));
+            TrailerDiagnostics.log(getContext(), "ExoPlayer trailer zoom restored: crop-to-fill (scalingMode=2)");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not apply trailer crop-to-fill zoom", error);
         }
     }
 
@@ -590,10 +607,13 @@ public final class TrailerBannerView extends FrameLayout {
         try {
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                     Math.max(1, getWidth()), Math.max(1, getHeight()), Gravity.TOP | Gravity.LEFT);
-            host.addView(surface, params);
+            // Insert at index 0: the video surface must sit BELOW the app's
+            // Compose content. Appending it (the TRAILER 07 behaviour) put the
+            // SurfaceView above clearlogo, synopsis, poster and every UI layer.
+            host.addView(surface, 0, params);
             surfaceHost = host;
             updateSurfacePosition();
-            TrailerDiagnostics.log(getContext(), "SurfaceView moved to activity decor root as a sibling of Compose content");
+            TrailerDiagnostics.log(getContext(), "SurfaceView inserted at decor-root index 0 BELOW Compose content");
         } catch (Throwable error) {
             surfaceHost = null;
             TrailerDiagnostics.error(getContext(), "Could not attach SurfaceView to activity decor root", error);
@@ -647,7 +667,7 @@ public final class TrailerBannerView extends FrameLayout {
             // calculation on Android 11 is based on the untransformed view bounds.
             updateSurfacePosition();
             TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView decor-host slot " + w + "x" + h
-                    + "; mediaOverlay=false; format=OPAQUE");
+                    + "; mediaOverlay=false; zOrder=BELOW_APP_CONTENT; format=OPAQUE");
         }
     }
 
