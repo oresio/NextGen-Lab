@@ -4,6 +4,8 @@ import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +14,10 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -36,7 +42,11 @@ import java.util.concurrent.Future;
 public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService posterWorker = Executors.newSingleThreadExecutor();
     private final FrameLayout viewport;
+    private final ImageView poster;
+    private String backdropUrl;
+    private int posterGeneration;
     private final SurfaceView surface;
     private boolean surfaceAvailable;
     private Future<?> task;
@@ -76,6 +86,13 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setClipToPadding(true);
         viewport.setVisibility(View.VISIBLE);
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        poster = new ImageView(context);
+        poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        poster.setBackgroundColor(Color.BLACK);
+        poster.setFocusable(false);
+        poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        setBackdrop(imageUrl);
         surface = new SurfaceView(context);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -102,8 +119,43 @@ public final class TrailerBannerView extends FrameLayout {
         clearFocus();
     }
 
-    public void setBackdrop(String url) {
-        TrailerDiagnostics.log(getContext(), "Backdrop remains owned by original Coil composition");
+    public void setBackdrop(final String url) {
+        if (released || url == null || url.length() == 0 || url.equals(backdropUrl)) return;
+        backdropUrl = url;
+        final int token = ++posterGeneration;
+        poster.setVisibility(View.VISIBLE);
+        posterWorker.submit(new Runnable() {
+            @Override public void run() {
+                HttpURLConnection connection = null;
+                InputStream input = null;
+                try {
+                    connection = (HttpURLConnection) new URL(url).openConnection();
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(20000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 11; Fire TV) AppleWebKit/537.36 Chrome/120.0 Safari/537.36");
+                    input = connection.getInputStream();
+                    final Bitmap bitmap = BitmapFactory.decodeStream(input);
+                    if (bitmap == null) throw new IllegalStateException("Backdrop image decode returned null");
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || token != posterGeneration || !url.equals(backdropUrl)) {
+                                bitmap.recycle();
+                                return;
+                            }
+                            poster.setImageBitmap(bitmap);
+                            poster.setVisibility(View.VISIBLE);
+                            TrailerDiagnostics.log(getContext(), "Native hero poster loaded into shared video container");
+                        }
+                    });
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Native hero poster load failed; keeping black backdrop", error);
+                } finally {
+                    try { if (input != null) input.close(); } catch (Throwable ignored) {}
+                    if (connection != null) connection.disconnect();
+                }
+            }
+        });
     }
 
     public void setContentModel(final Object nextModel, final String nextFallback) {
@@ -118,6 +170,7 @@ public final class TrailerBannerView extends FrameLayout {
         if (task != null) task.cancel(true);
         releasePlayer();
         surface.setAlpha(0f);
+        poster.setVisibility(View.VISIBLE);
         viewport.setVisibility(View.VISIBLE);
         autoplayAt = System.currentTimeMillis() + 5000L;
         TrailerDiagnostics.log(getContext(), "Hero artwork retained; resolving TMDB trailer for ExoPlayer; key=" + key);
@@ -285,7 +338,8 @@ public final class TrailerBannerView extends FrameLayout {
         if (released || token != generation || player == null || surface.getAlpha() >= 0.999f) return;
         surface.setVisibility(View.VISIBLE);
         surface.setAlpha(1f);
-        TrailerDiagnostics.log(getContext(), "SurfaceView video revealed after " + reason + "; poster replaced by video");
+        poster.setVisibility(View.GONE);
+        TrailerDiagnostics.log(getContext(), "SurfaceView video revealed after " + reason + "; native poster hidden");
     }
 
     private void schedulePlaybackPoll(final int token) {
@@ -305,7 +359,8 @@ public final class TrailerBannerView extends FrameLayout {
                         if (!firstFrameListenerInstalled) revealFirstFrame(token, "READY fallback");
                     } else if (state == 4) { // Player.STATE_ENDED
                         surface.setAlpha(0f);
-                        TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
+                        poster.setVisibility(View.VISIBLE);
+                        TrailerDiagnostics.log(getContext(), "Trailer ended; native hero poster restored");
                         return;
                     } else if (state == 2) { // Player.STATE_BUFFERING
                         TrailerDiagnostics.log(getContext(), "ExoPlayer state=BUFFERING videoId=" + videoId);
@@ -549,6 +604,7 @@ public final class TrailerBannerView extends FrameLayout {
             task = null;
         }
         surface.setAlpha(0f);
+        poster.setVisibility(View.VISIBLE);
         viewport.setVisibility(View.VISIBLE);
         releasePlayer();
         TrailerDiagnostics.log(getContext(), "Trailer fully stopped: " + reason);
@@ -608,6 +664,8 @@ public final class TrailerBannerView extends FrameLayout {
         main.removeCallbacksAndMessages(null);
         if (task != null) task.cancel(true);
         worker.shutdownNow();
+        posterGeneration++;
+        posterWorker.shutdownNow();
         releasePlayer();
     }
 }
