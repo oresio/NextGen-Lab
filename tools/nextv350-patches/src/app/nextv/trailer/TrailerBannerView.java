@@ -207,6 +207,8 @@ public final class TrailerBannerView extends FrameLayout {
                 }
             };
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
+            // Keep trailer audio at half volume (50%) without changing device volume.
+            applyTrailerVolume(0.5f);
             // The base APK contains an older Media3 Player interface. Bind through the
             // compatible TextureView API so video respects the banner's normal UI layer order.
             attachVideoSurface();
@@ -217,6 +219,18 @@ public final class TrailerBannerView extends FrameLayout {
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "ExoPlayer initialization failed", error);
             releasePlayer();
+        }
+    }
+
+    /** Set the trailer player gain independently of the device master volume. */
+    private void applyTrailerVolume(float volume) {
+        if (player == null) return;
+        try {
+            java.lang.reflect.Method method = player.getClass().getMethod("setVolume", float.class);
+            method.invoke(player, Float.valueOf(Math.max(0f, Math.min(1f, volume))));
+            TrailerDiagnostics.log(getContext(), "ExoPlayer trailer volume set to 50%");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not set trailer volume to 50%", error);
         }
     }
 
