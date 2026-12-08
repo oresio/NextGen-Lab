@@ -41,7 +41,7 @@ if logo_call not in caption_method:
     if not directive:
         raise SystemExit("Could not locate CaptionView register declaration")
     injection = (
-        "\\n    invoke-static {p1, p2}, Lapp/nextv/trailer/TrailerMetadataCompose;"
+        "\n    invoke-static {p1, p2}, Lapp/nextv/trailer/TrailerMetadataCompose;"
         "->maybeRenderRatingLogo(Ljava/lang/String;Ljava/lang/Object;)V"
     )
     caption_method = caption_method[:directive.end()] + injection + caption_method[directive.end():]
