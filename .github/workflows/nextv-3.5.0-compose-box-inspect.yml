@@ -29,5 +29,14 @@ jobs:
           grep -R -n -E 'BoxScope|BoxKt|matchParentSize' "$RUNNER_TEMP/decoded"/smali* 2>/dev/null | head -180 || true
           echo "===== FOUNDATION LAYOUT CLASSES ====="
           find "$RUNNER_TEMP/decoded"/smali* -path '*/androidx/compose/foundation/layout/*.smali' -print | sort
-          echo "===== COMPOSABLE FUNCTION3 SIGNATURES ====="
-          grep -R -n -E '^\.method public static.*Lkotlin/jvm/functions/Function3;Lh0/l;I\)V' "$RUNNER_TEMP/decoded"/smali*/androidx/compose/foundation/layout 2>/dev/null | head -120 || true
+          echo "===== BOX / LAYOUT API METHOD SIGNATURES ====="
+          for file in "$RUNNER_TEMP/decoded"/smali/androidx/compose/foundation/layout/{a,b,d,e,f}.smali "$RUNNER_TEMP/decoded"/smali/androidx/compose/foundation/layout/BoxChildDataElement.smali; do
+            if [ -f "$file" ]; then
+              echo "----- $file -----"
+              grep -n -E '^\.class |^\.super |^\.method ' "$file" || true
+            fi
+          done
+          echo "===== BOX CHILD DATA IMPLEMENTATION ====="
+          sed -n '1,240p' "$RUNNER_TEMP/decoded/smali/androidx/compose/foundation/layout/BoxChildDataElement.smali"
+          echo "===== LAYOUT CLASS DECLARATIONS AND METHODS ====="
+          grep -R -n -E '^\.method public static.*Lh0/l;I\)V|^\.method public static.*Function3.*Lh0/l;' "$RUNNER_TEMP/decoded"/smali/androidx/compose/foundation/layout 2>/dev/null | head -200 || true
