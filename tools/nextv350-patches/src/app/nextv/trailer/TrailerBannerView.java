@@ -80,6 +80,7 @@ public final class TrailerBannerView extends FrameLayout {
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         surface.setZOrderOnTop(false);
+        surface.setAlpha(0f); // Keep the holder alive without covering the poster before first frame.
         surface.getHolder().setFormat(android.graphics.PixelFormat.TRANSLUCENT);
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override public void surfaceCreated(SurfaceHolder holder) { surfaceAvailable = true; attachVideoSurface(); }
@@ -278,8 +279,9 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private void revealFirstFrame(int token, String reason) {
-        if (released || token != generation || player == null || surface.getVisibility() == View.VISIBLE) return;
+        if (released || token != generation || player == null || surface.getAlpha() >= 0.999f) return;
         surface.setVisibility(View.VISIBLE);
+        surface.setAlpha(1f);
         TrailerDiagnostics.log(getContext(), "SurfaceView video revealed after " + reason + "; poster replaced by video");
     }
 
@@ -299,7 +301,7 @@ public final class TrailerBannerView extends FrameLayout {
                         } catch (Throwable ignored) {}
                         if (!firstFrameListenerInstalled) revealFirstFrame(token, "READY fallback");
                     } else if (state == 4) { // Player.STATE_ENDED
-                        surface.setVisibility(View.INVISIBLE);
+                        surface.setAlpha(0f);
                         TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
                         return;
                     } else if (state == 2) { // Player.STATE_BUFFERING
@@ -526,7 +528,7 @@ public final class TrailerBannerView extends FrameLayout {
             task.cancel(true);
             task = null;
         }
-        surface.setVisibility(View.INVISIBLE);
+        surface.setAlpha(0f);
         viewport.setVisibility(View.VISIBLE);
         releasePlayer();
         TrailerDiagnostics.log(getContext(), "Trailer fully stopped: " + reason);
