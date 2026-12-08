@@ -58,6 +58,7 @@ public final class TrailerBannerView extends FrameLayout {
     private Object analyticsListener;
     private Object playerListener;
     private long autoplayAt;
+    private Runnable invalidSelectionTimeout;
 
     private final Runnable autoplay = new Runnable() {
         @Override public void run() {
@@ -95,7 +96,7 @@ public final class TrailerBannerView extends FrameLayout {
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         poster = new ImageView(context);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        poster.setBackgroundColor(Color.BLACK);
+        poster.setBackgroundColor(Color.TRANSPARENT);
         poster.setFocusable(false);
         poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -107,7 +108,9 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     public void setBackdrop(final String url) {
-        if (released || url == null || url.length() == 0 || url.equals(backdropUrl)) return;
+        if (released || url == null || url.length() == 0) return;
+        // A failed previous request must not permanently suppress retries for the same URL.
+        if (url.equals(backdropUrl) && poster.getDrawable() != null) return;
         backdropUrl = url;
         final int token = ++posterGeneration;
         poster.setVisibility(View.VISIBLE);
@@ -136,7 +139,7 @@ public final class TrailerBannerView extends FrameLayout {
                         }
                     });
                 } catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "Native hero poster load failed; keeping black backdrop", error);
+                    TrailerDiagnostics.error(getContext(), "Native hero poster load failed; preserving last available artwork", error);
                 } finally {
                     try { if (input != null) input.close(); } catch (Throwable ignored) {}
                     if (connection != null) connection.disconnect();
@@ -149,6 +152,10 @@ public final class TrailerBannerView extends FrameLayout {
         if (released) return;
         String key = nextModel == null ? "legacy:" + String.valueOf(nextFallback)
                 : nextModel.getClass().getName() + ":" + nextModel.hashCode();
+        if (invalidSelectionTimeout != null) {
+            main.removeCallbacks(invalidSelectionTimeout);
+            invalidSelectionTimeout = null;
+        }
         if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
         contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
         started = false; firstFrameListenerInstalled = false; analyticsListener = null; playerListener = null;
@@ -594,9 +601,31 @@ public final class TrailerBannerView extends FrameLayout {
         super.onDetachedFromWindow();
     }
 
+    /**
+     * A transient invalid hero identifier is emitted while the carousel changes focus.
+     * Keep the last valid model/poster briefly; a real VOD selection update cancels this.
+     */
+    void deferStopForInvalidSelection(final String reason) {
+        if (released) return;
+        if (invalidSelectionTimeout != null) main.removeCallbacks(invalidSelectionTimeout);
+        invalidSelectionTimeout = new Runnable() {
+            @Override public void run() {
+                invalidSelectionTimeout = null;
+                if (released) return;
+                stopPlayback(reason + " (selection remained invalid)");
+            }
+        };
+        main.postDelayed(invalidSelectionTimeout, 1800L);
+        TrailerDiagnostics.log(getContext(), "Transient invalid hero selection; retaining current poster/model for 1800ms");
+    }
+
     /** Hard-stop all asynchronous work and release native playback on title/screen changes. */
     void stopPlayback(String reason) {
         generation++;
+        if (invalidSelectionTimeout != null) {
+            main.removeCallbacks(invalidSelectionTimeout);
+            invalidSelectionTimeout = null;
+        }
         main.removeCallbacks(autoplay);
         started = false;
         videoId = null;
@@ -662,6 +691,7 @@ public final class TrailerBannerView extends FrameLayout {
     public void release() {
         if (released) return;
         released = true; generation++;
+        invalidSelectionTimeout = null;
         main.removeCallbacksAndMessages(null);
         if (task != null) task.cancel(true);
         worker.shutdownNow();
