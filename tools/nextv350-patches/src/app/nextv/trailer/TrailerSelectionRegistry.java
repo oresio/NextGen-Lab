@@ -120,6 +120,19 @@ public final class TrailerSelectionRegistry {
         }
     }
 
+    /**
+     * A new VOD background build means the selected card is changing.
+     * Invalidate the previous complete Loaded snapshot immediately, before
+     * the asynchronous builder can briefly emit None. This prevents the old
+     * title from being restored over the newly selected card.
+     */
+    public static void beginVODSelection() {
+        LAST_LOADED_VOD_STATE = null;
+        LAST_LOADED_VOD_IDENTIFIER = null;
+        STATE_RESTORE_PENDING = false;
+        Log.i(TAG, "New VOD selection build started; stale Loaded snapshot invalidated");
+    }
+
     /** Remember the complete Loaded scaffold state, not just its player model. */
     public static void rememberLoadedState(Object background) {
         if (background == null || !"tc.j$c$b".equals(background.getClass().getName())) return;
