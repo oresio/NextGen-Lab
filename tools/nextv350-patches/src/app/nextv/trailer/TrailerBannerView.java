@@ -23,7 +23,6 @@ import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.Renderer;
-import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MergingMediaSource;
 import androidx.media3.exoplayer.source.ProgressiveMediaSource;
@@ -417,10 +416,6 @@ public final class TrailerBannerView extends FrameLayout {
                 .setConnectTimeoutMs(20000).setReadTimeoutMs(30000)
                 .setAllowCrossProtocolRedirects(true);
         DefaultDataSource.Factory data = new DefaultDataSource.Factory(getContext(), http);
-        if (source.hls) {
-            return new HlsMediaSource.Factory(data).createMediaSource(
-                    new MediaItem.Builder().setUri(source.videoUrl).build());
-        }
         MediaSource video = new ProgressiveMediaSource.Factory(data)
                 .createMediaSource(MediaItem.fromUri(source.videoUrl));
         if (!source.hasSeparateAudio()) return video;
