@@ -2,6 +2,7 @@
 """Replace NexTv's Coil hero image with one native poster/video AndroidView."""
 from pathlib import Path
 import re
+import shutil
 import sys
 
 if len(sys.argv) != 2:
@@ -10,8 +11,43 @@ if len(sys.argv) != 2:
 root = Path(sys.argv[1])
 tc = root / "smali" / "tc" / "j.smali"
 wc = root / "smali" / "wc" / "g.smali"
-if not tc.exists() or not wc.exists():
+hc = root / "smali" / "hc" / "c.smali"
+if not tc.exists() or not wc.exists() or not hc.exists():
     raise SystemExit("Required NexTv 3.5.0 Smali files were not found")
+
+# Package the compact official TMDB mark as a vector drawable. The runtime
+# inserts it only beside the numeric rating caption, at a fixed 14dp height.
+logo_source = Path(__file__).with_name("nextv_tmdb_logo.xml")
+logo_target = root / "res" / "drawable" / "nextv_tmdb_logo.xml"
+if not logo_source.exists():
+    raise SystemExit("TMDB logo vector source is missing")
+logo_target.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(logo_source, logo_target)
+
+# Add the TMDB mark immediately before the numeric rating caption. The caption
+# composable is used for both rating and genres; the runtime filters 0..10 values.
+caption_src = hc.read_text(encoding="utf-8")
+caption_sig = ".method public static final c(Landroidx/compose/ui/e;Ljava/lang/String;Lh0/l;II)V"
+caption_start = caption_src.find(caption_sig)
+caption_end = caption_src.find(".end method", caption_start)
+if caption_start < 0 or caption_end < 0:
+    raise SystemExit("Could not locate CaptionView composable hc.c.c")
+caption_method = caption_src[caption_start:caption_end]
+logo_call = "Lapp/nextv/trailer/TrailerMetadataCompose;->maybeRenderRatingLogo"
+if logo_call not in caption_method:
+    locals_line = re.search(r"(?m)^    \\.locals \\d+$", caption_method)
+    registers_line = re.search(r"(?m)^    \\.registers \\d+$", caption_method)
+    directive = locals_line or registers_line
+    if not directive:
+        raise SystemExit("Could not locate CaptionView register declaration")
+    injection = (
+        "\\n    invoke-static {p1, p2}, Lapp/nextv/trailer/TrailerMetadataCompose;"
+        "->maybeRenderRatingLogo(Ljava/lang/String;Ljava/lang/Object;)V"
+    )
+    caption_method = caption_method[:directive.end()] + injection + caption_method[directive.end():]
+    caption_src = caption_src[:caption_start] + caption_method + caption_src[caption_end:]
+    hc.write_text(caption_src, encoding="utf-8")
+
 
 # Register the focused VOD model's trailer under the same Identifier used by
 # the ScaffoldBackground model. This join is performed after the async model
@@ -98,4 +134,10 @@ if len(hero_calls) != 1:
     raise SystemExit("Expected exactly one native hero replacement; found " + repr(hero_calls))
 if re.search(coil, patched_method):
     raise SystemExit("Original Coil hero call remains; replacement was not applied")
+# Verify the rating-logo bridge was inserted exactly once.
+caption_verify = hc.read_text(encoding="utf-8")
+caption_verify_method = caption_verify[caption_verify.find(caption_sig):caption_verify.find(".end method", caption_verify.find(caption_sig))]
+if caption_verify_method.count(logo_call) != 1:
+    raise SystemExit("Expected exactly one TMDB rating-logo bridge in CaptionView")
 print("Replaced original Coil hero with one native poster/video AndroidView.")
+print("Added the compact TMDB vector mark beside numeric rating captions.")
