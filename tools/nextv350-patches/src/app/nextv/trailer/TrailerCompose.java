@@ -217,6 +217,7 @@ public final class TrailerCompose {
                 return;
             }
 
+            TrailerSelectionRegistry.appendReleaseYear(background, model);
             TrailerDiagnostics.log(null, "Hero backdrop; screen=" + screenClass
                     + "; tmdbModel=" + (model == null ? "none" : model.getClass().getName())
                     + "; fallbackTrailer=" + (fallbackId == null ? "none" : "present")
