@@ -5,6 +5,7 @@ on:
     branches:
       - test/trailer-05-owned-extractor
       - test/trailer-05-box-surfaceview
+      - test/trailer-05-no-box
   workflow_dispatch:
 
 permissions:
