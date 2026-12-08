@@ -108,7 +108,12 @@ jobs:
               'playlist|epg|favorite|history|realm|roomdatabase|datastore|sharedpreferences|workmanager|refreshinterval|updateinterval' \
               "$RUNNER_TEMP/decompiled" > reports/local-data-and-refresh-references.txt || true
 
-            cp -R "$RUNNER_TEMP/decompiled" reports/decompiled-source
+            {
+            echo "=== ScaffoldBackground / hero composition ==="
+            rg -n -i -C 35 --no-heading 'ScaffoldBackground|fun .*Hero|fun .*Banner|rating|voteAverage|vote_average|releaseYear|release_date|first_air_date|genre' "$RUNNER_TEMP/decompiled" || true
+          } > reports/hero-metadata-inspection.txt
+
+          cp -R "$RUNNER_TEMP/decompiled" reports/decompiled-source
           fi
 
           echo "Analysis completed. See targeted reference reports and decompiled-source."
