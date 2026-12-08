@@ -9,6 +9,10 @@ public final class TrailerSelectionRegistry {
     private static final String TAG = "NexTvTrailer";
     private static volatile Object LAST_VOD_MODEL;
     private static volatile String LAST_VOD_BACKDROP;
+    private static volatile String LAST_VOD_IDENTIFIER;
+    private static volatile Object LAST_LOADED_VOD_STATE;
+    private static volatile String LAST_LOADED_VOD_IDENTIFIER;
+    private static volatile boolean STATE_RESTORE_PENDING;
     private static final int LIMIT = 128;
     private static final Map<String, Object> MODELS =
             new LinkedHashMap<String, Object>(32, 0.75f, true) {
@@ -46,6 +50,7 @@ public final class TrailerSelectionRegistry {
             }
             LAST_VOD_MODEL = modelOrTrailer;
             LAST_VOD_BACKDROP = readBackdrop(modelOrTrailer);
+            LAST_VOD_IDENTIFIER = modelKey != null ? modelKey : suppliedKey;
             try {
                 Object trailer = modelOrTrailer.getClass().getMethod("Q").invoke(modelOrTrailer);
                 if (trailer != null && "md.k$c".equals(trailer.getClass().getName())) {
@@ -113,6 +118,39 @@ public final class TrailerSelectionRegistry {
         } catch (Throwable error) {
             Log.w(TAG, "Could not append release year to hero metadata", error);
         }
+    }
+
+    /** Remember the complete Loaded scaffold state, not just its player model. */
+    public static void rememberLoadedState(Object background) {
+        if (background == null || !"tc.j$c$b".equals(background.getClass().getName())) return;
+        try {
+            Object identifier = background.getClass().getMethod("a").invoke(background);
+            String loadedKey = key(identifier);
+            if (loadedKey == null || !loadedKey.equals(LAST_VOD_IDENTIFIER)) return;
+            LAST_LOADED_VOD_STATE = background;
+            LAST_LOADED_VOD_IDENTIFIER = loadedKey;
+            STATE_RESTORE_PENDING = false;
+            Log.i(TAG, "Complete VOD Loaded state retained for navigation return: " + loadedKey);
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not retain complete VOD Loaded state", error);
+        }
+    }
+
+    public static Object findLastLoadedVodState() {
+        Object state = LAST_LOADED_VOD_STATE;
+        String identifier = LAST_LOADED_VOD_IDENTIFIER;
+        return state != null && identifier != null && identifier.equals(LAST_VOD_IDENTIFIER)
+                ? state : null;
+    }
+
+    public static synchronized boolean beginStateRestore() {
+        if (STATE_RESTORE_PENDING || findLastLoadedVodState() == null) return false;
+        STATE_RESTORE_PENDING = true;
+        return true;
+    }
+
+    public static synchronized void finishStateRestore() {
+        STATE_RESTORE_PENDING = false;
     }
 
     /** Last successfully built VOD selection, used only while the VOD state emits None. */
