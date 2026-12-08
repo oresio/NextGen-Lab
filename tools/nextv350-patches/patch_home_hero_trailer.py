@@ -50,7 +50,7 @@ existing_hero_calls = [line for line in method.splitlines() if "TrailerCompose;"
 if len(existing_hero_calls) > 1:
     raise SystemExit("Multiple native hero calls found: " + repr(existing_hero_calls))
 
-coil = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
+coil = r"(?m)^\s*invoke-static(?:/range)?\s+\{[^}]+\},\s*Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V\s*$"
 if not existing_hero_calls:
     locals_match = re.search(r"(?m)^    \.locals (\d+)$", method)
     if not locals_match:
