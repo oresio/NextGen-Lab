@@ -1,5 +1,6 @@
 name: NexTv 3.5.0 - Inspect Compose Box APIs
 
+# Inspection required before implementing the bounded poster/trailer Box.
 on:
   push:
     paths:
