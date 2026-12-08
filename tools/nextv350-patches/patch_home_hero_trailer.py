@@ -46,17 +46,9 @@ end = src.find(".end method", start)
 if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
-# Remove a legacy sibling SurfaceView hook from earlier test APKs. The real Box
-# below now owns the poster and video as matchParentSize siblings.
-import re
-method, removed_legacy = re.subn(
-    r"(?m)^.*Lapp/nextv/trailer/TrailerCompose;->hero\([^\\n]*$",
-    "",
-    method,
-)
-# Also remove any legacy invocation line regardless of register encoding or
-# exact descriptor formatting; dead register moves are harmless.
-method = "\\n".join(
+# Remove any legacy sibling SurfaceView hook before replacing the Coil node.
+# Its dead register moves are harmless; the invocation itself must disappear.
+method = "\n".join(
     line for line in method.splitlines()
     if "Lapp/nextv/trailer/TrailerCompose;->hero(" not in line
 )
