@@ -115,6 +115,7 @@ public final class TrailerBannerView extends FrameLayout {
         main.removeCallbacks(autoplay);
         if (task != null) task.cancel(true);
         releasePlayer();
+        surface.setAlpha(0f);
         viewport.setVisibility(View.VISIBLE);
         autoplayAt = System.currentTimeMillis() + 5000L;
         TrailerDiagnostics.log(getContext(), "Hero artwork retained; resolving TMDB trailer for ExoPlayer; key=" + key);
@@ -182,7 +183,7 @@ public final class TrailerBannerView extends FrameLayout {
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
             // Keep trailer audio at half volume (50%) without changing device volume.
             applyTrailerVolume(0.5f);
-            // SurfaceView avoids a full-banner TextureView GPU layer on Fire OS 8.
+            // SurfaceView avoids a full-banner TextureView GPU allocation on Fire OS 8.
             attachVideoSurface();
             installFirstFrameListener(token);
             installPlayerDiagnosticsListener();
