@@ -32,6 +32,9 @@ public final class TrailerCompose {
         java.lang.ref.WeakReference<TrailerBannerView> reference = ACTIVE_VIEW;
         return reference == null ? null : reference.get();
     }
+    // Keep the AndroidView factory outside the bounded updater cache so title
+    // navigation can never evict it and force SurfaceView recreation.
+    private static volatile Object STABLE_HERO_FACTORY;
     private static final Map<String, FunctionPair> FUNCTION_CACHE =
             new LinkedHashMap<String, FunctionPair>(8, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(Map.Entry<String, FunctionPair> entry) {
@@ -246,17 +249,18 @@ public final class TrailerCompose {
         synchronized (FUNCTION_CACHE) {
             FunctionPair pair = FUNCTION_CACHE.get(key);
             if (pair == null) {
-                // Keep the AndroidView factory identity stable across title changes.
-                // Replacing its factory caused Compose to detach/recreate the SurfaceView
-                // for every focused item, restarting extraction and delaying the hero.
-                FunctionPair stable = FUNCTION_CACHE.get("__stable_hero_factory__");
-                Object stableFactory = stable == null ? factory(null, null, null) : stable.factory;
+                Object stableFactory = STABLE_HERO_FACTORY;
+                if (stableFactory == null) {
+                    synchronized (TrailerCompose.class) {
+                        stableFactory = STABLE_HERO_FACTORY;
+                        if (stableFactory == null) {
+                            stableFactory = factory(null, null, null);
+                            STABLE_HERO_FACTORY = stableFactory;
+                        }
+                    }
+                }
                 pair = new FunctionPair(stableFactory, updater(imageUrl, model, fallbackId));
                 FUNCTION_CACHE.put(key, pair);
-                if (stable == null) {
-                    FUNCTION_CACHE.put("__stable_hero_factory__",
-                            new FunctionPair(stableFactory, updater(null, null, null)));
-                }
             }
             return pair;
         }
