@@ -309,3 +309,5 @@ jobs:
           else
             gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_04.apk.sha256" --title "$title" --notes "$notes"
           fi
+
+# Rebuild after SurfaceView concrete-implementation compatibility fix.
