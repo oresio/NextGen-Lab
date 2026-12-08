@@ -4,6 +4,7 @@ import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -74,7 +75,11 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setBackgroundColor(Color.TRANSPARENT);
         viewport.setClipChildren(true);
         viewport.setClipToPadding(true);
-        viewport.setVisibility(View.INVISIBLE);
+        // Keep the TextureView attached to a live window while transparent. An INVISIBLE
+        // parent can prevent SurfaceTexture creation on Fire OS, leaving ExoPlayer READY
+        // but with no video output surface to render into.
+        viewport.setVisibility(View.VISIBLE);
+        viewport.setAlpha(0f);
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         surface = new TextureView(context);
         // TextureView participates in the normal View/Compose composition order.
@@ -102,9 +107,19 @@ public final class TrailerBannerView extends FrameLayout {
                 }
                 return true;
             }
-            @Override public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture texture) {}
+            @Override public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture texture) {
+                // TextureView updates are direct evidence that a decoded frame reached
+                // the banner surface; do not wait solely for AnalyticsListener callbacks.
+                revealFirstFrame(generation, "TextureView frame update");
+            }
         });
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        surface.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                                                 int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                applyVideoZoom();
+            }
+        });
         TrailerCompose.registerView(this);
         TrailerDiagnostics.log(context, "Inline ExoPlayer TextureView created in original hero slot");
         setContentModel(model, fallbackId);
@@ -126,7 +141,7 @@ public final class TrailerBannerView extends FrameLayout {
         main.removeCallbacks(autoplay);
         if (task != null) task.cancel(true);
         releasePlayer();
-        viewport.setVisibility(View.INVISIBLE);
+        viewport.setVisibility(View.VISIBLE);
         viewport.setAlpha(0f);
         autoplayAt = System.currentTimeMillis() + 5000L;
         TrailerDiagnostics.log(getContext(), "Hero artwork retained; resolving TMDB trailer for ExoPlayer; key=" + key);
@@ -316,6 +331,16 @@ public final class TrailerBannerView extends FrameLayout {
                 schedulePlaybackPoll(token);
             }
         }, 250L);
+    }
+
+    /** Slight center zoom fills the banner and crops letterbox bars without changing its bounds. */
+    private void applyVideoZoom() {
+        int width = surface.getWidth();
+        int height = surface.getHeight();
+        if (width <= 0 || height <= 0) return;
+        Matrix transform = new Matrix();
+        transform.setScale(1.14f, 1.14f, width / 2f, height / 2f);
+        surface.setTransform(transform);
     }
 
     private void attachVideoSurface() {
