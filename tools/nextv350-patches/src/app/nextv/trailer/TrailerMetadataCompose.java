@@ -64,8 +64,16 @@ public final class TrailerMetadataCompose {
         String normalized = value.trim().replace(',', '.');
         if (!normalized.matches("(?:10(?:\\.0{1,2})?|[0-9](?:\\.[0-9]{1,2})?)")) return false;
         try {
-            double rating = Double.parseDouble(normalized);
-            return rating >= 0.0d && rating <= 10.0d;
+            double displayed = Double.parseDouble(normalized);
+            Object model = TrailerSelectionRegistry.findLastVodModel();
+            if (model == null) return false;
+            Object rating = model.getClass().getMethod("X").invoke(model);
+            if (rating == null || !"md.h$b".equals(rating.getClass().getName())) return false;
+            Object raw = rating.getClass().getMethod("getValue").invoke(rating);
+            if (!(raw instanceof Number)) return false;
+            double expected = ((Number) raw).doubleValue();
+            return expected >= 0.0d && expected <= 10.0d
+                    && Math.abs(displayed - expected) < 0.006d;
         } catch (Throwable ignored) {
             return false;
         }
