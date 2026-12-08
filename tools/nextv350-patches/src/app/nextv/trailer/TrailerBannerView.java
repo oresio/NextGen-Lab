@@ -88,7 +88,7 @@ public final class TrailerBannerView extends FrameLayout {
         // TextureView is composed inside the original hero viewport. The poster
         // remains a normal view above it until Media3 confirms the first frame.
         textureView = new TextureView(context);
-        textureView.setOpaque(false);
+        textureView.setOpaque(true);
         textureView.setFocusable(false);
         textureView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(textureView, new FrameLayout.LayoutParams(
@@ -386,7 +386,7 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private void attachVideoTextureView() {
-        if (player == null || textureView.getWidth() <= 0 || textureView.getHeight() <= 0) return;
+        if (player == null) return;
         try {
             setVideoTextureViewCompat(textureView);
             TrailerDiagnostics.log(getContext(), "ExoPlayer attached TextureView output through concrete runtime API");
