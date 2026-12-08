@@ -170,7 +170,7 @@ public final class TrailerBannerView extends FrameLayout {
         main.postDelayed(new Runnable() {
             @Override public void run() {
                 if (released || token != generation || !key.equals(contentKey)) return;
-                TrailerDiagnostics.log(getContext(), "Hero selection stable for 5s; starting teaser resolution");
+                TrailerDiagnostics.log(getContext(), "Hero selection stable for 5s; starting trailer resolution");
                 task = worker.submit(new Runnable() {
                     @Override public void run() {
                         try {
@@ -189,11 +189,11 @@ public final class TrailerBannerView extends FrameLayout {
                                 @Override public void run() {
                                     if (released || token != generation || !key.equals(contentKey)) return;
                                     if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
-                                        TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube teaser; artwork retained");
+                                        TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube trailer; artwork retained");
                                         return;
                                     }
                                     videoId = id;
-                                    TrailerDiagnostics.log(getContext(), "TMDB teaser selected; extracting stream; videoId=" + id);
+                                    TrailerDiagnostics.log(getContext(), "TMDB trailer selected; extracting stream; videoId=" + id);
                                     createPlayer(token);
                                     extractAndPrepare(id, token);
                                 }
