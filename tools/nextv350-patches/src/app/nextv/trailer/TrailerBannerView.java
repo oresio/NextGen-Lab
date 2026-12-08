@@ -307,9 +307,11 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     private void revealFirstFrame(int token, String reason) {
-        if (released || token != generation || player == null || viewport.getVisibility() == View.VISIBLE) return;
-        viewport.setAlpha(0f);
+        if (released || token != generation || player == null || viewport.getAlpha() >= 0.999f) return;
+        // The viewport must stay VISIBLE to keep Fire OS creating its TextureView
+        // SurfaceTexture. Visibility is therefore not the reveal state: alpha is.
         viewport.setVisibility(View.VISIBLE);
+        viewport.animate().cancel();
         viewport.animate().alpha(1f).setDuration(480L).start();
         TrailerDiagnostics.log(getContext(), "Video revealed after " + reason + "; crossfade=480ms");
     }
