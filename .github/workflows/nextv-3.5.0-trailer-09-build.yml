@@ -313,4 +313,4 @@ jobs:
 
 # Rebuild after TextureView concrete-implementation compatibility fix.
 
-# TRAILER 09 VOD-state recovery, lifecycle preservation, natural-end release, year, left-gradient and TMDB-rating mark rebuild
+# TRAILER 09 full VOD-state restore, lifecycle preservation, natural-end release, year, left-gradient and TMDB-rating mark rebuild
