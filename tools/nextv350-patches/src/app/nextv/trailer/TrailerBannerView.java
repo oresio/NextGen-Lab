@@ -321,19 +321,38 @@ public final class TrailerBannerView extends FrameLayout {
         if (player == null || !surfaceAvailable || surface.getHolder().getSurface() == null
                 || !surface.getHolder().getSurface().isValid()) return;
         try {
-            // Bind the Surface owned by SurfaceHolder. This avoids linking
-            // setVideoSurfaceView(), which is absent from the older Player API
-            // shipped inside the NexTv base APK.
-            player.setVideoSurface(surface.getHolder().getSurface());
-            TrailerDiagnostics.log(getContext(), "ExoPlayer attached SurfaceView Surface output");
+            // Resolve against the concrete runtime implementation. The ExoPlayer
+            // interface in the NexTv base APK does not declare setVideoSurface(),
+            // even though the implementation may expose it publicly.
+            setVideoSurfaceCompat(surface.getHolder().getSurface());
+            TrailerDiagnostics.log(getContext(), "ExoPlayer attached SurfaceView output through concrete runtime API");
         } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "ExoPlayer Surface attach failed", error); }
+    }
+
+    /**
+     * The retained ExoPlayer interface in the base APK lacks setVideoSurface,
+     * but its concrete implementation can expose the method. Calling through
+     * the interface emits an invoke-interface reference and crashes with
+     * NoSuchMethodError; resolve and invoke the concrete method reflectively.
+     */
+    private void setVideoSurfaceCompat(android.view.Surface output) throws Exception {
+        if (player == null) return;
+        java.lang.reflect.Method method = player.getClass().getMethod(
+                "setVideoSurface", android.view.Surface.class);
+        try {
+            method.invoke(player, output);
+        } catch (java.lang.reflect.InvocationTargetException error) {
+            Throwable cause = error.getCause() == null ? error : error.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            throw new RuntimeException(cause);
+        }
     }
 
     private void clearSurfaceOutput() {
         if (player == null) return;
         try {
-            player.setVideoSurface(null);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer Surface output cleared");
+            setVideoSurfaceCompat(null);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer Surface output cleared through concrete runtime API");
         } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "Surface output clear failed", error); }
     }
 
