@@ -62,7 +62,14 @@ if not existing_hero_calls:
     method = method[:locals_match.start()] + "    .locals " + str(new_count) + method[locals_match.end():]
     match = re.search(coil, method)
     if not match:
-        raise SystemExit("Could not locate the original Coil landscape image call")
+        candidates = [
+            line.strip() for line in method.splitlines()
+            if "invoke-static" in line and ("Function3;" in line or "Lx/k;" in line)
+        ]
+        raise SystemExit(
+            "Could not locate the original Coil landscape image call. "
+            "Candidate static calls: " + repr(candidates[:80])
+        )
     regs = [f"v{i}" for i in range(first, first + 4)]
     bridge = (
         f"    # Replace Coil hero with one native poster/video AndroidView.\n"
