@@ -200,33 +200,30 @@ public final class TrailerBannerView extends FrameLayout {
         main.postDelayed(new Runnable() {
             @Override public void run() {
                 if (released || token != generation || !key.equals(contentKey)) return;
-                TrailerDiagnostics.log(getContext(), "Hero selection stable for 5s; starting trailer resolution");
+                TrailerDiagnostics.log(getContext(), "Hero selection stable for 5s; starting teaser resolution");
                 task = worker.submit(new Runnable() {
                     @Override public void run() {
                         try {
-                            // A valid trailer ID already stored in the selected model wins;
-                            // TMDB lookup is only a fallback when that field is absent.
-                            String resolved = nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
-                                    ? nextFallback
-                                    : (nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel));
+                            // Only use a TMDB video explicitly classified as a Teaser.
+                            // The legacy model key has no type metadata and may be a Trailer,
+                            // so it is deliberately not used as a fallback.
+                            String resolved = nextModel == null ? null : TmdbTrailerResolver.resolve(nextModel);
                             final String id = resolved != null && resolved.matches("[A-Za-z0-9_-]{11}")
-                                    ? resolved
-                                    : (nextFallback != null && nextFallback.matches("[A-Za-z0-9_-]{11}")
-                                            ? nextFallback : null);
-                            TrailerDiagnostics.log(getContext(), "Trailer key resolution: tmdb="
+                                    ? resolved : null;
+                            TrailerDiagnostics.log(getContext(), "Teaser key resolution: tmdb="
                                     + (resolved == null ? "none" : "valid")
-                                    + "; legacyFallback=" + (nextFallback == null ? "none" : "present")
+                                    + "; untypedLegacyKey=ignored"
                                     + "; selected=" + (id == null ? "none" : "valid"));
                             if (Thread.currentThread().isInterrupted()) return;
                             main.post(new Runnable() {
                                 @Override public void run() {
                                     if (released || token != generation || !key.equals(contentKey)) return;
                                     if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
-                                        TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube trailer; artwork retained");
+                                        TrailerDiagnostics.log(getContext(), "No valid English TMDB YouTube teaser; artwork retained");
                                         return;
                                     }
                                     videoId = id;
-                                    TrailerDiagnostics.log(getContext(), "TMDB trailer selected; extracting stream; videoId=" + id);
+                                    TrailerDiagnostics.log(getContext(), "TMDB teaser selected; extracting stream; videoId=" + id);
                                     createPlayer(token);
                                     extractAndPrepare(id, token);
                                 }
