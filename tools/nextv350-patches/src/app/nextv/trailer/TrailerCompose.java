@@ -172,9 +172,10 @@ public final class TrailerCompose {
             if (!allowed) {
                 TrailerBannerView posterView = activeView();
                 if (posterView != null) {
-                    posterView.stopPlayback("left VOD hero screen: " + screenClass);
-                    posterView.setBackdrop(imageUrl);
-                    posterView.setContentModel(null, null);
+                    // Leaving VOD is a temporary suspension, not a content reset.
+                    // Keep the selected model and its artwork so returning from
+                    // details or Live TV can resume the same hero selection.
+                    posterView.stopPlayback("temporarily left VOD hero screen: " + screenClass);
                 } else {
                     renderAndroidView(imageUrl, null, null, modifier, composer);
                     posterView = activeView();
