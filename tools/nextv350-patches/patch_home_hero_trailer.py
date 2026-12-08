@@ -64,11 +64,11 @@ method = src[start:end]
 # newly selected model is registered at :goto_1 below.
 begin_call = "Lapp/nextv/trailer/TrailerSelectionRegistry;->beginVODSelection"
 if begin_call not in method:
-    locals_match = re.search(r"(?m)^    \.locals \\d+$", method)
+    locals_match = re.search(r"(?m)^    \.locals \d+$", method)
     if not locals_match:
         raise SystemExit("Could not locate tc.j.d local-register declaration")
     method = method[:locals_match.end()] + (
-        "\\n    invoke-static {}, Lapp/nextv/trailer/TrailerSelectionRegistry;->beginVODSelection()V"
+        "\n    invoke-static {}, Lapp/nextv/trailer/TrailerSelectionRegistry;->beginVODSelection()V"
     ) + method[locals_match.end():]
 register_call = "Lapp/nextv/trailer/TrailerSelectionRegistry;->register"
 if register_call not in method:
