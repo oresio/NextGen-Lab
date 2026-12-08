@@ -194,11 +194,17 @@ public final class TrailerCompose {
                 validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
             }
             if (!validVodModel) {
-                stopActiveView("no valid movie/series selection");
-                TrailerDiagnostics.log(null, "Hero player disabled: no valid movie/series model; retaining native poster");
-                renderAndroidView(imageUrl, null, null, modifier, composer);
                 TrailerBannerView posterView = activeView();
-                if (posterView != null) posterView.setBackdrop(imageUrl);
+                if (posterView != null) {
+                    posterView.stopPlayback("no valid movie/series selection");
+                    posterView.setBackdrop(imageUrl);
+                    posterView.setContentModel(null, null);
+                } else {
+                    renderAndroidView(imageUrl, null, null, modifier, composer);
+                    posterView = activeView();
+                    if (posterView != null) posterView.setBackdrop(imageUrl);
+                }
+                TrailerDiagnostics.log(null, "Hero player disabled: no valid movie/series model; native poster retained");
                 return;
             }
 
