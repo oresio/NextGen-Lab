@@ -4,6 +4,7 @@ import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
@@ -11,6 +12,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.ViewParent;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -49,6 +52,7 @@ public final class TrailerBannerView extends FrameLayout {
     private int posterGeneration;
     private final SurfaceView surface;
     private boolean surfaceAvailable;
+    private ViewGroup surfaceHost;
     private Future<?> task;
     private Object model;
     private String fallbackId, contentKey, videoId;
@@ -96,8 +100,19 @@ public final class TrailerBannerView extends FrameLayout {
         surface.setZOrderMediaOverlay(false);
         surface.getHolder().setFormat(android.graphics.PixelFormat.OPAQUE);
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
-            @Override public void surfaceCreated(SurfaceHolder holder) { surfaceAvailable = true; attachVideoSurface(); }
-            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) { surfaceAvailable = true; attachVideoSurface(); }
+            @Override public void surfaceCreated(SurfaceHolder holder) {
+                surfaceAvailable = true;
+                TrailerDiagnostics.log(getContext(), "SurfaceView surfaceCreated valid="
+                        + holder.getSurface().isValid() + "; view=" + surface.getWidth() + "x" + surface.getHeight()
+                        + "; frame=" + holder.getSurfaceFrame());
+                attachVideoSurface();
+            }
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                surfaceAvailable = true;
+                TrailerDiagnostics.log(getContext(), "SurfaceView surfaceChanged format=" + format
+                        + "; buffer=" + width + "x" + height + "; view=" + surface.getWidth() + "x" + surface.getHeight());
+                attachVideoSurface();
+            }
             @Override public void surfaceDestroyed(SurfaceHolder holder) {
                 surfaceAvailable = false;
                 if (player != null) {
@@ -106,7 +121,8 @@ public final class TrailerBannerView extends FrameLayout {
                 }
             }
         });
-        viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // The SurfaceView is attached to the activity decor root in onAttachedToWindow,
+        // as a sibling of the Compose content, rather than nested inside AndroidView.
         poster = new ImageView(context);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackgroundColor(Color.BLACK);
@@ -115,7 +131,7 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setBackdrop(imageUrl);
         TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created behind native poster in original hero slot");
+        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created for decor-root hosting in original hero slot");
         setContentModel(model, fallbackId);
         clearFocus();
     }
@@ -556,18 +572,88 @@ public final class TrailerBannerView extends FrameLayout {
         return model.contains("fire") || brand.contains("amazon");
     }
 
+    private void attachSurfaceToDecorRoot() {
+        View root = getRootView();
+        if (!(root instanceof ViewGroup)) {
+            TrailerDiagnostics.log(getContext(), "SurfaceView decor host unavailable: root is not a ViewGroup");
+            return;
+        }
+        ViewGroup host = (ViewGroup) root;
+        if (surfaceHost == host && surface.getParent() == host) {
+            updateSurfacePosition();
+            return;
+        }
+        ViewParent oldParent = surface.getParent();
+        if (oldParent instanceof ViewGroup) {
+            ((ViewGroup) oldParent).removeView(surface);
+        }
+        try {
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                    Math.max(1, getWidth()), Math.max(1, getHeight()), Gravity.TOP | Gravity.LEFT);
+            host.addView(surface, params);
+            surfaceHost = host;
+            updateSurfacePosition();
+            TrailerDiagnostics.log(getContext(), "SurfaceView moved to activity decor root as a sibling of Compose content");
+        } catch (Throwable error) {
+            surfaceHost = null;
+            TrailerDiagnostics.error(getContext(), "Could not attach SurfaceView to activity decor root", error);
+        }
+    }
+
+    private void updateSurfacePosition() {
+        if (surfaceHost == null || surface.getParent() != surfaceHost || getWidth() <= 0 || getHeight() <= 0) return;
+        int[] viewLocation = new int[2];
+        int[] hostLocation = new int[2];
+        getLocationInWindow(viewLocation);
+        surfaceHost.getLocationInWindow(hostLocation);
+        int left = viewLocation[0] - hostLocation[0];
+        int top = viewLocation[1] - hostLocation[1];
+        ViewGroup.LayoutParams raw = surface.getLayoutParams();
+        FrameLayout.LayoutParams params = raw instanceof FrameLayout.LayoutParams
+                ? (FrameLayout.LayoutParams) raw
+                : new FrameLayout.LayoutParams(getWidth(), getHeight(), Gravity.TOP | Gravity.LEFT);
+        boolean changed = params.width != getWidth() || params.height != getHeight()
+                || params.leftMargin != left || params.topMargin != top
+                || params.gravity != (Gravity.TOP | Gravity.LEFT);
+        if (changed) {
+            params.width = getWidth();
+            params.height = getHeight();
+            params.leftMargin = left;
+            params.topMargin = top;
+            params.gravity = Gravity.TOP | Gravity.LEFT;
+            surface.setLayoutParams(params);
+            TrailerDiagnostics.log(getContext(), "SurfaceView decor bounds updated x=" + left + " y=" + top
+                    + " size=" + getWidth() + "x" + getHeight());
+        }
+    }
+
+    private void detachSurfaceFromDecorRoot() {
+        ViewParent parent = surface.getParent();
+        if (parent instanceof ViewGroup) {
+            ((ViewGroup) parent).removeView(surface);
+        }
+        surfaceHost = null;
+    }
+
+    @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        updateSurfacePosition();
+    }
+
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         if (w > 0 && h > 0) {
             // Do not apply post-layout transforms: SurfaceView transparent-region
             // calculation on Android 11 is based on the untransformed view bounds.
-            TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView retains original banner slot " + w + "x" + h
+            updateSurfacePosition();
+            TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView decor-host slot " + w + "x" + h
                     + "; mediaOverlay=false; format=OPAQUE");
         }
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        attachSurfaceToDecorRoot();
         if (contentKey == null && model != null && isTelevision()) {
             Object m = model; String f = fallbackId;
             setContentModel(m, f);
@@ -586,6 +672,7 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         stopPlayback("AndroidView detached");
+        detachSurfaceFromDecorRoot();
         super.onDetachedFromWindow();
     }
 
@@ -663,5 +750,6 @@ public final class TrailerBannerView extends FrameLayout {
         posterGeneration++;
         posterWorker.shutdownNow();
         releasePlayer();
+        detachSurfaceFromDecorRoot();
     }
 }
