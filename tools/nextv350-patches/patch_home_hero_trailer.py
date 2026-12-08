@@ -50,9 +50,15 @@ method = src[start:end]
 # below now owns the poster and video as matchParentSize siblings.
 import re
 method, removed_legacy = re.subn(
-    r"(?m)^\s*invoke-static(?:/range)? \{[^}]+\}, Lapp/nextv/trailer/TrailerCompose;->hero\(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Lh0/l;\)V\s*$",
+    r"(?m)^.*Lapp/nextv/trailer/TrailerCompose;->hero\([^\\n]*$",
     "",
     method,
+)
+# Also remove any legacy invocation line regardless of register encoding or
+# exact descriptor formatting; dead register moves are harmless.
+method = "\\n".join(
+    line for line in method.splitlines()
+    if "Lapp/nextv/trailer/TrailerCompose;->hero(" not in line
 )
 helper_call = "Lapp/nextv/trailer/TrailerCompose;->heroBox"
 if helper_call not in method:
