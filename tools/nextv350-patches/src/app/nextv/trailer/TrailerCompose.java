@@ -242,13 +242,21 @@ public final class TrailerCompose {
     private static FunctionPair functions(String imageUrl, Object model, String fallbackId) {
         String modelKey = model == null ? "none"
                 : model.getClass().getName() + ":" + String.valueOf(model.hashCode());
-        String key = String.valueOf(imageUrl) + "|" + modelKey + "|" + String.valueOf(fallbackId);
+        String key = modelKey + "|" + String.valueOf(fallbackId);
         synchronized (FUNCTION_CACHE) {
             FunctionPair pair = FUNCTION_CACHE.get(key);
             if (pair == null) {
-                pair = new FunctionPair(factory(imageUrl, model, fallbackId),
-                        updater(imageUrl, model, fallbackId));
+                // Keep the AndroidView factory identity stable across title changes.
+                // Replacing its factory caused Compose to detach/recreate the SurfaceView
+                // for every focused item, restarting extraction and delaying the hero.
+                FunctionPair stable = FUNCTION_CACHE.get("__stable_hero_factory__");
+                Object stableFactory = stable == null ? factory(null, null, null) : stable.factory;
+                pair = new FunctionPair(stableFactory, updater(imageUrl, model, fallbackId));
                 FUNCTION_CACHE.put(key, pair);
+                if (stable == null) {
+                    FUNCTION_CACHE.put("__stable_hero_factory__",
+                            new FunctionPair(stableFactory, updater(null, null, null)));
+                }
             }
             return pair;
         }
