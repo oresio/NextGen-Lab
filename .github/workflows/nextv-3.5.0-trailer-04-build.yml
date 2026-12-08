@@ -299,7 +299,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="nextv-3.5.0-trailer-06"
-          title="NexTv 3.5.0 TRAILER 06 - NexTv-owned extractor + Media3 1.6.1"
+          title="NexTv 3.5.0 TRAILER 06 - native poster handoff + Media3 1.6.1"
           notes="Base binária exata da TRAILER 03. Poster e vídeo partilham o mesmo contentor Android nativo; o poster é ocultado apenas após o primeiro frame do ExoPlayer. Runtime NexTv_trailer_extractor próprio. Media3 1.6.1 mantido. APK assinada com o mesmo certificado da base."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_06.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_06.apk.sha256" --clobber
