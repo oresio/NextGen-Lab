@@ -10,10 +10,7 @@ import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
-import android.view.ViewParent;
-import android.view.Gravity;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -50,9 +47,7 @@ public final class TrailerBannerView extends FrameLayout {
     private final ImageView poster;
     private String backdropUrl;
     private int posterGeneration;
-    private final SurfaceView surface;
-    private boolean surfaceAvailable;
-    private ViewGroup surfaceHost;
+    private final TextureView textureView;
     private Future<?> task;
     private Object model;
     private String fallbackId, contentKey, videoId;
@@ -90,39 +85,14 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setClipToPadding(true);
         viewport.setVisibility(View.VISIBLE);
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        // Use the standard SurfaceView layer behind the app window. The native poster
-        // is deliberately added AFTER the SurfaceView, so it is a normal window view
-        // covering the video until the first frame arrives. Compose/UI overlays remain
-        // in the app window and therefore stay above the video surface.
-        surface = new SurfaceView(context);
-        surface.setFocusable(false);
-        surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        surface.setZOrderMediaOverlay(false);
-        surface.getHolder().setFormat(android.graphics.PixelFormat.OPAQUE);
-        surface.getHolder().addCallback(new SurfaceHolder.Callback() {
-            @Override public void surfaceCreated(SurfaceHolder holder) {
-                surfaceAvailable = true;
-                TrailerDiagnostics.log(getContext(), "SurfaceView surfaceCreated valid="
-                        + holder.getSurface().isValid() + "; view=" + surface.getWidth() + "x" + surface.getHeight()
-                        + "; frame=" + holder.getSurfaceFrame());
-                attachVideoSurface();
-            }
-            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                surfaceAvailable = true;
-                TrailerDiagnostics.log(getContext(), "SurfaceView surfaceChanged format=" + format
-                        + "; buffer=" + width + "x" + height + "; view=" + surface.getWidth() + "x" + surface.getHeight());
-                attachVideoSurface();
-            }
-            @Override public void surfaceDestroyed(SurfaceHolder holder) {
-                surfaceAvailable = false;
-                if (player != null) {
-                    try { clearSurfaceOutput(); }
-                    catch (Throwable error) { TrailerDiagnostics.error(getContext(), "ExoPlayer SurfaceView clear failed", error); }
-                }
-            }
-        });
-        // The SurfaceView is attached to the activity decor root in onAttachedToWindow,
-        // as a sibling of the Compose content, rather than nested inside AndroidView.
+        // TextureView is composed inside the original hero viewport. The poster
+        // remains a normal view above it until Media3 confirms the first frame.
+        textureView = new TextureView(context);
+        textureView.setOpaque(false);
+        textureView.setFocusable(false);
+        textureView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        viewport.addView(textureView, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         poster = new ImageView(context);
         poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.setBackgroundColor(Color.BLACK);
@@ -131,7 +101,7 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.addView(poster, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setBackdrop(imageUrl);
         TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created for decor-root hosting in original hero slot");
+        TrailerDiagnostics.log(context, "Inline ExoPlayer TextureView created inside original hero viewport; poster overlays video until first frame");
         setContentModel(model, fallbackId);
         clearFocus();
     }
@@ -255,8 +225,9 @@ public final class TrailerBannerView extends FrameLayout {
             // letterbox/pillarbox bars. Keep the decoder crop-to-fill mode as well.
             applyTrailerZoom(1.4f);
             applyTrailerCropToFill();
-            // SurfaceView avoids a full-banner TextureView GPU allocation on Fire OS 8.
-            attachVideoSurface();
+            // Render directly into a TextureView inside the hero viewport, keeping
+            // the video in the same composition layer as the poster and Compose UI.
+            attachVideoTextureView();
             installFirstFrameListener(token);
             installPlayerDiagnosticsListener();
             TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized; runtime diagnostics listeners installed");
@@ -270,10 +241,10 @@ public final class TrailerBannerView extends FrameLayout {
     /** Apply the established 1.4x trailer zoom around the banner centre. */
     private void applyTrailerZoom(float zoom) {
         try {
-            surface.setPivotX(surface.getWidth() / 2f);
-            surface.setPivotY(surface.getHeight() / 2f);
-            surface.setScaleX(zoom);
-            surface.setScaleY(zoom);
+            textureView.setPivotX(textureView.getWidth() / 2f);
+            textureView.setPivotY(textureView.getHeight() / 2f);
+            textureView.setScaleX(zoom);
+            textureView.setScaleY(zoom);
             TrailerDiagnostics.log(getContext(), "Trailer zoom applied: " + zoom + "x");
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "Could not apply trailer zoom", error);
@@ -380,7 +351,7 @@ public final class TrailerBannerView extends FrameLayout {
     private void revealFirstFrame(int token, String reason) {
         if (released || token != generation || player == null) return;
         poster.setVisibility(View.GONE);
-        TrailerDiagnostics.log(getContext(), "SurfaceView video revealed after " + reason + "; native poster hidden");
+        TrailerDiagnostics.log(getContext(), "TextureView video revealed after " + reason + "; native poster hidden");
     }
 
     private void schedulePlaybackPoll(final int token) {
@@ -414,28 +385,21 @@ public final class TrailerBannerView extends FrameLayout {
         }, 250L);
     }
 
-    private void attachVideoSurface() {
-        if (player == null || !surfaceAvailable || surface.getHolder().getSurface() == null
-                || !surface.getHolder().getSurface().isValid()) return;
+    private void attachVideoTextureView() {
+        if (player == null || textureView.getWidth() <= 0 || textureView.getHeight() <= 0) return;
         try {
-            // Resolve against the concrete runtime implementation. The ExoPlayer
-            // interface in the NexTv base APK does not declare setVideoSurface(),
-            // even though the implementation may expose it publicly.
-            setVideoSurfaceCompat(surface.getHolder().getSurface());
-            TrailerDiagnostics.log(getContext(), "ExoPlayer attached SurfaceView output through concrete runtime API");
-        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "ExoPlayer Surface attach failed", error); }
+            setVideoTextureViewCompat(textureView);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer attached TextureView output through concrete runtime API");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "ExoPlayer TextureView attach failed", error);
+        }
     }
 
-    /**
-     * The retained ExoPlayer interface in the base APK lacks setVideoSurface,
-     * but its concrete implementation can expose the method. Calling through
-     * the interface emits an invoke-interface reference and crashes with
-     * NoSuchMethodError; resolve and invoke the concrete method reflectively.
-     */
-    private void setVideoSurfaceCompat(android.view.Surface output) throws Exception {
+    /** Resolve setVideoTextureView on the concrete retained ExoPlayer implementation. */
+    private void setVideoTextureViewCompat(TextureView output) throws Exception {
         if (player == null) return;
         java.lang.reflect.Method method = player.getClass().getMethod(
-                "setVideoSurface", android.view.Surface.class);
+                "setVideoTextureView", TextureView.class);
         try {
             method.invoke(player, output);
         } catch (java.lang.reflect.InvocationTargetException error) {
@@ -448,9 +412,11 @@ public final class TrailerBannerView extends FrameLayout {
     private void clearSurfaceOutput() {
         if (player == null) return;
         try {
-            setVideoSurfaceCompat(null);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer Surface output cleared through concrete runtime API");
-        } catch (Throwable error) { TrailerDiagnostics.error(getContext(), "Surface output clear failed", error); }
+            setVideoTextureViewCompat(null);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer TextureView output cleared through concrete runtime API");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "TextureView output clear failed", error);
+        }
     }
 
     private void extractAndPrepare(final String id, final int token) {
@@ -599,91 +565,13 @@ public final class TrailerBannerView extends FrameLayout {
         return model.contains("fire") || brand.contains("amazon");
     }
 
-    private void attachSurfaceToDecorRoot() {
-        View root = getRootView();
-        if (!(root instanceof ViewGroup)) {
-            TrailerDiagnostics.log(getContext(), "SurfaceView decor host unavailable: root is not a ViewGroup");
-            return;
-        }
-        ViewGroup host = (ViewGroup) root;
-        if (surfaceHost == host && surface.getParent() == host) {
-            updateSurfacePosition();
-            return;
-        }
-        ViewParent oldParent = surface.getParent();
-        if (oldParent instanceof ViewGroup) {
-            ((ViewGroup) oldParent).removeView(surface);
-        }
-        try {
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                    Math.max(1, getWidth()), Math.max(1, getHeight()), Gravity.TOP | Gravity.LEFT);
-            // Insert at index 0: the video surface must sit BELOW the app's
-            // Compose content. Appending it (the TRAILER 07 behaviour) put the
-            // SurfaceView above clearlogo, synopsis, poster and every UI layer.
-            host.addView(surface, 0, params);
-            surfaceHost = host;
-            updateSurfacePosition();
-            TrailerDiagnostics.log(getContext(), "SurfaceView inserted at decor-root index 0 BELOW Compose content");
-        } catch (Throwable error) {
-            surfaceHost = null;
-            TrailerDiagnostics.error(getContext(), "Could not attach SurfaceView to activity decor root", error);
-        }
-    }
-
-    private void updateSurfacePosition() {
-        if (surfaceHost == null || surface.getParent() != surfaceHost || getWidth() <= 0 || getHeight() <= 0) return;
-        int[] viewLocation = new int[2];
-        int[] hostLocation = new int[2];
-        getLocationInWindow(viewLocation);
-        surfaceHost.getLocationInWindow(hostLocation);
-        int left = viewLocation[0] - hostLocation[0];
-        int top = viewLocation[1] - hostLocation[1];
-        ViewGroup.LayoutParams raw = surface.getLayoutParams();
-        FrameLayout.LayoutParams params = raw instanceof FrameLayout.LayoutParams
-                ? (FrameLayout.LayoutParams) raw
-                : new FrameLayout.LayoutParams(getWidth(), getHeight(), Gravity.TOP | Gravity.LEFT);
-        boolean changed = params.width != getWidth() || params.height != getHeight()
-                || params.leftMargin != left || params.topMargin != top
-                || params.gravity != (Gravity.TOP | Gravity.LEFT);
-        if (changed) {
-            params.width = getWidth();
-            params.height = getHeight();
-            params.leftMargin = left;
-            params.topMargin = top;
-            params.gravity = Gravity.TOP | Gravity.LEFT;
-            surface.setLayoutParams(params);
-            TrailerDiagnostics.log(getContext(), "SurfaceView decor bounds updated x=" + left + " y=" + top
-                    + " size=" + getWidth() + "x" + getHeight());
-        }
-    }
-
-    private void detachSurfaceFromDecorRoot() {
-        ViewParent parent = surface.getParent();
-        if (parent instanceof ViewGroup) {
-            ((ViewGroup) parent).removeView(surface);
-        }
-        surfaceHost = null;
-    }
-
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        updateSurfacePosition();
-    }
-
-    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        if (w > 0 && h > 0) {
-            // Do not apply post-layout transforms: SurfaceView transparent-region
-            // calculation on Android 11 is based on the untransformed view bounds.
-            updateSurfacePosition();
-            TrailerDiagnostics.log(getContext(), "ExoPlayer SurfaceView decor-host slot " + w + "x" + h
-                    + "; mediaOverlay=false; zOrder=BELOW_APP_CONTENT; format=OPAQUE");
-        }
+        // TextureView is a regular child of viewport; no hero-viewport reparenting.
     }
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        attachSurfaceToDecorRoot();
         if (contentKey == null && model != null && isTelevision()) {
             Object m = model; String f = fallbackId;
             setContentModel(m, f);
@@ -702,7 +590,6 @@ public final class TrailerBannerView extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         stopPlayback("AndroidView detached");
-        detachSurfaceFromDecorRoot();
         super.onDetachedFromWindow();
     }
 
@@ -780,6 +667,5 @@ public final class TrailerBannerView extends FrameLayout {
         posterGeneration++;
         posterWorker.shutdownNow();
         releasePlayer();
-        detachSurfaceFromDecorRoot();
     }
 }
