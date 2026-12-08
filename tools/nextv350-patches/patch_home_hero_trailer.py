@@ -65,13 +65,14 @@ if not existing_hero_calls:
         raise SystemExit("Could not locate the original Coil landscape image call")
     regs = [f"v{i}" for i in range(first, first + 4)]
     bridge = (
-        f"\n    move-object/from16 {regs[0]}, p1\n"
+        f"    # Native poster and SurfaceView now share one AndroidView container.\n"
+        f"    move-object/from16 {regs[0]}, p1\n"
         f"    move-object/from16 {regs[1]}, p2\n"
         f"    move-object/from16 {regs[2]}, v14\n"
         f"    move-object/from16 {regs[3]}, v18\n"
         f"    invoke-static/range {{{regs[0]} .. {regs[3]}}}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
     )
-    method = method[:match.end()] + bridge + method[match.end():]
+    method = method[:match.start()] + bridge + method[match.end():]
 src = src[:start] + method + src[end:]
 wc.write_text(src, encoding="utf-8")
 
@@ -83,6 +84,6 @@ if "TrailerCompose;->heroBox" in patched_method:
 hero_calls = [line.strip() for line in patched_method.splitlines() if "TrailerCompose;" in line and "->hero" in line]
 if len(hero_calls) != 1:
     raise SystemExit("Expected exactly one sibling hero overlay call; found " + repr(hero_calls) + "\\n" + patched_method[-1800:])
-if "Lx/k;->a(" not in patched_method:
-    raise SystemExit("Original Coil image call must remain in ScaffoldBackground")
-print("Preserved original Coil node; added sibling AndroidView overlay without Compose Box.")
+if "Lx/k;->a(" in patched_method:
+    raise SystemExit("Original Coil node must be removed; native poster/video share one AndroidView")
+print("Replaced Coil hero node with shared native poster/video AndroidView; no Compose Box.")
