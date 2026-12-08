@@ -193,18 +193,10 @@ public final class TrailerCompose {
             // This bridge is injected into a shared scaffold-background function.
             // First restrict it to the supported hero screen family.
             if (!allowed) {
-                TrailerBannerView posterView = activeView();
-                if (posterView != null) {
-                    // Leaving VOD is a temporary suspension, not a content reset.
-                    // Keep the selected model and its artwork so returning from
-                    // details or Live TV can resume the same hero selection.
-                    posterView.stopPlayback("temporarily left VOD hero screen: " + screenClass);
-                } else {
-                    renderAndroidView(imageUrl, null, null, modifier, composer);
-                    posterView = activeView();
-                    if (posterView != null) posterView.setBackdrop(imageUrl);
-                }
-                TrailerDiagnostics.log(null, "Non-VOD screen uses native poster-only hero=" + screenClass);
+                // The scaffold is shared with EPG and Live TV. Never create a
+                // poster-only AndroidView outside the VOD hero screen.
+                stopActiveView("non-VOD screen: " + screenClass);
+                TrailerDiagnostics.log(null, "Non-VOD screen: hero banner suppressed=" + screenClass);
                 return;
             }
             TrailerSelectionRegistry.rememberLoadedState(background);
@@ -254,16 +246,10 @@ public final class TrailerCompose {
                 validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
             }
             if (!validVodModel) {
-                TrailerBannerView posterView = activeView();
-                if (posterView != null) {
-                    posterView.setBackdrop(imageUrl);
-                    posterView.deferStopForInvalidSelection("no valid movie/series selection");
-                } else {
-                    renderAndroidView(imageUrl, null, null, modifier, composer);
-                    posterView = activeView();
-                    if (posterView != null) posterView.setBackdrop(imageUrl);
-                }
-                TrailerDiagnostics.log(null, "Hero player disabled: no valid movie/series model; native poster retained");
+                // A background/playlist identifier alone is not a VOD item.
+                // Do not leave a poster banner visible on EPG or Live TV.
+                stopActiveView("no valid movie/series selection");
+                TrailerDiagnostics.log(null, "Hero banner suppressed: no valid movie/series model");
                 return;
             }
 
