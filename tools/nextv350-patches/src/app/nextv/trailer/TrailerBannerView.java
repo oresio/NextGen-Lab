@@ -174,7 +174,23 @@ public final class TrailerBannerView extends FrameLayout {
             invalidSelectionTimeout = null;
         }
         if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
-        if (!key.equals(finishedContentKey)) finishedContentKey = null;
+        if (key.equals(finishedContentKey)) {
+            // Reattachment after a natural end restores the same poster/model,
+            // but must not replay a trailer that has already completed.
+            contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
+            started = false;
+            main.removeCallbacks(autoplay);
+            if (task != null) {
+                task.cancel(true);
+                task = null;
+            }
+            poster.setVisibility(View.VISIBLE);
+            viewport.setVisibility(View.VISIBLE);
+            releasePlayer();
+            TrailerDiagnostics.log(getContext(), "Completed trailer selection restored without replay");
+            return;
+        }
+        finishedContentKey = null;
         contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
         started = false; firstFrameListenerInstalled = false; analyticsListener = null; playerListener = null;
         final int token = ++generation;
