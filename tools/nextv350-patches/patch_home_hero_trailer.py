@@ -73,16 +73,16 @@ if helper_call not in method:
     last = first + 9
     regs = [f"v{i}" for i in range(first, last + 1)]
     bridge = (
-        f"    move-object/from16 {regs[0]}, p1\\n"
-        f"    move-object/from16 {regs[1]}, p2\\n"
-        f"    move-object/from16 {regs[2]}, v13\\n"
-        f"    move-object/from16 {regs[3]}, v14\\n"
-        f"    move-object/from16 {regs[4]}, v15\\n"
-        f"    move-object/from16 {regs[5]}, v16\\n"
-        f"    move-object/from16 {regs[6]}, v17\\n"
-        f"    move-object/from16 {regs[7]}, v18\\n"
-        f"    move/from16 {regs[8]}, v19\\n"
-        f"    move/from16 {regs[9]}, v20\\n"
+        f"    move-object/from16 {regs[0]}, p1\n"
+        f"    move-object/from16 {regs[1]}, p2\n"
+        f"    move-object/from16 {regs[2]}, v13\n"
+        f"    move-object/from16 {regs[3]}, v14\n"
+        f"    move-object/from16 {regs[4]}, v15\n"
+        f"    move-object/from16 {regs[5]}, v16\n"
+        f"    move-object/from16 {regs[6]}, v17\n"
+        f"    move-object/from16 {regs[7]}, v18\n"
+        f"    move/from16 {regs[8]}, v19\n"
+        f"    move/from16 {regs[9]}, v20\n"
         f"    invoke-static/range {{{regs[0]} .. {regs[9]}}}, Lapp/nextv/trailer/TrailerCompose;->heroBox(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II)V"
     )
     method = method[:match.start()] + bridge + method[match.end():]
