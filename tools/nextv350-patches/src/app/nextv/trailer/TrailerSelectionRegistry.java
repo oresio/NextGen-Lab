@@ -7,6 +7,8 @@ import java.util.Map;
 /** Associates a focused VOD model with the ScaffoldBackground identifier and its trailer ID. */
 public final class TrailerSelectionRegistry {
     private static final String TAG = "NexTvTrailer";
+    private static volatile Object LAST_VOD_MODEL;
+    private static volatile String LAST_VOD_BACKDROP;
     private static final int LIMIT = 128;
     private static final Map<String, Object> MODELS =
             new LinkedHashMap<String, Object>(32, 0.75f, true) {
@@ -42,6 +44,8 @@ public final class TrailerSelectionRegistry {
                 if (suppliedKey != null) MODELS.put(suppliedKey, modelOrTrailer);
                 if (modelKey != null) MODELS.put(modelKey, modelOrTrailer);
             }
+            LAST_VOD_MODEL = modelOrTrailer;
+            LAST_VOD_BACKDROP = readBackdrop(modelOrTrailer);
             try {
                 Object trailer = modelOrTrailer.getClass().getMethod("Q").invoke(modelOrTrailer);
                 if (trailer != null && "md.k$c".equals(trailer.getClass().getName())) {
@@ -108,6 +112,36 @@ public final class TrailerSelectionRegistry {
             Log.w(TAG, "Could not locate hero captions field to append release year");
         } catch (Throwable error) {
             Log.w(TAG, "Could not append release year to hero metadata", error);
+        }
+    }
+
+    /** Last successfully built VOD selection, used only while the VOD state emits None. */
+    public static Object findLastVodModel() {
+        return LAST_VOD_MODEL;
+    }
+
+    public static String findLastVodBackdrop() {
+        return LAST_VOD_BACKDROP;
+    }
+
+    private static String readBackdrop(Object model) {
+        try {
+            Object visual = model.getClass().getMethod("x").invoke(model);
+            if (visual == null) return null;
+            String[] names = new String[] {
+                    "getNonLocalizedBackdrop", "getBackdrop",
+                    "getNonLocalizedPoster", "getCover"
+            };
+            String[] values = new String[names.length];
+            for (int i = 0; i < names.length; i++) {
+                Object value = visual.getClass().getMethod(names[i]).invoke(visual);
+                values[i] = value instanceof String ? (String) value : null;
+            }
+            return (String) Class.forName("Qd.j").getMethod("f",
+                    String[].class).invoke(null, (Object) values);
+        } catch (Throwable error) {
+            Log.w(TAG, "Could not preserve selected VOD backdrop", error);
+            return null;
         }
     }
 
