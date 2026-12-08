@@ -47,27 +47,31 @@ if start < 0 or end < 0:
     raise SystemExit("Could not locate ScaffoldBackground composable wc.g.f")
 method = src[start:end]
 import re
-locals_match = re.search(r"(?m)^    \.locals (\d+)$", method)
-if not locals_match:
-    raise SystemExit("Could not read ScaffoldBackground local-register count")
-first = int(locals_match.group(1))
-new_count = first + 4
-if new_count > 255:
-    raise SystemExit("ScaffoldBackground register count exceeds DEX range")
-method = method[:locals_match.start()] + "    .locals " + str(new_count) + method[locals_match.end():]
-coil = r"(?m)^    invoke-static/range \{v13 \.\. v20\}, Lx/k;->a\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\)V"
-match = re.search(coil, method)
-if not match:
-    raise SystemExit("Could not locate the original Coil landscape image call")
-regs = [f"v{i}" for i in range(first, first + 4)]
-bridge = (
-    f"\n    move-object/from16 {regs[0]}, p1\n"
-    f"    move-object/from16 {regs[1]}, p2\n"
-    f"    move-object/from16 {regs[2]}, v14\n"
-    f"    move-object/from16 {regs[3]}, v18\n"
-    f"    invoke-static/range {{{regs[0]} .. {regs[3]}}}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
-)
-method = method[:match.end()] + bridge + method[match.end():]
+existing_hero_calls = [line for line in method.splitlines() if "TrailerCompose;" in line and "->hero(" in line]
+if len(existing_hero_calls) > 1:
+    raise SystemExit("Base APK already contains multiple hero overlay calls: " + repr(existing_hero_calls))
+if not existing_hero_calls:
+    locals_match = re.search(r"(?m)^    \.locals (\d+)$", method)
+    if not locals_match:
+        raise SystemExit("Could not read ScaffoldBackground local-register count")
+    first = int(locals_match.group(1))
+    new_count = first + 4
+    if new_count > 255:
+        raise SystemExit("ScaffoldBackground register count exceeds DEX range")
+    method = method[:locals_match.start()] + "    .locals " + str(new_count) + method[locals_match.end():]
+    coil = r"(?m)^    invoke-static/range \\{v13 \\.\\. v20\\}, Lx/k;->a\\(Ljava/lang/Object;Landroidx/compose/ui/e;Ly/F;Ljava/lang/String;Lkotlin/jvm/functions/Function3;Lh0/l;II\\)V"
+    match = re.search(coil, method)
+    if not match:
+        raise SystemExit("Could not locate the original Coil landscape image call")
+    regs = [f"v{i}" for i in range(first, first + 4)]
+    bridge = (
+        f"\\n    move-object/from16 {regs[0]}, p1\\n"
+        f"    move-object/from16 {regs[1]}, p2\\n"
+        f"    move-object/from16 {regs[2]}, v14\\n"
+        f"    move-object/from16 {regs[3]}, v18\\n"
+        f"    invoke-static/range {{{regs[0]} .. {regs[3]}}}, Lapp/nextv/trailer/TrailerCompose;->hero(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
+    )
+    method = method[:match.end()] + bridge + method[match.end():]
 src = src[:start] + method + src[end:]
 wc.write_text(src, encoding="utf-8")
 
