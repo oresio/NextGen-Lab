@@ -1,0 +1,53 @@
+name: NexTv+ DEX decompilation
+on:
+  push:
+    branches:
+      - fix/trailer-extractor-smoothness
+    paths:
+      - .github/workflows/nextv-plus-decompile.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download exact validated APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/base.apk"
+          unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
+      - name: Install JADX and decompile application
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip" -o "$RUNNER_TEMP/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/jadx" "$RUNNER_TEMP/out"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --version
+          "$RUNNER_TEMP/jadx/bin/jadx" --threads-count 2 --show-bad-code -d "$RUNNER_TEMP/out" "$RUNNER_TEMP/base.apk"
+      - name: Extract exact access-control callsites
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/out" "$RUNNER_TEMP/nextv-plus-call-sites.txt" <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path(sys.argv[1]); out=pathlib.Path(sys.argv[2])
+          rx=re.compile(r'nextv\\s*\\+|nextvplus|premium|vip|subscri|entitle|licen[cs]e|trial|billing|payment|unlock|activat|expired|purchase|iap|ispro|ispaid|isvip|is_premium|is_purchased',re.I)
+          files=list(root.rglob('*.java')); rows=[]
+          for p in files:
+              try: lines=p.read_text(errors='ignore').splitlines()
+              except Exception: continue
+              hits=[(i+1,line.strip()) for i,line in enumerate(lines) if rx.search(line)]
+              if hits:
+                  rows.append('\\n## '+str(p.relative_to(root)))
+                  for n,line in hits[:100]:
+                      rows.append(f'{n}: {line[:600]}')
+          out.write_text('\\n'.join(rows)+'\\n')
+          print('Java files scanned:',len(files),'files with candidate hits:',sum(1 for x in rows if x.startswith('## ')),'report lines:',len(rows))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-plus-decompiled-callsites
+          path: ${{ runner.temp }}/nextv-plus-call-sites.txt
+          retention-days: 14
