@@ -122,8 +122,8 @@ public final class TrailerBannerView extends FrameLayout {
                 if (width <= 0f || height <= 0f) return;
                 final int bands = 64;
                 final int[] colors = new int[] {
-                        Color.argb(0x38, 0, 0, 0),
-                        Color.argb(0x1c, 0, 0, 0),
+                        Color.argb(0x48, 0, 0, 0),
+                        Color.argb(0x24, 0, 0, 0),
                         Color.TRANSPARENT
                 };
                 final float[] stops = new float[] { 0f, 0.42f, 1f };
@@ -134,7 +134,7 @@ public final class TrailerBannerView extends FrameLayout {
                     final float edge = Math.abs(middle * 2f - 1f);
                     // Centre remains at the original fade width; only the
                     // top/bottom edges gain additional horizontal reach.
-                    final float reach = width * (0.42f + 0.32f * edge * edge);
+                    final float reach = width * (0.46f + 0.38f * edge * edge);
                     gradientPaint.setShader(new LinearGradient(
                             0f, 0f, reach, 0f, colors, stops, Shader.TileMode.CLAMP));
                     canvas.drawRect(0f, top, reach, bottom, gradientPaint);
