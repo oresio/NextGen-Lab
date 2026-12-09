@@ -183,12 +183,11 @@ public final class NexTv_trailer_extractor {
         Format best = null;
         long bestScore = Long.MIN_VALUE;
         for (Format candidate : formats) {
-            // Prefer the highest resolution at or below the cap. Only if none
-            // exists, choose the smallest resolution above the cap.
-            long heightScore = candidate.height <= maxHeight
-                    ? 100000L + candidate.height
-                    : 10000L - candidate.height;
-            long score = heightScore * 100000L + Math.min(candidate.bitrate, 99999);
+            // Enforce a hard resolution ceiling: never fall back to 1080p+
+            // when a video has no compatible stream at or below the requested cap.
+            if (candidate.height <= 0 || candidate.height > maxHeight) continue;
+            long score = (100000L + candidate.height) * 100000L
+                    + Math.min(candidate.bitrate, 99999);
             if (best == null || score > bestScore) {
                 best = candidate;
                 bestScore = score;
