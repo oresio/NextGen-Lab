@@ -18,7 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Resolves a NexTv VOD model to the best official English YouTube trailer key from TMDB /videos. */
+/** Resolves a NexTv VOD model to the best official en-US YouTube trailer key from TMDB /videos. */
 public final class TmdbTrailerResolver {
     private static final String TAG = "NexTvTrailer";
     private static final Map<String, String> CACHE = new ConcurrentHashMap<String, String>();
@@ -55,14 +55,14 @@ public final class TmdbTrailerResolver {
             String apiKey = ((String) keyValue).trim();
 
             List<JSONObject> videos = new ArrayList<JSONObject>();
-            // English only. The unfiltered request is used only to discover
-            // English entries omitted by TMDB's locale-filtered response.
+            // US English only. The unfiltered request is used only to discover
+            // en-US entries omitted by TMDB's locale-filtered response.
             appendVideos(videos, requestVideos(kind, id, apiKey, ENGLISH_LOCALE));
             appendVideos(videos, requestVideos(kind, id, apiKey, null));
             String selected = selectTrailer(videos);
             if (selected != null) {
                 CACHE.put(cacheKey, selected);
-                Log.i(TAG, "TMDB /videos resolved English YouTube trailer for "
+                Log.i(TAG, "TMDB /videos resolved en-US YouTube trailer for "
                         + kind + "/" + id + "; key=" + selected);
                 return selected;
             }
@@ -169,6 +169,7 @@ public final class TmdbTrailerResolver {
             if (!"YouTube".equalsIgnoreCase(site) || key.trim().length() < 6) continue;
             if (!"Trailer".equalsIgnoreCase(type)) continue;
             if (!"en".equalsIgnoreCase(item.optString("iso_639_1", ""))) continue;
+            if (!"US".equalsIgnoreCase(item.optString("iso_3166_1", ""))) continue;
             boolean duplicate = false;
             for (JSONObject existing : target) {
                 if (key.equals(existing.optString("key", ""))) { duplicate = true; break; }
@@ -201,7 +202,9 @@ public final class TmdbTrailerResolver {
     private static int score(JSONObject item) {
         int score = 0;
         String language = item.optString("iso_639_1", "").toLowerCase(Locale.ROOT);
+        String country = item.optString("iso_3166_1", "").toUpperCase(Locale.ROOT);
         if ("en".equals(language)) score += 2500;
+        if ("US".equals(country)) score += 2500;
         if ("Trailer".equalsIgnoreCase(item.optString("type", ""))) score += 1000;
         if (item.optBoolean("official", false)) score += 5000;
         score += Math.min(2160, item.optInt("size", 0)) / 20;
