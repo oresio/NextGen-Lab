@@ -63,6 +63,8 @@ public final class TrailerBannerView extends FrameLayout {
     private int generation;
     private boolean released, started;
     private boolean firstFrameListenerInstalled;
+    private int lastPlaybackState = -1;
+    private long lastBufferMetricsAtMs;
     private Object analyticsListener;
     private Object playerListener;
     private long autoplayAt;
@@ -499,6 +501,24 @@ public final class TrailerBannerView extends FrameLayout {
         TrailerDiagnostics.log(getContext(), "TextureView video revealed after " + reason + "; native poster hidden");
     }
 
+    private void logPlaybackMetrics(String event) {
+        if (player == null) return;
+        try {
+            long position = ((Number) player.getClass().getMethod("getCurrentPosition").invoke(player)).longValue();
+            long buffered = ((Number) player.getClass().getMethod("getBufferedPosition").invoke(player)).longValue();
+            long duration = ((Number) player.getClass().getMethod("getDuration").invoke(player)).longValue();
+            Object playing = player.getClass().getMethod("isPlaying").invoke(player);
+            long ahead = buffered == -9223372036854775807L || position == -9223372036854775807L
+                    ? -1L : buffered - position;
+            TrailerDiagnostics.log(getContext(), "PLAYBACK_METRICS event=" + event
+                    + " videoId=" + videoId + " currentPositionMs=" + position
+                    + " bufferedPositionMs=" + buffered + " bufferedAheadMs=" + ahead
+                    + " durationMs=" + duration + " isPlaying=" + playing);
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Playback buffer metrics unavailable", error);
+        }
+    }
+
     private void schedulePlaybackPoll(final int token) {
         main.postDelayed(new Runnable() {
             @Override public void run() {
@@ -506,6 +526,12 @@ public final class TrailerBannerView extends FrameLayout {
                 try {
                     java.lang.reflect.Method stateMethod = player.getClass().getMethod("getPlaybackState");
                     int state = ((Number) stateMethod.invoke(player)).intValue();
+                    if (state != lastPlaybackState) {
+                        TrailerDiagnostics.log(getContext(), "PLAYER_STATE_CHANGE from=" + lastPlaybackState
+                                + " to=" + state + " videoId=" + videoId);
+                        if (state == 2) logPlaybackMetrics("BUFFERING_ENTER");
+                        lastPlaybackState = state;
+                    }
                     if (state == 3) { // Player.STATE_READY
                         try {
                             Object playing = player.getClass().getMethod("isPlaying").invoke(player);
@@ -518,7 +544,11 @@ public final class TrailerBannerView extends FrameLayout {
                         finishTrailer();
                         return;
                     } else if (state == 2) { // Player.STATE_BUFFERING
-                        TrailerDiagnostics.log(getContext(), "ExoPlayer state=BUFFERING videoId=" + videoId);
+                        long now = System.currentTimeMillis();
+                        if (now - lastBufferMetricsAtMs >= 1000L) {
+                            lastBufferMetricsAtMs = now;
+                            logPlaybackMetrics("BUFFERING_SAMPLE");
+                        }
                     }
                 } catch (Throwable error) {
                     TrailerDiagnostics.error(getContext(), "Reflective ExoPlayer playback-state poll failed", error);
@@ -577,8 +607,13 @@ public final class TrailerBannerView extends FrameLayout {
                                 MediaSource media = makeSource(source);
                                 prepareSourceCompat(media);
                                 invokePlaybackCommand(false);
-                                TrailerDiagnostics.log(getContext(), "Source prepared id=" + id
-                                        + " height=" + source.height + " maxHeight=720 hls=" + source.hls
+                                lastPlaybackState = -1;
+                                lastBufferMetricsAtMs = 0L;
+                                TrailerDiagnostics.log(getContext(), "SOURCE_SELECTED id=" + id
+                                        + " itag=" + source.itag + " height=" + source.height
+                                        + " fps=" + source.fps + " formatOrigin=" + source.formatOrigin
+                                        + " client=" + source.client + " urlHasN=" + source.urlHasN
+                                        + " maxHeight=720 hls=" + source.hls
                                         + " separateAudio=" + source.hasSeparateAudio()
                                         + " videoMime=" + source.videoMimeType
                                         + " audioMime=" + source.audioMimeType);
