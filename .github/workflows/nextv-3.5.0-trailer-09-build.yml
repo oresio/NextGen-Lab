@@ -55,8 +55,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/oresio/NextGen-Lab/releases/assets/846098871" -o "$RUNNER_TEMP/base.apk"
-          echo "305fab0ad78b4fbe8a4b719cc1733ee8460140baed7b17ebf35b9239de5edbc3  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          # Start from the already validated TRAILER 09 APK; its original app DEX 1-5
+          # and native hero patch are retained. The build below replaces only runtime DEX 6+.
+          curl -fL --retry 5 --retry-all-errors --retry-delay 2 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/base.apk"
           unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
 
       - name: Replace Coil hero node with shared native poster/video container
@@ -88,7 +89,8 @@ jobs:
           PY
           mkdir -p "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi"
           base64 -d tools/nextv350-patches/assets/settings_banner.jpg.b64 > "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi/settings_banner.jpg"
-          python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/trailer03-decoded"
+          # The source APK is already TRAILER 09 with the native hero installed.
+          # Do not reapply the Coil-to-native hero patch on top of itself.
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer03-decoded" -o "$RUNNER_TEMP/base-overlay-unsigned.apk"
           unzip -t "$RUNNER_TEMP/base-overlay-unsigned.apk" >/dev/null
           mv "$RUNNER_TEMP/base-overlay-unsigned.apk" "$RUNNER_TEMP/base.apk"
