@@ -16,6 +16,8 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.TextureView;
+import android.graphics.SurfaceTexture;
+import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -44,7 +46,7 @@ import java.util.concurrent.Future;
 
 /** Inline ExoPlayer trailer renderer in the existing hero-video slot. */
 @UnstableApi
-public final class TrailerBannerView extends FrameLayout {
+public final class TrailerBannerView extends FrameLayout implements TextureView.SurfaceTextureListener {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService posterWorker = Executors.newSingleThreadExecutor();
@@ -55,6 +57,8 @@ public final class TrailerBannerView extends FrameLayout {
     private String backdropUrl;
     private int posterGeneration;
     private final TextureView textureView;
+    private Surface videoSurface;
+    private boolean surfaceReady;
     private Future<?> task;
     private Object model;
     private String fallbackId, contentKey, videoId;
@@ -314,7 +318,7 @@ public final class TrailerBannerView extends FrameLayout {
             applyTrailerCropToFill();
             // Render directly into a TextureView inside the hero viewport, keeping
             // the video in the same composition layer as the poster and Compose UI.
-            attachVideoTextureView();
+            attachVideoSurface();
             installFirstFrameListener(token);
             installPlayerDiagnosticsListener(token);
             TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized; runtime diagnostics listeners installed");
@@ -493,7 +497,7 @@ public final class TrailerBannerView extends FrameLayout {
     /** Hide the retained TextureView buffer before releasing or switching its player. */
     private void hideVideoRevealPoster(String reason) {
         textureView.setAlpha(0f);
-        textureView.setVisibility(View.GONE);
+        textureView.setVisibility(View.VISIBLE);
         poster.setAlpha(1f);
         poster.setVisibility(View.VISIBLE);
         viewport.setVisibility(View.VISIBLE);
@@ -530,38 +534,69 @@ public final class TrailerBannerView extends FrameLayout {
         }, 250L);
     }
 
-    private void attachVideoTextureView() {
+    /** Restore the proven SurfaceTexture -> Surface -> ExoPlayer.setVideoSurface path. */
+    private void attachVideoSurface() {
         if (player == null) return;
-        try {
-            setVideoTextureViewCompat(textureView);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer attached TextureView output through concrete runtime API");
-        } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "ExoPlayer TextureView attach failed", error);
+        if (!surfaceReady || videoSurface == null) {
+            TrailerDiagnostics.log(getContext(), "Waiting for TextureView SurfaceTexture before attaching ExoPlayer output");
+            return;
         }
-    }
-
-    /** Resolve setVideoTextureView on the concrete retained ExoPlayer implementation. */
-    // Keep TextureView attached and VISIBLE (alpha 0) so its SurfaceTexture is created on Fire OS.\n    // GONE can destroy the output surface, allowing audio/time to advance without video frames.\n    // The poster remains the opaque sibling overlay until the first frame.
-    private void setVideoTextureViewCompat(TextureView output) throws Exception {
-        if (player == null) return;
-        java.lang.reflect.Method method = player.getClass().getMethod(
-                "setVideoTextureView", TextureView.class);
         try {
-            method.invoke(player, output);
-        } catch (java.lang.reflect.InvocationTargetException error) {
-            Throwable cause = error.getCause() == null ? error : error.getCause();
-            if (cause instanceof Exception) throw (Exception) cause;
-            throw new RuntimeException(cause);
+            player.getClass().getMethod("setVideoSurface", Surface.class).invoke(player, videoSurface);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer attached proven Surface output");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "ExoPlayer Surface attach failed", error);
         }
     }
 
     private void clearSurfaceOutput() {
         if (player == null) return;
         try {
-            setVideoTextureViewCompat(null);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer TextureView output cleared through concrete runtime API");
+            player.getClass().getMethod("setVideoSurface", Surface.class).invoke(player, (Object) null);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer Surface output cleared");
         } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "TextureView output clear failed", error);
+            TrailerDiagnostics.error(getContext(), "Surface output clear failed", error);
+        }
+    }
+
+    @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
+        try {
+            if (videoSurface != null) videoSurface.release();
+            videoSurface = new Surface(surface);
+            surfaceReady = true;
+            TrailerDiagnostics.log(getContext(), "Trailer TextureView SurfaceTexture available " + width + "x" + height);
+            attachVideoSurface();
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(), "Could not create trailer Surface from TextureView", error);
+        }
+    }
+
+    @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) {
+        TrailerDiagnostics.log(getContext(), "Trailer SurfaceTexture size changed " + width + "x" + height);
+    }
+
+    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+        surfaceReady = false;
+        clearSurfaceOutput();
+        if (videoSurface != null) {
+            videoSurface.release();
+            videoSurface = null;
+        }
+        TrailerDiagnostics.log(getContext(), "Trailer TextureView SurfaceTexture destroyed");
+        return true;
+    }
+
+    @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {
+        if (poster.getVisibility() == View.VISIBLE && player != null && isPlayingCompat()) {
+            revealFirstFrame(generation, "SurfaceTexture updated");
+        }
+    }
+
+    private boolean isPlayingCompat() {
+        try {
+            return Boolean.TRUE.equals(player.getClass().getMethod("isPlaying").invoke(player));
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 
