@@ -27,6 +27,13 @@ jobs:
           grep -RniE 'release|version|settings|setting|build' "$RUNNER_TEMP/decoded/res" "$RUNNER_TEMP/decoded/smali"* 2>/dev/null > "$RUNNER_TEMP/report/settings-string-hits.txt" || true
           find "$RUNNER_TEMP/decoded/res" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.webp' \) -printf '%p %s bytes\n' | sort > "$RUNNER_TEMP/report/images.txt"
           cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/report/AndroidManifest.xml"
+          cp "$RUNNER_TEMP/decoded/res/drawable/default_background.jpg" "$RUNNER_TEMP/report/default_background.jpg"
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -o "$RUNNER_TEMP/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --no-res -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/nextv.apk" >/dev/null 2>&1 || true
+          find "$RUNNER_TEMP/jadx-out/sources" -type f -name '*.java' | sort > "$RUNNER_TEMP/report/java-files.txt"
+          grep -RniE 'default_background|Settings|settings|release|version' "$RUNNER_TEMP/jadx-out/sources" > "$RUNNER_TEMP/report/java-hits.txt" || true
           cd "$RUNNER_TEMP"
           zip -qr settings-inspection.zip report
       - uses: actions/upload-artifact@v4
