@@ -103,16 +103,13 @@ public final class NexTv_trailer_extractor {
         Format bestVideo = choose(video, maxHeight);
         Format bestAudio = chooseAudio(audio);
 
-        // Prefer a single progressive request when muxed quality is equivalent.
-        // Switch to adaptive video + AAC only for a measurable quality gain.
+        // Stability experiment: prefer one progressive MP4 containing both
+        // audio and video. This avoids two simultaneous CDN transfers and
+        // MergingMediaSource synchronization during playback. Separate tracks
+        // remain a fallback only when YouTube exposes no compatible muxed MP4.
         boolean useMuxed = bestMuxed != null;
-        if (bestMuxed != null && bestVideo != null && bestAudio != null) {
-            boolean adaptiveIsBetter = bestVideo.height > bestMuxed.height
-                    || (bestVideo.height == bestMuxed.height
-                    && bestVideo.bitrate > bestMuxed.bitrate * 1.15d);
-            useMuxed = !adaptiveIsBetter;
-        } else if (bestMuxed == null && bestVideo != null && bestAudio != null) {
-            useMuxed = false;
+        if (!useMuxed && bestVideo != null && bestAudio != null) {
+            Log.i(TAG, "muxed MP4 unavailable; falling back to separate MP4 video + AAC audio");
         }
 
         if (useMuxed) {
