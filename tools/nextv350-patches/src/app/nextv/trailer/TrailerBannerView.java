@@ -101,7 +101,7 @@ public final class TrailerBannerView extends FrameLayout {
         textureView = new TextureView(context);
         textureView.setOpaque(true);
         textureView.setAlpha(0f);
-        textureView.setVisibility(View.GONE);
+        textureView.setVisibility(View.VISIBLE);
         textureView.setFocusable(false);
         textureView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(textureView, new FrameLayout.LayoutParams(
@@ -541,7 +541,7 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     /** Resolve setVideoTextureView on the concrete retained ExoPlayer implementation. */
-    // TextureView stays within viewport; poster is its sibling overlay until first frame.
+    // Keep TextureView attached and VISIBLE (alpha 0) so its SurfaceTexture is created on Fire OS.\n    // GONE can destroy the output surface, allowing audio/time to advance without video frames.\n    // The poster remains the opaque sibling overlay until the first frame.
     private void setVideoTextureViewCompat(TextureView output) throws Exception {
         if (player == null) return;
         java.lang.reflect.Method method = player.getClass().getMethod(
