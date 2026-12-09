@@ -48,9 +48,12 @@ public final class NexTv_trailer_extractor {
 
     private static final class Format {
         final String url, mime;
-        final int height, bitrate;
-        Format(String url, String mime, int height, int bitrate) {
+        final int height, bitrate, itag, fps;
+        final String origin, client;
+        Format(String url, String mime, int height, int bitrate, int itag, int fps,
+               String origin, String client) {
             this.url=url; this.mime=mime; this.height=height; this.bitrate=bitrate;
+            this.itag=itag; this.fps=fps; this.origin=origin; this.client=client;
         }
     }
 
@@ -88,8 +91,8 @@ public final class NexTv_trailer_extractor {
                 }
                 JSONObject streaming = root.optJSONObject("streamingData");
                 if (streaming == null) continue;
-                collect(streaming.optJSONArray("formats"), true, maxHeight, h264Only, muxed, video, audio);
-                collect(streaming.optJSONArray("adaptiveFormats"), false, maxHeight, h264Only, muxed, video, audio);
+                collect(streaming.optJSONArray("formats"), true, maxHeight, h264Only, client.name, muxed, video, audio);
+                collect(streaming.optJSONArray("adaptiveFormats"), false, maxHeight, h264Only, client.name, muxed, video, audio);
                 // Keep candidates from both compatible clients. The first client
                 // can expose a low-bitrate muxed stream while the next exposes
                 // a better H.264 track within the same 720p ceiling.
@@ -113,18 +116,20 @@ public final class NexTv_trailer_extractor {
         }
 
         if (useMuxed) {
-            Log.i(TAG, "selected muxed MP4/H264 height=" + bestMuxed.height
-                    + " bitrate=" + bestMuxed.bitrate + " mime=" + bestMuxed.mime);
+            logSelected(bestMuxed, "MUXED");
             return new TrailerPlaybackSourceV2(bestMuxed.url, null, bestMuxed.mime,
-                    null, bestMuxed.height, false);
+                    null, bestMuxed.height, false, bestMuxed.itag, bestMuxed.fps,
+                    bestMuxed.origin, bestMuxed.client);
         }
         // Do not return HLS: the retained base APK has an incompatible HLS runtime.
         if (bestVideo != null && bestAudio != null) {
-            Log.i(TAG, "selected separate MP4 tracks videoHeight=" + bestVideo.height
-                    + " videoBitrate=" + bestVideo.bitrate + " videoMime=" + bestVideo.mime
-                    + " audioBitrate=" + bestAudio.bitrate + " audioMime=" + bestAudio.mime);
+            logSelected(bestVideo, "ADAPTIVE_VIDEO");
+            Log.i(TAG, "SELECTED_AUDIO bitrate=" + bestAudio.bitrate + " mime=" + bestAudio.mime
+                    + " itag=" + bestAudio.itag + " origin=" + bestAudio.origin
+                    + " client=" + bestAudio.client);
             return new TrailerPlaybackSourceV2(bestVideo.url, bestAudio.url,
-                    bestVideo.mime, bestAudio.mime, bestVideo.height, false);
+                    bestVideo.mime, bestAudio.mime, bestVideo.height, false,
+                    bestVideo.itag, bestVideo.fps, bestVideo.origin, bestVideo.client);
         }
         Log.w(TAG, "no compatible MP4/H264 + MP4/AAC tracks; muxed=" + muxed.size()
                 + " video=" + video.size() + " audio=" + audio.size());
@@ -155,7 +160,7 @@ public final class NexTv_trailer_extractor {
     }
 
     private static void collect(JSONArray formats, boolean progressive, int maxHeight,
-                                boolean h264Only, List<Format> muxed,
+                                boolean h264Only, String client, List<Format> muxed,
                                 List<Format> video, List<Format> audio) {
         if (formats == null) return;
         for (int i = 0; i < formats.length(); i++) {
@@ -167,6 +172,9 @@ public final class NexTv_trailer_extractor {
             String mime = f.optString("mimeType", "");
             int height = f.optInt("height", 0);
             int bitrate = f.optInt("averageBitrate", f.optInt("bitrate", 0));
+            int itag = f.optInt("itag", -1);
+            int fps = f.optInt("fps", 0);
+            String origin = progressive ? "formats" : "adaptiveFormats";
             String codecs = mime.toLowerCase(java.util.Locale.ROOT);
             if (codecs.startsWith("video/mp4")) {
                 // The Fire OS 8 path is deliberately restricted to progressive
@@ -176,16 +184,39 @@ public final class NexTv_trailer_extractor {
                     Log.d(TAG, "reject video format: not explicit H.264 mime=" + mime);
                     continue;
                 }
-                Format item = new Format(url, mime, height, bitrate);
+                Format item = new Format(url, mime, height, bitrate, itag, fps, origin, client);
                 if (progressive) muxed.add(item); else video.add(item);
             } else if (codecs.startsWith("audio/mp4") && codecs.contains("mp4a.40")) {
                 // Fire OS 8: accept AAC in MP4 only; reject Opus/WebM and
                 // audio formats whose codec is not explicitly identified.
-                audio.add(new Format(url, mime, 0, bitrate));
+                audio.add(new Format(url, mime, 0, bitrate, f.optInt("itag", -1),
+                        f.optInt("fps", 0), origin, client));
             } else if (codecs.startsWith("video/") || codecs.startsWith("audio/")) {
                 Log.d(TAG, "reject unsupported format mime=" + mime);
             }
         }
+    }
+
+    private static void logSelected(Format f, String kind) {
+        boolean hasN = hasQueryParameter(f.url, "n");
+        Log.i(TAG, "SELECTED_STREAM kind=" + kind + " itag=" + f.itag
+                + " resolution=" + f.height + "p fps=" + f.fps
+                + " mime=" + f.mime + " bitrate=" + f.bitrate
+                + " origin=" + f.origin + " client=" + f.client
+                + " urlHasN=" + hasN + " urlHasRatebypass=" + hasQueryParameter(f.url, "ratebypass"));
+    }
+
+    private static boolean hasQueryParameter(String address, String key) {
+        try {
+            String query = new URL(address).getQuery();
+            if (query == null) return false;
+            for (String part : query.split("&")) {
+                int equals = part.indexOf('=');
+                String name = equals >= 0 ? part.substring(0, equals) : part;
+                if (key.equals(name)) return true;
+            }
+        } catch (Exception ignored) {}
+        return false;
     }
 
     private static Format choose(List<Format> formats, int maxHeight) {
