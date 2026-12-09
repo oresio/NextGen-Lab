@@ -8,6 +8,7 @@ on:
     branches:
       - test/trailer-09-textureview-poster
       - fix/trailer-selection-after-end-gradient-31
+      - fix/test39-trailer-end-selection
   workflow_dispatch:
 
 permissions:
