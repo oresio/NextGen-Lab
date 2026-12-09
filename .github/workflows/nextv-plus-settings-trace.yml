@@ -1,0 +1,64 @@
+name: NexTv+ settings navigation trace
+on:
+  push:
+    branches:
+      - fix/trailer-extractor-smoothness
+    paths:
+      - .github/workflows/nextv-plus-settings-trace.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download validated NexTv 3.5.0 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/base.apk"
+          unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
+      - name: Decompile and extract settings route
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip" -o "$RUNNER_TEMP/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/jadx" "$RUNNER_TEMP/out" "$RUNNER_TEMP/trace"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          set +e
+          "$RUNNER_TEMP/jadx/bin/jadx" --deobf --threads-count 2 --show-bad-code -d "$RUNNER_TEMP/out" "$RUNNER_TEMP/base.apk" >"$RUNNER_TEMP/jadx.log" 2>&1
+          echo "JADX exit: $?"
+          set -e
+          python3 - "$RUNNER_TEMP/out" "$RUNNER_TEMP/trace" <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path(sys.argv[1]); dest=pathlib.Path(sys.argv[2])
+          rx=re.compile(r'NexTvPlusOffers|NexTvPlusRequiredException|AlreadyPremium|nextvplus_arg|live_tv_warning_premium|snack_message_premium_livetv_exceed|your_nextv_entitlement_is_already_active|live_tv_full_screen_premium',re.I)
+          files=list(root.rglob('*.java')); matches=[]
+          for p in files:
+              try: s=p.read_text(errors='ignore')
+              except Exception: continue
+              if rx.search(s): matches.append(p)
+          index=[]
+          for p in matches:
+              rel=p.relative_to(root); out=dest/rel; out.parent.mkdir(parents=True,exist_ok=True); out.write_text(p.read_text(errors='ignore')); index.append(str(rel))
+          (dest/'MATCHED_FILES.txt').write_text('\n'.join(index)+'\n')
+          rx2=re.compile(r'NextvPlusOffers|NexTvPlusOffers|nextv.?plus|premium.{0,30}(setting|account)|(?:setting|account).{0,30}premium',re.I)
+          extra=[]
+          for p in files:
+              if p in matches: continue
+              try: s=p.read_text(errors='ignore')
+              except Exception: continue
+              if rx2.search(s): extra.append(p)
+          for p in extra[:120]:
+              rel=p.relative_to(root); out=dest/'related'/rel; out.parent.mkdir(parents=True,exist_ok=True); out.write_text(p.read_text(errors='ignore'))
+          (dest/'RELATED_FILES.txt').write_text('\n'.join(str(p.relative_to(root)) for p in extra[:120])+'\n')
+          print('Matched source files:',len(matches),'related source files:',min(len(extra),120))
+          PY
+      - name: Save trace artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-plus-settings-trace
+          path: |
+            ${{ runner.temp }}/trace
+            ${{ runner.temp }}/jadx.log
+          retention-days: 14
