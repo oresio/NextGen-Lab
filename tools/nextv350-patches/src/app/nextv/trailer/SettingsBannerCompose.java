@@ -1,13 +1,11 @@
 package app.nextv.trailer;
 
 import android.content.Context;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.Typeface;
-import android.view.View;
+import android.view.Gravity;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.util.Log;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -33,8 +31,25 @@ public final class SettingsBannerCompose {
                     root.setBackgroundColor(Color.BLACK);
                     root.setFocusable(false);
                     root.setClickable(false);
-                    root.addView(new BannerArt(context), new FrameLayout.LayoutParams(
+                    ImageView artwork = new ImageView(context);
+                    artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    int imageId = context.getResources().getIdentifier(
+                            "settings_banner", "drawable", context.getPackageName());
+                    if (imageId != 0) artwork.setImageResource(imageId);
+                    root.addView(artwork, new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 132)));
+                    TextView release = new TextView(context);
+                    release.setText(RELEASE);
+                    release.setTextColor(Color.WHITE);
+                    release.setTextSize(13f);
+                    release.setTypeface(android.graphics.Typeface.create(
+                            "sans-serif-medium", android.graphics.Typeface.BOLD));
+                    release.setGravity(Gravity.CENTER);
+                    release.setShadowLayer(4f, 1f, 1f, Color.BLACK);
+                    FrameLayout.LayoutParams releaseParams = new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT, dp(context, 132),
+                            Gravity.CENTER);
+                    root.addView(release, releaseParams);
                     return root;
                 }
             });
@@ -48,58 +63,6 @@ public final class SettingsBannerCompose {
                     Integer.valueOf(0x1b6), Integer.valueOf(0));
         } catch (Throwable error) {
             Log.e(TAG, "Could not render persistent Settings banner", error);
-        }
-    }
-
-    private static final class BannerArt extends View {
-        private final Paint p = new Paint(3);
-        private final Path triangle = new Path();
-        BannerArt(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
-        @Override protected void onDraw(Canvas c) {
-            super.onDraw(c);
-            float w = getWidth(), h = getHeight();
-            c.drawColor(Color.BLACK);
-            float logoY = h * 0.43f;
-            float triX = w * 0.235f, triW = h * 0.72f, triH = h * 0.66f;
-            triangle.reset();
-            triangle.moveTo(triX, logoY - triH / 2f);
-            triangle.lineTo(triX + triW, logoY);
-            triangle.lineTo(triX, logoY + triH / 2f);
-            triangle.close();
-            p.setColor(Color.rgb(104, 35, 245)); p.setStyle(Paint.Style.FILL);
-            c.drawPath(triangle, p);
-            p.setColor(Color.rgb(65, 34, 128)); p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Math.max(2f, h * 0.035f)); c.drawPath(triangle, p);
-            p.setStyle(Paint.Style.FILL);
-            float textSize = h * 0.47f;
-            p.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-            p.setTextSize(textSize);
-            String nex = "Nex", tv = "Tv";
-            float nexWidth = p.measureText(nex);
-            float tvWidth = p.measureText(tv);
-            float gap = h * 0.025f;
-            float total = nexWidth + gap + tvWidth;
-            float x = (w - total) / 2f + h * 0.16f;
-            p.setColor(Color.WHITE);
-            c.drawText(nex, x, logoY + textSize * 0.34f, p);
-            x += nexWidth + gap;
-            p.setColor(Color.rgb(111, 34, 245));
-            c.drawText(tv, x, logoY + textSize * 0.34f, p);
-            p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            p.setTextSize(h * 0.19f);
-            String amazon = "amazon", fire = "fire tv";
-            float aw = p.measureText(amazon), fw = p.measureText(fire);
-            float labelGap = h * 0.025f;
-            float labelX = (w - aw - labelGap - fw) / 2f;
-            p.setColor(Color.rgb(28, 31, 39));
-            c.drawText(amazon, labelX, h * 0.88f, p);
-            p.setColor(Color.rgb(255, 104, 24));
-            c.drawText(fire, labelX + aw + labelGap, h * 0.88f, p);
-            p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-            p.setTextSize(h * 0.105f);
-            p.setColor(Color.WHITE);
-            p.setTextAlign(Paint.Align.CENTER);
-            c.drawText(RELEASE, w / 2f, h * 0.66f, p);
         }
     }
 
