@@ -367,10 +367,20 @@ public final class TrailerBannerView extends FrameLayout {
                     listenerType.getClassLoader(), new Class<?>[] { listenerType },
                     new java.lang.reflect.InvocationHandler() {
                         @Override public Object invoke(Object proxy, java.lang.reflect.Method method, Object[] args) {
-                            if ("onRenderedFirstFrame".equals(method.getName())) {
+                            String eventName = method.getName();
+                            if ("onRenderedFirstFrame".equals(eventName)) {
                                 main.post(new Runnable() {
                                     @Override public void run() { revealFirstFrame(token, "first rendered frame"); }
                                 });
+                            } else if (("onLoadStarted".equals(eventName)
+                                    || "onLoadCompleted".equals(eventName)
+                                    || "onLoadCanceled".equals(eventName)
+                                    || "onLoadError".equals(eventName))
+                                    && args != null && args.length >= 2) {
+                                Object loadInfo = args[1];
+                                Object mediaData = args.length > 2 ? args[2] : null;
+                                TrailerDiagnostics.log(getContext(), "LOAD_EVENT=" + eventName
+                                        + " " + describeLoadEvent(loadInfo, mediaData));
                             }
                             if (method.getDeclaringClass() == Object.class) {
                                 if ("hashCode".equals(method.getName())) return Integer.valueOf(System.identityHashCode(proxy));
@@ -390,6 +400,45 @@ public final class TrailerBannerView extends FrameLayout {
             analyticsListener = null;
             TrailerDiagnostics.error(getContext(), "First-frame callback unavailable; READY fallback retained", error);
         }
+    }
+
+    private String describeLoadEvent(Object loadInfo, Object mediaData) {
+        StringBuilder out = new StringBuilder();
+        try {
+            Class<?> type = loadInfo.getClass();
+            String[] fields = new String[] {"uri", "elapsedRealtimeMs", "loadDurationMs", "bytesLoaded", "responseHeaders"};
+            for (String name : fields) {
+                try {
+                    java.lang.reflect.Field field = type.getField(name);
+                    Object value = field.get(loadInfo);
+                    if ("responseHeaders".equals(name)) {
+                        out.append(" headers=").append(value);
+                    } else {
+                        out.append(" ").append(name).append("=").append(value);
+                    }
+                } catch (Throwable ignored) {}
+            }
+            try {
+                java.lang.reflect.Field specField = type.getField("dataSpec");
+                Object spec = specField.get(loadInfo);
+                if (spec != null) {
+                    try {
+                        Object uri = spec.getClass().getField("uri").get(spec);
+                        out.append(" dataUri=").append(uri);
+                    } catch (Throwable ignored) {}
+                    try {
+                        Object length = spec.getClass().getField("length").get(spec);
+                        out.append(" requestedLength=").append(length);
+                    } catch (Throwable ignored) {}
+                }
+            } catch (Throwable ignored) {}
+        } catch (Throwable error) {
+            out.append(" loadInfoReadError=").append(error.getClass().getSimpleName());
+        }
+        if (mediaData != null) {
+            out.append(" mediaData=").append(String.valueOf(mediaData));
+        }
+        return out.toString();
     }
 
     private void installPlayerDiagnosticsListener(final int token) {
