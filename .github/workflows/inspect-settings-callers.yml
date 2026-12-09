@@ -1,0 +1,42 @@
+name: Inspect shared SettingsPage callers
+
+on:
+  push:
+    branches:
+      - feature/settings-banner-persistent-image
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract shared settings shell and callers
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/nextv.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv.apk" -o "$RUNNER_TEMP/decoded" >/dev/null
+          mkdir -p "$RUNNER_TEMP/out"
+          find "$RUNNER_TEMP/decoded/smali"* -type f -name '*.smali' -print0 | xargs -0 grep -lE 'Lfc/e;->e\(' > "$RUNNER_TEMP/out/basic-settings-callers.txt" || true
+          cp "$RUNNER_TEMP/decoded/smali/cc/c.smali" "$RUNNER_TEMP/out/cc-c.smali"
+          cp "$RUNNER_TEMP/decoded/smali/cc/a\$a.smali" "$RUNNER_TEMP/out/cc-a-lambda.smali"
+          cp "$RUNNER_TEMP/decoded/smali/fc/e.smali" "$RUNNER_TEMP/out/fc-e-shell.smali"
+          cp "$RUNNER_TEMP/decoded/smali/fc/p.smali" "$RUNNER_TEMP/out/fc-p-list.smali"
+          while read f; do
+            [ -f "$f" ] || continue
+            b=$(basename "$f")
+            cp "$f" "$RUNNER_TEMP/out/caller-$b"
+          done < "$RUNNER_TEMP/out/basic-settings-callers.txt"
+          cd "$RUNNER_TEMP"
+          zip -qr settings-shell-callers.zip out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settings-shell-callers
+          path: ${{ runner.temp }}/settings-shell-callers.zip
+          retention-days: 7
