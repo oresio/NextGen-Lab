@@ -234,10 +234,18 @@ public final class TrailerCompose {
                 validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
             }
             if (!validVodModel) {
-                // A background/playlist identifier alone is not a VOD item.
-                // Do not leave a poster banner visible on EPG or Live TV.
-                stopActiveView("no valid movie/series selection");
-                TrailerDiagnostics.log(null, "Hero banner suppressed: no valid movie/series model");
+                // On the VOD hero screen the scaffold can briefly publish an
+                // unresolved identifier (-1/None) between two real selections.
+                // Keep the current AndroidView and poster mounted during that
+                // gap. A valid next model cancels the pending stop in
+                // setContentModel(); a genuinely empty selection expires it.
+                TrailerBannerView current = activeView();
+                if (current != null) {
+                    current.deferStopForInvalidSelection("no valid movie/series selection");
+                    TrailerDiagnostics.log(null, "Unresolved VOD selection; retaining current hero while awaiting next model");
+                } else {
+                    TrailerDiagnostics.log(null, "Unresolved VOD selection; no active hero view to retain");
+                }
                 return;
             }
 
