@@ -9,6 +9,7 @@ on:
       - test/trailer-09-textureview-poster
       - fix/trailer-selection-after-end-gradient-31
       - fix/test39-trailer-end-selection
+      - tweak/hero-gradient-logo-synopsis
   workflow_dispatch:
 
 permissions:
