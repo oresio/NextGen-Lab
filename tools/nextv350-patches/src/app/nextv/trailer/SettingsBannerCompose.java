@@ -1,24 +1,19 @@
 package app.nextv.trailer;
 
 import android.content.Context;
-import android.graphics.Color;
-import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.TextView;
 import android.util.Log;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-/** Fixed left-column NexTv / Fire TV Settings artwork. */
+/** Draws the fixed NexTv artwork inside the existing RootPage left-column slot. */
 public final class SettingsBannerCompose {
     private static final String TAG = "NexTvSettingsBanner";
-    private static final String RELEASE = "3.5.0-rev9-tv-boxes";
     private SettingsBannerCompose() {}
 
-    /** Called from the shared BasicSettingsPage left-pane content slot on every settings route. */
     public static void render(Object composer) {
         if (composer == null) return;
         try {
@@ -38,33 +33,14 @@ public final class SettingsBannerCompose {
                 @Override public Object run(Object[] args) {
                     Context context = (Context) args[0];
                     FrameLayout root = new FrameLayout(context);
-                    root.setBackgroundColor(Color.BLACK);
-                    root.setFocusable(false);
-                    root.setClickable(false);
-                    root.setLayoutParams(new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT));
-
                     ImageView artwork = new ImageView(context);
-                    artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     int imageId = context.getResources().getIdentifier(
                             "settings_banner", "drawable", context.getPackageName());
                     if (imageId != 0) artwork.setImageResource(imageId);
                     root.addView(artwork, new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT));
-
-                    TextView release = new TextView(context);
-                    release.setText(RELEASE);
-                    release.setTextColor(Color.WHITE);
-                    release.setTextSize(13f);
-                    release.setTypeface(android.graphics.Typeface.create(
-                            "sans-serif-medium", android.graphics.Typeface.BOLD));
-                    release.setGravity(Gravity.CENTER);
-                    release.setShadowLayer(4f, 1f, 1f, Color.BLACK);
-                    root.addView(release, new FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
                     return root;
                 }
             });
