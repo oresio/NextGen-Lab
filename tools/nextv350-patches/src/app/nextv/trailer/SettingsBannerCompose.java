@@ -4,14 +4,12 @@ import android.content.Context;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.util.Log;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
-/** Draws the fixed NexTv artwork inside the existing RootPage left-column slot. */
+/** Draws the supplied NexTv artwork inside the existing RootPage left-column slot. */
 public final class SettingsBannerCompose {
-    private static final String TAG = "NexTvSettingsBanner";
     private SettingsBannerCompose() {}
 
     public static void render(Object composer) {
@@ -34,7 +32,9 @@ public final class SettingsBannerCompose {
                     Context context = (Context) args[0];
                     FrameLayout root = new FrameLayout(context);
                     ImageView artwork = new ImageView(context);
-                    artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    // Preserve the complete 16:9 artwork; its own black background
+                    // blends into the existing fixed Settings column.
+                    artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
                     int imageId = context.getResources().getIdentifier(
                             "settings_banner", "drawable", context.getPackageName());
                     if (imageId != 0) artwork.setImageResource(imageId);
@@ -51,8 +51,8 @@ public final class SettingsBannerCompose {
                     composerClass, int.class, int.class);
             render.invoke(null, factory, modifier, updater, composer,
                     Integer.valueOf(0x1b6), Integer.valueOf(0));
-        } catch (Throwable error) {
-            Log.e(TAG, "Could not render fixed Settings left banner", error);
+        } catch (Throwable ignored) {
+            // No debug file or Logcat output from this UI component.
         }
     }
 
