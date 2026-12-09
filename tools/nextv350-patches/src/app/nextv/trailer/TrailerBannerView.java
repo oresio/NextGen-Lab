@@ -307,7 +307,7 @@ public final class TrailerBannerView extends FrameLayout {
             // the video in the same composition layer as the poster and Compose UI.
             attachVideoTextureView();
             installFirstFrameListener(token);
-            installPlayerDiagnosticsListener();
+            installPlayerDiagnosticsListener(token);
             TrailerDiagnostics.log(getContext(), "Media3 ExoPlayer initialized; runtime diagnostics listeners installed");
             schedulePlaybackPoll(token);
         } catch (Throwable error) {
@@ -386,7 +386,7 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
-    private void installPlayerDiagnosticsListener() {
+    private void installPlayerDiagnosticsListener(final int token) {
         try {
             final Class<?> listenerType = Class.forName("androidx.media3.common.Player$Listener");
             Object listener = java.lang.reflect.Proxy.newProxyInstance(
@@ -402,7 +402,19 @@ public final class TrailerBannerView extends FrameLayout {
                             } else if ("onIsPlayingChanged".equals(name) && args != null && args.length > 0) {
                                 TrailerDiagnostics.log(getContext(), "IS_PLAYING=" + String.valueOf(args[0]));
                             } else if ("onPlaybackStateChanged".equals(name) && args != null && args.length > 0) {
-                                TrailerDiagnostics.log(getContext(), "PLAYBACK_STATE=" + String.valueOf(args[0]));
+                                final int playbackState = ((Number) args[0]).intValue();
+                                TrailerDiagnostics.log(getContext(), "PLAYBACK_STATE=" + playbackState);
+                                if (playbackState == 4) { // Player.STATE_ENDED
+                                    // Restore the poster as soon as Media3 reports completion.
+                                    // Keep the 250ms poll as a compatibility fallback.
+                                    main.post(new Runnable() {
+                                        @Override public void run() {
+                                            if (!released && token == generation && player != null) {
+                                                finishTrailer();
+                                            }
+                                        }
+                                    });
+                                }
                             } else if ("onTracksChanged".equals(name)) {
                                 TrailerDiagnostics.log(getContext(), "TRACKS_CHANGED");
                             } else if ("onRenderedFirstFrame".equals(name)) {
