@@ -242,41 +242,40 @@ public final class NexTv_trailer_extractor {
     }
 
     /**
-     * Adaptive video is downloaded independently from AAC on this device.
-     * The diagnostic run showed the 720p track starving after ~13 seconds
-     * (only 94ms remained buffered). Prefer a <=480p H.264 track at or below
-     * 900kbps; if YouTube offers no candidate under that bitrate, choose the
-     * lowest-bitrate <=480p candidate. Fall back to the previous selector only
-     * when no lower-resolution adaptive track exists.
+     * Adaptive video is downloaded independently from AAC. Preserve 720p
+     * where possible, but avoid the highest-bitrate 720p variants that can
+     * starve the small rolling buffer on Fire OS 8. Prefer <=2Mbps at 720p;
+     * if unavailable, choose the lowest-bitrate <=720p candidate. Only fall
+     * back to 480p when YouTube exposes no usable 720p-or-lower candidate.
      */
     private static Format chooseAdaptiveVideo(List<Format> formats, int maxHeight) {
         if (formats.isEmpty()) return null;
-        final int safeHeight = Math.min(maxHeight, 480);
-        final int safeBitrate = 900000;
-        Format bestSafe = null;
-        Format lowestWithinHeight = null;
+        final int preferredHeight = Math.min(maxHeight, 720);
+        final int preferredBitrate = 2000000;
+        Format bestPreferred = null;
+        Format lowest720 = null;
         for (Format candidate : formats) {
-            if (candidate.height <= 0 || candidate.height > safeHeight) continue;
+            if (candidate.height <= 0 || candidate.height > preferredHeight) continue;
             if (candidate.fps > 30) continue;
-            if (lowestWithinHeight == null || candidate.bitrate < lowestWithinHeight.bitrate
-                    || (candidate.bitrate == lowestWithinHeight.bitrate
-                    && candidate.height > lowestWithinHeight.height)) {
-                lowestWithinHeight = candidate;
+            if (lowest720 == null || candidate.bitrate < lowest720.bitrate
+                    || (candidate.bitrate == lowest720.bitrate
+                    && candidate.height > lowest720.height)) {
+                lowest720 = candidate;
             }
-            if (candidate.bitrate > safeBitrate) continue;
-            if (bestSafe == null || candidate.height > bestSafe.height
-                    || (candidate.height == bestSafe.height && candidate.bitrate > bestSafe.bitrate)) {
-                bestSafe = candidate;
+            if (candidate.height > 720 || candidate.bitrate > preferredBitrate) continue;
+            if (bestPreferred == null || candidate.height > bestPreferred.height
+                    || (candidate.height == bestPreferred.height && candidate.bitrate > bestPreferred.bitrate)) {
+                bestPreferred = candidate;
             }
         }
-        Format selected = bestSafe != null ? bestSafe : lowestWithinHeight;
+        Format selected = bestPreferred != null ? bestPreferred : lowest720;
         if (selected == null) {
-            Log.w(TAG, "no adaptive video at or below 480p; retaining legacy selector");
+            Log.w(TAG, "no adaptive video at or below 720p; retaining legacy selector");
             return choose(formats, maxHeight);
         }
         Log.i(TAG, "ADAPTIVE_BANDWIDTH_POLICY selectedItag=" + selected.itag
                 + " height=" + selected.height + " fps=" + selected.fps
-                + " bitrate=" + selected.bitrate + " safeCeiling=" + safeBitrate);
+                + " bitrate=" + selected.bitrate + " preferredCeiling=" + preferredBitrate);
         return selected;
     }
 
