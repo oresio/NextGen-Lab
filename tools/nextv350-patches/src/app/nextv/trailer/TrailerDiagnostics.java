@@ -16,12 +16,19 @@ import java.io.StringWriter;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class TrailerDiagnostics {
     private static volatile boolean installed;
     private static File logFile;
     private static Context appContext;
     private static final Object LOCK = new Object();
+    // Never perform file or MediaStore I/O on the UI/Compose thread. This
+    // diagnostic bridge is called during recomposition, so synchronous writes
+    // here can make navigation and detail screens visibly stall.
+    private static final ExecutorService LOG_EXECUTOR =
+            Executors.newSingleThreadExecutor();
     private static final String PREFS = "nextv_trailer_diagnostics";
     private static final String PUBLIC_URI = "public_log_uri";
     private static final String LOG_NAME = "NexTv_trailer_debug.log";
@@ -134,18 +141,28 @@ public final class TrailerDiagnostics {
             error.printStackTrace(new PrintWriter(sw));
             line.append(sw.toString()).append('\n');
         }
-        String entry = line.toString();
-        synchronized (LOCK) {
-            File file = logFile;
-            if (file != null) {
-                try (FileOutputStream out = new FileOutputStream(file, true)) {
-                    out.write(entry.getBytes("UTF-8"));
-                    out.flush();
-                } catch (Exception ignored) {
-                    Log.e("NexTvTrailer", "Could not write private diagnostic log", ignored);
+        final String entry = line.toString();
+        // Keep Logcat immediate for crash/debug visibility, but move all disk
+        // and MediaStore operations off the caller thread.
+        try {
+            LOG_EXECUTOR.execute(new Runnable() {
+                @Override public void run() {
+                    synchronized (LOCK) {
+                        File file = logFile;
+                        if (file != null) {
+                            try (FileOutputStream out = new FileOutputStream(file, true)) {
+                                out.write(entry.getBytes("UTF-8"));
+                                out.flush();
+                            } catch (Exception ignored) {
+                                Log.e("NexTvTrailer", "Could not write private diagnostic log", ignored);
+                            }
+                        }
+                        writePublic(entry);
+                    }
                 }
-            }
-            writePublic(entry);
+            });
+        } catch (Throwable rejected) {
+            Log.e("NexTvTrailer", "Diagnostic queue unavailable; entry retained in Logcat", rejected);
         }
     }
 }
