@@ -1,0 +1,73 @@
+name: NexTv account flow deep trace
+on:
+  push:
+    branches:
+      - fix/trailer-extractor-smoothness
+    paths:
+      - .github/workflows/nextv-account-flow-deep-trace.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download NexTv 3.5.0 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/base.apk"
+          unzip -t "$RUNNER_TEMP/base.apk" >/dev/null
+      - name: Decompile and collect account-related call graph
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip" -o "$RUNNER_TEMP/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/jadx" "$RUNNER_TEMP/out" "$RUNNER_TEMP/trace"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          set +e
+          "$RUNNER_TEMP/jadx/bin/jadx" --deobf --threads-count 2 --show-bad-code -d "$RUNNER_TEMP/out" "$RUNNER_TEMP/base.apk" >"$RUNNER_TEMP/jadx.log" 2>&1
+          echo "JADX exit: $?"
+          set -e
+          python3 - "$RUNNER_TEMP/out" "$RUNNER_TEMP/trace" <<'PY'
+          import pathlib,re,sys
+          root=pathlib.Path(sys.argv[1]); dest=pathlib.Path(sys.argv[2])
+          files=list(root.rglob('*.java'))
+          groups={
+            'firebase_app_callsites':re.compile(r'FirebaseAuth|FirebaseUser|FirebaseAuthException|getCurrentUser|getIdToken|signInWith|signOut\('),
+            'account_and_routes':re.compile(r'MyAccount|NexTvPlusOffers|my_nextv_account|sign_in_with_credentials|your_nextv_entitlement_is_already_active'),
+            'entitlement_and_guards':re.compile(r'AlreadyPremium|NexTvPlusRequiredException|ENTITLEMENTS_KEY|product_entitlement_mapping|entitlement|isPremium|is_premium|premium'),
+            'storage_and_network':re.compile(r'SharedPreferences|EncryptedSharedPreferences|DataStore|Retrofit|OkHttp|HttpUrl|https?://|Authorization|Bearer'),
+          }
+          selected=set()
+          for name,rx in groups.items():
+            hits=[]
+            for p in files:
+              try: s=p.read_text(errors='ignore')
+              except Exception: continue
+              if rx.search(s):
+                hits.append(p); selected.add(p)
+            out=[]
+            for p in hits:
+              s=p.read_text(errors='ignore').splitlines()
+              out.append('### '+str(p.relative_to(root)))
+              for i,line in enumerate(s):
+                if rx.search(line):
+                  lo=max(0,i-18); hi=min(len(s),i+30)
+                  out.append(f'--- lines {lo+1}-{hi} ---')
+                  out.extend(f'{n+1}: {s[n][:700]}' for n in range(lo,hi))
+            (dest/(name+'.txt')).write_text('\n'.join(out)+'\n')
+            print(name, 'files:',len(hits),'report lines:',len(out))
+          # Preserve the exact full decompiled classes for manual call-graph inspection.
+          for p in selected:
+            rel=p.relative_to(root); target=dest/'classes'/rel
+            target.parent.mkdir(parents=True,exist_ok=True)
+            target.write_text(p.read_text(errors='ignore'))
+          (dest/'CLASS_INDEX.txt').write_text('\n'.join(str(p.relative_to(root)) for p in sorted(selected))+'\n')
+          PY
+      - name: Upload deep trace
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv-account-flow-deep-trace
+          path: ${{ runner.temp }}/trace
+          retention-days: 14
