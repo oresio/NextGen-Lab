@@ -27,6 +27,8 @@ jobs:
           "$RUNNER_TEMP/jadx/bin/jadx" --no-res -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/nextv.apk" >/dev/null 2>&1 || true
           mkdir -p "$RUNNER_TEMP/selected"
           cp -a "$RUNNER_TEMP/jadx-out/sources/cc" "$RUNNER_TEMP/selected/" 2>/dev/null || true
+          cp -a "$RUNNER_TEMP/jadx-out/sources/fc" "$RUNNER_TEMP/selected/" 2>/dev/null || true
+          cp -a "$RUNNER_TEMP/jadx-out/sources/hc" "$RUNNER_TEMP/selected/" 2>/dev/null || true
           find "$RUNNER_TEMP/jadx-out/sources" -type f \( -path '*/scenes/settings/*' -o -path '*/settings/*' \) -print0 | while IFS= read -r -d '' f; do
             rel="${f#"$RUNNER_TEMP/jadx-out/sources/"}"
             mkdir -p "$RUNNER_TEMP/selected/$(dirname "$rel")"
