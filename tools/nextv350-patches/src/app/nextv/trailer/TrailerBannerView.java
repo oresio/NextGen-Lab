@@ -297,19 +297,12 @@ public final class TrailerBannerView extends FrameLayout {
                     TrailerDiagnostics.log(TrailerBannerView.this.getContext(), "Media3 image renderer disabled; trailer playback uses video/audio only");
                 }
             };
-            // YouTube progressive MP4 can deliver the first few seconds more slowly
-            // than the sustained rate. Do not start the hero trailer on a 1.5s
-            // cushion: prebuffer 6s before first playback and 8s after any stall.
-            // Keep a 30s target buffer (up to 60s) to ride through short CDN jitter.
-            DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(30000, 60000, 6000, 8000)
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build();
-            player = new ExoPlayer.Builder(getContext(), renderersFactory)
-                    .setLoadControl(loadControl)
-                    .build();
+            // Use Media3 1.6.1 DefaultLoadControl defaults.
+            // Custom long startup/rebuffer thresholds previously increased
+            // recovery time after stalls and made trailer playback less fluid.
+            player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
             TrailerDiagnostics.log(getContext(),
-                    "ExoPlayer buffer configured: min=30s max=60s start=6s rebuffer=8s; time prioritized");
+                    "ExoPlayer using Media3 1.6.1 default LoadControl buffer configuration");
             // Keep trailer audio at half volume (50%) without changing device volume.
             applyTrailerVolume(0.5f);
             // Restore the established trailer zoom factor (1.4x) to crop out
