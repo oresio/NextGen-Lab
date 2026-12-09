@@ -90,7 +90,9 @@ public final class NexTv_trailer_extractor {
                 if (streaming == null) continue;
                 collect(streaming.optJSONArray("formats"), true, maxHeight, h264Only, muxed, video, audio);
                 collect(streaming.optJSONArray("adaptiveFormats"), false, maxHeight, h264Only, muxed, video, audio);
-                if (!muxed.isEmpty() || (!video.isEmpty() && !audio.isEmpty())) break;
+                // Keep candidates from both compatible clients. The first client
+                // can expose a low-bitrate muxed stream while the next exposes
+                // a better H.264 track within the same 720p ceiling.
             } catch (Exception e) {
                 lastStatus = e.getClass().getSimpleName() + ": " + e.getMessage();
                 Log.w(TAG, "client=" + client.name + " extraction failed: " + lastStatus);
@@ -98,17 +100,28 @@ public final class NexTv_trailer_extractor {
         }
 
         Format bestMuxed = choose(muxed, maxHeight);
-        if (bestMuxed != null) {
+        Format bestVideo = choose(video, maxHeight);
+        Format bestAudio = chooseAudio(audio);
+
+        // Prefer a single progressive request when muxed quality is equivalent.
+        // Switch to adaptive video + AAC only for a measurable quality gain.
+        boolean useMuxed = bestMuxed != null;
+        if (bestMuxed != null && bestVideo != null && bestAudio != null) {
+            boolean adaptiveIsBetter = bestVideo.height > bestMuxed.height
+                    || (bestVideo.height == bestMuxed.height
+                    && bestVideo.bitrate > bestMuxed.bitrate * 1.15d);
+            useMuxed = !adaptiveIsBetter;
+        } else if (bestMuxed == null && bestVideo != null && bestAudio != null) {
+            useMuxed = false;
+        }
+
+        if (useMuxed) {
             Log.i(TAG, "selected muxed MP4/H264 height=" + bestMuxed.height
                     + " bitrate=" + bestMuxed.bitrate + " mime=" + bestMuxed.mime);
             return new TrailerPlaybackSourceV2(bestMuxed.url, null, bestMuxed.mime,
                     null, bestMuxed.height, false);
         }
-        // Do not return HLS here: the retained NexTv base APK contains an older
-        // media3-exoplayer-hls implementation which is binary-incompatible with
-        // the injected Media3 1.6.1 runtime. Prefer progressive muxed/AAC tracks.
-        Format bestVideo = choose(video, maxHeight);
-        Format bestAudio = chooseAudio(audio);
+        // Do not return HLS: the retained base APK has an incompatible HLS runtime.
         if (bestVideo != null && bestAudio != null) {
             Log.i(TAG, "selected separate MP4 tracks videoHeight=" + bestVideo.height
                     + " videoBitrate=" + bestVideo.bitrate + " videoMime=" + bestVideo.mime
@@ -181,17 +194,13 @@ public final class NexTv_trailer_extractor {
     private static Format choose(List<Format> formats, int maxHeight) {
         if (formats.isEmpty()) return null;
         Format best = null;
-        long bestScore = Long.MIN_VALUE;
         for (Format candidate : formats) {
-            // Prefer the highest resolution at or below the cap. Only if none
-            // exists, choose the smallest resolution above the cap.
-            long heightScore = candidate.height <= maxHeight
-                    ? 100000L + candidate.height
-                    : 10000L - candidate.height;
-            long score = heightScore * 100000L + Math.min(candidate.bitrate, 99999);
-            if (best == null || score > bestScore) {
+            // Enforce the 720p ceiling strictly. Compare the full bitrate:
+            // clamping at 99,999 made HD candidates indistinguishable.
+            if (candidate.height <= 0 || candidate.height > maxHeight) continue;
+            if (best == null || candidate.height > best.height
+                    || (candidate.height == best.height && candidate.bitrate > best.bitrate)) {
                 best = candidate;
-                bestScore = score;
             }
         }
         return best;
@@ -199,12 +208,11 @@ public final class NexTv_trailer_extractor {
 
     private static Format chooseAudio(List<Format> formats) {
         if (formats.isEmpty()) return null;
-        Collections.sort(formats, new Comparator<Format>() {
-            @Override public int compare(Format a, Format b) {
-                return Integer.compare(a.bitrate, b.bitrate);
-            }
-        });
-        return formats.get(formats.size() - 1);
+        Format best = null;
+        for (Format candidate : formats) {
+            if (best == null || candidate.bitrate > best.bitrate) best = candidate;
+        }
+        return best;
     }
 
     private static String request(String address, String payload, String userAgent,
