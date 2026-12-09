@@ -11,6 +11,7 @@ on:
       - fix/test39-trailer-end-selection
       - tweak/hero-gradient-logo-synopsis
       - feature/settings-banner-persistent-image
+      - fix/trailer-extractor-smoothness
   workflow_dispatch:
 
 permissions:
