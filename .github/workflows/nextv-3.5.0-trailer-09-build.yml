@@ -64,6 +64,26 @@ jobs:
           set -euo pipefail
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/trailer03-decoded"
+          python3 - "$RUNNER_TEMP/trailer03-decoded" <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          targets = [
+              list(root.glob("smali*/fc/f$a.smali")),
+              list(root.glob("smali*/cc/C3804a$C0942a.smali")),
+          ]
+          for group in targets:
+              if not group:
+                  raise SystemExit("Required Settings banner lambda not found in decoded APK")
+              path = group[0]
+              text = path.read_text(encoding="utf-8")
+              pattern = re.compile(r"(\\.method public final a\\(LF/h;Lh0/l;I\\)V\\n).*?(\\.end method)", re.S)
+              replacement = r"\\1    .locals 0\\n\\n    invoke-static {p2}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V\\n\\n    return-void\\n\\2"
+              patched, count = pattern.subn(replacement, text, count=1)
+              if count != 1:
+                  raise SystemExit("Could not patch Settings banner lambda: " + str(path))
+              path.write_text(patched, encoding="utf-8")
+              print("Patched persistent Settings banner slot:", path.relative_to(root))
+          PY
           python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/trailer03-decoded"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer03-decoded" -o "$RUNNER_TEMP/base-overlay-unsigned.apk"
           unzip -t "$RUNNER_TEMP/base-overlay-unsigned.apk" >/dev/null
@@ -247,7 +267,7 @@ jobs:
               "Lapp/nextv/trailer/TrailerSelectionRegistry;",
               "Lapp/nextv/trailer/TrailerPlaybackSourceV2;",
               "Lapp/nextv/trailer/TmdbTrailerResolver;",
-              "Lapp/nextv/trailer/TrailerDiagnostics;"
+              "Lapp/nextv/trailer/TrailerDiagnostics;",\n              "Lapp/nextv/trailer/SettingsBannerCompose;"
           }
           if not required.issubset(generated): raise SystemExit("Missing DEX classes: " + repr(sorted(required-generated)))
           forbidden = ("org/schabi/newpipe", "org/mozilla/javascript", "com/grack/nanojson", "SidstugaCompatibleExtractor", "YouTubeTrailerExtractor", "NewPipeTrailerExtractor")
