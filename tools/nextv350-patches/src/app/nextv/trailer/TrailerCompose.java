@@ -234,14 +234,13 @@ public final class TrailerCompose {
                 validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
             }
             if (!validVodModel) {
-                // Keep the currently mounted hero only during the short Compose
-                // focus-transition gap. Never feed the previous model back into
-                // setContentModel(): a stale fallback can pin the old title.
-                TrailerBannerView current = activeView();
-                if (current != null) {
-                    current.deferStopForInvalidSelection("unresolved VOD hero identifier");
-                }
-                TrailerDiagnostics.log(null, "Unresolved VOD identifier; applying 180ms transition debounce without restoring previous model");
+                // The VOD scaffold can emit a transient null/-1/unknown identifier
+                // between the completed trailer and the next selected card.
+                // Keep the existing AndroidView and its restored poster mounted;
+                // do not stop/detach it and do not feed the previous model back
+                // into setContentModel(). A real screen change is handled by the
+                // !allowed branch above; the next valid VOD model updates this view.
+                TrailerDiagnostics.log(null, "Unresolved VOD identifier; preserving current hero poster until next valid VOD selection");
                 return;
             }
 
