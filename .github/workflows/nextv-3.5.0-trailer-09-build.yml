@@ -66,31 +66,25 @@ jobs:
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/trailer03-decoded"
           python3 - "$RUNNER_TEMP/trailer03-decoded" <<'PY'
-          import pathlib, re, sys
+          import pathlib, sys
           root = pathlib.Path(sys.argv[1])
           candidates = list(root.glob("smali*/fc/e.smali"))
           if not candidates:
-              raise SystemExit("Shared Settings scaffold fc/e.smali not found")
+              raise SystemExit("Shared BasicSettingsPage scaffold fc/e.smali not found")
           path = candidates[0]
           text = path.read_text(encoding="utf-8")
-          method = re.compile(r"(\.method public static final e\([^\n]*Lh0/l;II\)V\n.*?\.locals \d+\n)", re.S)
-          match = method.search(text)
-          if not match:
-              raise SystemExit("Shared Settings scaffold composable method not found")
-          body_start = match.end()
-          rest = text[body_start:]
-          composer = re.search(r"move-result-object v1\n", rest)
-          if not composer:
-              raise SystemExit("Could not locate active Compose composer in Settings scaffold")
-          insert_at = body_start + composer.end()
-          text = text[:insert_at] + "\n    invoke-static {v1}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V\n" + text[insert_at:]
+          old = "invoke-interface {v5, v0, v1, v2}, Lkotlin/jvm/functions/Function3;->invoke(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
+          new = "invoke-static {v1}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V"
+          count = text.count(old)
+          if count != 1:
+              raise SystemExit(f"Expected exactly one left-pane content slot, found {count}")
+          text = text.replace(old, new, 1)
           path.write_text(text, encoding="utf-8")
-          print("Inserted persistent Settings banner into shared scaffold:", path.relative_to(root))
+          print("Installed fixed banner in the shared Settings left-pane slot:", path.relative_to(root))
           PY
           mkdir -p "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi"
-          base64 -d tools/nextv350-patches/assets/settings_banner.jpg.b64 > "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi/settings_banner.jpg"
-          # The source APK is already TRAILER 09 with the native hero installed.
-          # Do not reapply the Coil-to-native hero patch on top of itself.
+          base64 -d tools/nextv350-patches/assets/settings_banner.jpg.b64 > "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi/settings_banner.webp"
+          file "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi/settings_banner.webp" | grep -q 'Web/P image'
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer03-decoded" -o "$RUNNER_TEMP/base-overlay-unsigned.apk"
           unzip -t "$RUNNER_TEMP/base-overlay-unsigned.apk" >/dev/null
           mv "$RUNNER_TEMP/base-overlay-unsigned.apk" "$RUNNER_TEMP/base.apk"
@@ -326,21 +320,6 @@ jobs:
             ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09.apk
             ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09.apk.sha256
           retention-days: 30
-
-      - name: Publish TRAILER 09 release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="nextv-3.5.0-trailer-09"
-          title="NexTv 3.5.0 TRAILER 09 - TextureView + poster reveal + Media3 1.6.1"
-          notes="Base binária exata da TRAILER 03. Poster e vídeo partilham o mesmo contentor Android nativo; o poster é ocultado apenas após o primeiro frame do ExoPlayer. Runtime NexTv_trailer_extractor próprio. Media3 1.6.1 mantido. APK assinada com o mesmo certificado da base."
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk.sha256" --clobber
-            gh release edit "$tag" --title "$title" --notes "$notes"
-          else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk.sha256" --title "$title" --notes "$notes"
-          fi
 
 # Rebuild after TextureView concrete-implementation compatibility fix.
 
