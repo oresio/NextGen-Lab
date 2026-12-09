@@ -26,7 +26,12 @@ jobs:
           unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
           chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
           "$RUNNER_TEMP/jadx/bin/jadx" --version
-          "$RUNNER_TEMP/jadx/bin/jadx" --threads-count 2 --show-bad-code -d "$RUNNER_TEMP/out" "$RUNNER_TEMP/base.apk"
+          set +e
+          "$RUNNER_TEMP/jadx/bin/jadx" --threads-count 2 --show-bad-code -d "$RUNNER_TEMP/out" "$RUNNER_TEMP/base.apk" 2>&1 | tee "$RUNNER_TEMP/jadx.log"
+          jadx_status=${PIPESTATUS[0]}
+          set -e
+          echo "JADX exit: $jadx_status (partial decompilation is retained for analysis)"
+          test -d "$RUNNER_TEMP/out/sources" || test -d "$RUNNER_TEMP/out"
       - name: Extract exact access-control callsites
         run: |
           set -euo pipefail
