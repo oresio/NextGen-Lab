@@ -86,6 +86,8 @@ jobs:
           path.write_text(text, encoding="utf-8")
           print("Inserted persistent Settings banner into shared scaffold:", path.relative_to(root))
           PY
+          mkdir -p "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi"
+          base64 -d tools/nextv350-patches/assets/settings_banner.jpg.b64 > "$RUNNER_TEMP/trailer03-decoded/res/drawable-nodpi/settings_banner.jpg"
           python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/trailer03-decoded"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer03-decoded" -o "$RUNNER_TEMP/base-overlay-unsigned.apk"
           unzip -t "$RUNNER_TEMP/base-overlay-unsigned.apk" >/dev/null
@@ -269,7 +271,8 @@ jobs:
               "Lapp/nextv/trailer/TrailerSelectionRegistry;",
               "Lapp/nextv/trailer/TrailerPlaybackSourceV2;",
               "Lapp/nextv/trailer/TmdbTrailerResolver;",
-              "Lapp/nextv/trailer/TrailerDiagnostics;",\n              "Lapp/nextv/trailer/SettingsBannerCompose;"
+              "Lapp/nextv/trailer/TrailerDiagnostics;",
+              "Lapp/nextv/trailer/SettingsBannerCompose;"
           }
           if not required.issubset(generated): raise SystemExit("Missing DEX classes: " + repr(sorted(required-generated)))
           forbidden = ("org/schabi/newpipe", "org/mozilla/javascript", "com/grack/nanojson", "SidstugaCompatibleExtractor", "YouTubeTrailerExtractor", "NewPipeTrailerExtractor")
