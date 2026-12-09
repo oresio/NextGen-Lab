@@ -67,22 +67,24 @@ jobs:
           python3 - "$RUNNER_TEMP/trailer03-decoded" <<'PY'
           import pathlib, re, sys
           root = pathlib.Path(sys.argv[1])
-          targets = [
-              list(root.glob("smali*/fc/f$a.smali")),
-              list(root.glob("smali*/cc/C3804a$C0942a.smali")),
-          ]
-          for group in targets:
-              if not group:
-                  raise SystemExit("Required Settings banner lambda not found in decoded APK")
-              path = group[0]
-              text = path.read_text(encoding="utf-8")
-              pattern = re.compile(r"(\.method public final a\(LF/h;Lh0/l;I\)V\n).*?(\.end method)", re.S)
-              replacement = r"\1    .locals 0\n\n    invoke-static {p2}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V\n\n    return-void\n\2"
-              patched, count = pattern.subn(replacement, text, count=1)
-              if count != 1:
-                  raise SystemExit("Could not patch Settings banner lambda: " + str(path))
-              path.write_text(patched, encoding="utf-8")
-              print("Patched persistent Settings banner slot:", path.relative_to(root))
+          candidates = list(root.glob("smali*/fc/e.smali"))
+          if not candidates:
+              raise SystemExit("Shared Settings scaffold fc/e.smali not found")
+          path = candidates[0]
+          text = path.read_text(encoding="utf-8")
+          method = re.compile(r"(\.method public static final e\([^\n]*Lh0/l;II\)V\n.*?\.locals \d+\n)", re.S)
+          match = method.search(text)
+          if not match:
+              raise SystemExit("Shared Settings scaffold composable method not found")
+          body_start = match.end()
+          rest = text[body_start:]
+          composer = re.search(r"move-result-object v1\n", rest)
+          if not composer:
+              raise SystemExit("Could not locate active Compose composer in Settings scaffold")
+          insert_at = body_start + composer.end()
+          text = text[:insert_at] + "\n    invoke-static {v1}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V\n" + text[insert_at:]
+          path.write_text(text, encoding="utf-8")
+          print("Inserted persistent Settings banner into shared scaffold:", path.relative_to(root))
           PY
           python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/trailer03-decoded"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer03-decoded" -o "$RUNNER_TEMP/base-overlay-unsigned.apk"
