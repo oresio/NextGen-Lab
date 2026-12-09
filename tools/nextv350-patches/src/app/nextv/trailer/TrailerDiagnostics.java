@@ -1,5 +1,6 @@
 package app.nextv.trailer;
 
+import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -31,7 +32,7 @@ public final class TrailerDiagnostics {
 
     public static void install(Context context) {
         initialize(context);
-        log(context, "DIAGNOSTICS_ACTIVE file=" + (logFile == null ? "UNAVAILABLE" : logFile.getAbsolutePath()));
+        log(context, "DIAGNOSTICS_ACTIVE file=" + (logUri == null ? "UNAVAILABLE" : "Documents/NexTv/NexTvTrailerDiag.log"));
     }
 
     public static void installFromRuntime() {
@@ -75,7 +76,7 @@ public final class TrailerDiagnostics {
                         try (OutputStream out = resolver.openOutputStream(logUri, "w")) {
                             if (out == null) throw new IllegalStateException("MediaStore returned no output stream");
                             out.write(("NexTv trailer diagnostics started "
-                                    + new Date().toString() + "\\n").getBytes(StandardCharsets.UTF_8));
+                                    + new Date().toString() + "\n").getBytes(StandardCharsets.UTF_8));
                             out.flush();
                         }
                         ContentValues ready = new ContentValues();
@@ -115,7 +116,7 @@ public final class TrailerDiagnostics {
             Log.e(TAG, "Public diagnostic file unavailable; event remains in Logcat");
             return;
         }
-        final String record = line + "\\n";
+        final String record = line + "\n";
         try {
             FILE_WRITER.execute(new Runnable() {
                 @Override public void run() {
