@@ -100,6 +100,8 @@ public final class TrailerBannerView extends FrameLayout {
         // remains a normal view above it until Media3 confirms the first frame.
         textureView = new TextureView(context);
         textureView.setOpaque(true);
+        textureView.setAlpha(0f);
+        textureView.setVisibility(View.GONE);
         textureView.setFocusable(false);
         textureView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(textureView, new FrameLayout.LayoutParams(
@@ -168,6 +170,7 @@ public final class TrailerBannerView extends FrameLayout {
             posterTask = null;
         }
         poster.setVisibility(View.VISIBLE);
+        poster.setAlpha(1f);
         posterTask = posterWorker.submit(new Runnable() {
             @Override public void run() {
                 HttpURLConnection connection = null;
@@ -212,6 +215,7 @@ public final class TrailerBannerView extends FrameLayout {
         }
         if (key.equals(contentKey) && java.util.Objects.equals(nextFallback, fallbackId)) return;
         if (key.equals(finishedContentKey)) {
+            hideVideoRevealPoster("restore completed title");
             // Reattachment after a natural end restores the same poster/model,
             // but must not replay a trailer that has already completed.
             contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
@@ -221,13 +225,14 @@ public final class TrailerBannerView extends FrameLayout {
                 task.cancel(true);
                 task = null;
             }
-            poster.setVisibility(View.VISIBLE);
-            viewport.setVisibility(View.VISIBLE);
+            hideVideoRevealPoster("completed title reattached");
             releasePlayer();
             TrailerDiagnostics.log(getContext(), "Completed trailer selection restored without replay");
             return;
         }
         finishedContentKey = null;
+        // A title change must reveal the new artwork before releasing the old decoder.
+        hideVideoRevealPoster("content model changed");
         contentKey = key; model = nextModel; fallbackId = nextFallback; videoId = null;
         started = false; firstFrameListenerInstalled = false; analyticsListener = null; playerListener = null;
         final int token = ++generation;
@@ -440,8 +445,21 @@ public final class TrailerBannerView extends FrameLayout {
 
     private void revealFirstFrame(int token, String reason) {
         if (released || token != generation || player == null) return;
+        textureView.setVisibility(View.VISIBLE);
+        textureView.setAlpha(1f);
+        poster.setAlpha(1f);
         poster.setVisibility(View.GONE);
         TrailerDiagnostics.log(getContext(), "TextureView video revealed after " + reason + "; native poster hidden");
+    }
+
+    /** Hide the retained TextureView buffer before releasing or switching its player. */
+    private void hideVideoRevealPoster(String reason) {
+        textureView.setAlpha(0f);
+        textureView.setVisibility(View.GONE);
+        poster.setAlpha(1f);
+        poster.setVisibility(View.VISIBLE);
+        viewport.setVisibility(View.VISIBLE);
+        TrailerDiagnostics.log(getContext(), "TextureView hidden and poster restored: " + reason);
     }
 
     private void schedulePlaybackPoll(final int token) {
@@ -695,10 +713,21 @@ public final class TrailerBannerView extends FrameLayout {
                 invalidSelectionTimeout = null;
                 if (released) return;
                 stopPlayback(reason + " (selection remained invalid)");
+                // Do not pin the previous title indefinitely when Compose never
+                // publishes a valid replacement model.
+                model = null;
+                fallbackId = null;
+                contentKey = null;
+                videoId = null;
+                backdropUrl = null;
+                poster.setImageDrawable(null);
+                poster.setVisibility(View.GONE);
+                viewport.setVisibility(View.GONE);
+                TrailerDiagnostics.log(getContext(), "Invalid VOD selection persisted; previous title artwork cleared");
             }
         };
-        main.postDelayed(invalidSelectionTimeout, 300L);
-        TrailerDiagnostics.log(getContext(), "Transient invalid hero selection; retaining current poster/model for 1800ms");
+        main.postDelayed(invalidSelectionTimeout, 180L);
+        TrailerDiagnostics.log(getContext(), "Transient invalid hero selection; retaining current poster/model for 180ms");
     }
 
     /**
@@ -716,10 +745,9 @@ public final class TrailerBannerView extends FrameLayout {
         }
         started = false;
         videoId = null;
-        poster.setVisibility(View.VISIBLE);
-        viewport.setVisibility(View.VISIBLE);
+        hideVideoRevealPoster("trailer ended");
         releasePlayer();
-        TrailerDiagnostics.log(getContext(), "Trailer naturally finished; poster restored and ExoPlayer released; selected model preserved");
+        TrailerDiagnostics.log(getContext(), "Trailer naturally finished; TextureView hidden, poster restored and ExoPlayer released; selected model preserved");
     }
 
     /** Hard-stop playback while retaining the selected VOD model for re-entry. */
@@ -739,8 +767,7 @@ public final class TrailerBannerView extends FrameLayout {
             task.cancel(true);
             task = null;
         }
-        poster.setVisibility(View.VISIBLE);
-        viewport.setVisibility(View.VISIBLE);
+        hideVideoRevealPoster("playback stopped");
         releasePlayer();
         TrailerDiagnostics.log(getContext(), "Trailer fully stopped: " + reason);
     }
