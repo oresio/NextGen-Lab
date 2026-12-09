@@ -1,0 +1,36 @@
+name: Inspect NexTv settings banner
+
+on:
+  push:
+    branches:
+      - feature/settings-banner-persistent-image
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode TRAILER 09 and inspect settings resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/nextv.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv.apk" -o "$RUNNER_TEMP/decoded"
+          mkdir -p "$RUNNER_TEMP/report"
+          find "$RUNNER_TEMP/decoded/res" -type f | sort > "$RUNNER_TEMP/report/resource-files.txt"
+          grep -RniE 'release|version|settings|setting|build' "$RUNNER_TEMP/decoded/res" "$RUNNER_TEMP/decoded/smali"* 2>/dev/null > "$RUNNER_TEMP/report/settings-string-hits.txt" || true
+          find "$RUNNER_TEMP/decoded/res" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.webp' \) -printf '%p %s bytes\n' | sort > "$RUNNER_TEMP/report/images.txt"
+          cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/report/AndroidManifest.xml"
+          cd "$RUNNER_TEMP"
+          zip -qr settings-inspection.zip report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settings-banner-inspection
+          path: ${{ runner.temp }}/settings-inspection.zip
+          retention-days: 7
