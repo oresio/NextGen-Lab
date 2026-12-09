@@ -1,0 +1,40 @@
+name: Inspect NexTv settings banner v2
+
+on:
+  push:
+    branches:
+      - feature/settings-banner-persistent-image
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode settings and inspect Kotlin sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/nextv.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv.apk" -o "$RUNNER_TEMP/decoded"
+          mkdir -p "$RUNNER_TEMP/report"
+          cp "$RUNNER_TEMP/decoded/res/drawable/default_background.jpg" "$RUNNER_TEMP/report/default_background.jpg"
+          cp "$RUNNER_TEMP/decoded/res/values/public.xml" "$RUNNER_TEMP/report/public.xml"
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -o "$RUNNER_TEMP/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --no-res -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/nextv.apk" >/dev/null 2>&1 || true
+          find "$RUNNER_TEMP/jadx-out/sources" -type f -name '*.java' | sort > "$RUNNER_TEMP/report/java-files.txt"
+          grep -RniE 'default_background|Settings|settings|release|version' "$RUNNER_TEMP/jadx-out/sources" > "$RUNNER_TEMP/report/java-hits.txt" || true
+          cd "$RUNNER_TEMP"
+          zip -qr settings-inspection-v2.zip report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settings-banner-inspection-v2
+          path: ${{ runner.temp }}/settings-inspection-v2.zip
+          retention-days: 7
