@@ -569,7 +569,7 @@ public final class TrailerBannerView extends FrameLayout {
         task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 480, true);
+                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 720, true);
                     if (Thread.currentThread().isInterrupted()) return;
                     main.post(new Runnable() {
                         @Override public void run() {
@@ -579,7 +579,7 @@ public final class TrailerBannerView extends FrameLayout {
                                 prepareSourceCompat(media);
                                 invokePlaybackCommand(false);
                                 TrailerDiagnostics.log(getContext(), "Source prepared id=" + id
-                                        + " height=" + source.height + " maxHeight=480 hls=" + source.hls
+                                        + " height=" + source.height + " maxHeight=720 hls=" + source.hls
                                         + " separateAudio=" + source.hasSeparateAudio()
                                         + " videoMime=" + source.videoMimeType
                                         + " audioMime=" + source.audioMimeType);
