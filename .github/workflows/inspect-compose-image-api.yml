@@ -1,0 +1,34 @@
+name: Inspect Compose image APIs for Settings banner
+
+on:
+  push:
+    branches:
+      - feature/settings-banner-persistent-image
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract Compose Image and painter resource APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/nextv.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv.apk" -o "$RUNNER_TEMP/decoded" >/dev/null
+          mkdir -p "$RUNNER_TEMP/out"
+          find "$RUNNER_TEMP/decoded/smali"* -type f \( -path '*/androidx/compose/foundation/ImageKt.smali' -o -path '*/androidx/compose/ui/res/PainterResources_androidKt.smali' -o -path '*/androidx/compose/ui/layout/ContentScaleKt.smali' \) -print0 | while IFS= read -r -d '' f; do cp "$f" "$RUNNER_TEMP/out/$(basename "$(dirname "$f")")-$(basename "$f")"; done
+          grep -RniE 'default_background|settings.*banner|banner.*settings' "$RUNNER_TEMP/decoded/res/values" > "$RUNNER_TEMP/out/resource-hits.txt" || true
+          cd "$RUNNER_TEMP"
+          zip -qr compose-image-apis.zip out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compose-image-apis
+          path: ${{ runner.temp }}/compose-image-apis.zip
+          retention-days: 7
