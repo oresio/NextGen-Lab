@@ -1,0 +1,42 @@
+name: Inspect NexTv settings source classes
+
+on:
+  push:
+    branches:
+      - feature/settings-banner-persistent-image
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decompile and collect settings source classes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -o "$RUNNER_TEMP/jadx.zip"
+          curl -fL --retry 3 "https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk" -o "$RUNNER_TEMP/nextv.apk"
+          mkdir -p "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --no-res -d "$RUNNER_TEMP/jadx-out" "$RUNNER_TEMP/nextv.apk" >/dev/null 2>&1 || true
+          mkdir -p "$RUNNER_TEMP/selected"
+          cp -a "$RUNNER_TEMP/jadx-out/sources/cc" "$RUNNER_TEMP/selected/" 2>/dev/null || true
+          find "$RUNNER_TEMP/jadx-out/sources" -type f \( -path '*/scenes/settings/*' -o -path '*/settings/*' \) -print0 | while IFS= read -r -d '' f; do
+            rel="${f#"$RUNNER_TEMP/jadx-out/sources/"}"
+            mkdir -p "$RUNNER_TEMP/selected/$(dirname "$rel")"
+            cp "$f" "$RUNNER_TEMP/selected/$rel"
+          done
+          grep -RniE 'RootPage|BasicSettingsPage|default_background|R.drawable|versionName|release' "$RUNNER_TEMP/selected" > "$RUNNER_TEMP/selected-hits.txt" || true
+          cd "$RUNNER_TEMP"
+          zip -qr settings-source-classes.zip selected selected-hits.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settings-source-classes
+          path: ${{ runner.temp }}/settings-source-classes.zip
+          retention-days: 7
