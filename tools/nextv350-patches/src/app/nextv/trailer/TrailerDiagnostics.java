@@ -1,10 +1,15 @@
 package app.nextv.trailer;
 
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Log;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -17,7 +22,8 @@ public final class TrailerDiagnostics {
     private static final String TAG = "NexTvTrailerDiag";
     private static final long MAX_LOG_BYTES = 4L * 1024L * 1024L;
     private static final ExecutorService FILE_WRITER = Executors.newSingleThreadExecutor();
-    private static volatile File logFile;
+    private static volatile Uri logUri;
+    private static volatile Context appContext;
     private static volatile boolean initialized;
     private static final Object INIT_LOCK = new Object();
 
@@ -37,21 +43,51 @@ public final class TrailerDiagnostics {
         synchronized (INIT_LOCK) {
             if (initialized) return;
             try {
-                Context app = context.getApplicationContext();
-                File directory = app.getExternalFilesDir(null);
-                if (directory == null) directory = app.getFilesDir();
-                if (directory != null && (directory.exists() || directory.mkdirs())) {
-                    logFile = new File(directory, "NexTvTrailerDiag.log");
-                    // Start each app session with a clean log so the latest test is easy to collect.
-                    try (FileOutputStream out = new FileOutputStream(logFile, false)) {
-                        out.write(("NexTv trailer diagnostics started "
-                                + new Date().toString() + "\n").getBytes(StandardCharsets.UTF_8));
-                        out.flush();
+                appContext = context.getApplicationContext();
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentResolver resolver = appContext.getContentResolver();
+                    String relativePath = Environment.DIRECTORY_DOCUMENTS + "/NexTv/";
+                    // Remove the previous session's file so the exported log contains
+                    // only the current reproduction and can be found at a stable path.
+                    Cursor cursor = resolver.query(
+                            MediaStore.Files.getContentUri("external"),
+                            new String[] { MediaStore.MediaColumns._ID },
+                            MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                                    + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                            new String[] { "NexTvTrailerDiag.log", relativePath }, null);
+                    if (cursor != null) {
+                        try {
+                            while (cursor.moveToNext()) {
+                                long id = cursor.getLong(0);
+                                Uri old = Uri.withAppendedPath(
+                                        MediaStore.Files.getContentUri("external"), String.valueOf(id));
+                                resolver.delete(old, null, null);
+                            }
+                        } finally { cursor.close(); }
                     }
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, "NexTvTrailerDiag.log");
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    logUri = resolver.insert(MediaStore.Files.getContentUri("external"), values);
+                    if (logUri != null) {
+                        try (OutputStream out = resolver.openOutputStream(logUri, "w")) {
+                            if (out == null) throw new IllegalStateException("MediaStore returned no output stream");
+                            out.write(("NexTv trailer diagnostics started "
+                                    + new Date().toString() + "\\n").getBytes(StandardCharsets.UTF_8));
+                            out.flush();
+                        }
+                        ContentValues ready = new ContentValues();
+                        ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        resolver.update(logUri, ready, null, null);
+                    }
+                } else {
+                    throw new IllegalStateException("Public MediaStore diagnostics require Android 10+");
                 }
             } catch (Throwable error) {
-                Log.e(TAG, "Could not initialize diagnostic file", error);
-                logFile = null;
+                Log.e(TAG, "Could not initialize public diagnostic file", error);
+                logUri = null;
             } finally {
                 initialized = true;
             }
@@ -73,27 +109,25 @@ public final class TrailerDiagnostics {
                 .format(new Date()) + " " + level + " " + safeMessage;
         if (error != null) line += "\n" + Log.getStackTraceString(error);
         Log.println("E".equals(level) ? Log.ERROR : Log.INFO, TAG, safeMessage);
-        final File target = logFile;
-        if (target == null) {
-            Log.e(TAG, "Diagnostic file unavailable; event remains in Logcat");
+        final Uri target = logUri;
+        final Context contextForWrite = appContext;
+        if (target == null || contextForWrite == null) {
+            Log.e(TAG, "Public diagnostic file unavailable; event remains in Logcat");
             return;
         }
-        final String record = line + "\n";
+        final String record = line + "\\n";
         try {
             FILE_WRITER.execute(new Runnable() {
                 @Override public void run() {
                     try {
-                        if (target.exists() && target.length() + record.length() > MAX_LOG_BYTES) {
-                            File backup = new File(target.getParentFile(), "NexTvTrailerDiag.previous.log");
-                            if (backup.exists()) backup.delete();
-                            target.renameTo(backup);
-                        }
-                        try (FileOutputStream out = new FileOutputStream(target, true)) {
+                        android.content.ContentResolver resolver = contextForWrite.getContentResolver();
+                        try (OutputStream out = resolver.openOutputStream(target, "wa")) {
+                            if (out == null) throw new IllegalStateException("MediaStore append stream unavailable");
                             out.write(record.getBytes(StandardCharsets.UTF_8));
                             out.flush();
                         }
                     } catch (Throwable writeError) {
-                        Log.e(TAG, "Diagnostic file write failed: " + target.getAbsolutePath(), writeError);
+                        Log.e(TAG, "MediaStore diagnostic write failed: " + target, writeError);
                     }
                 }
             });
@@ -103,7 +137,8 @@ public final class TrailerDiagnostics {
     }
 
     public static String getLogFilePath() {
-        File file = logFile;
-        return file == null ? null : file.getAbsolutePath();
+        return logUri == null ? null : "Documents/NexTv/NexTvTrailerDiag.log";
     }
+
+    public static Uri getLogUri() { return logUri; }
 }
