@@ -299,12 +299,19 @@ public final class TrailerBannerView extends FrameLayout {
                     TrailerDiagnostics.log(TrailerBannerView.this.getContext(), "Media3 image renderer disabled; trailer playback uses video/audio only");
                 }
             };
-            // Use Media3 1.6.1 DefaultLoadControl defaults.
-            // Custom long startup/rebuffer thresholds previously increased
-            // recovery time after stalls and made trailer playback less fluid.
-            player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
+            // Keep a moderate startup threshold but retain a larger rolling
+            // reserve so short CDN throughput drops do not immediately freeze
+            // the hero trailer. This is paired with a lower-bitrate adaptive
+            // video selection in NexTv_trailer_extractor.
+            DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(15000, 45000, 2500, 5000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build();
+            player = new ExoPlayer.Builder(getContext(), renderersFactory)
+                    .setLoadControl(loadControl)
+                    .build();
             TrailerDiagnostics.log(getContext(),
-                    "ExoPlayer using Media3 1.6.1 default LoadControl buffer configuration");
+                    "ExoPlayer LoadControl configured: minBuffer=15000 maxBuffer=45000 playback=2500 rebuffer=5000");
             // Keep trailer audio at half volume (50%) without changing device volume.
             applyTrailerVolume(0.5f);
             // Restore the established trailer zoom factor (1.4x) to crop out
@@ -404,6 +411,12 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
+    private String redactSignedUrl(String value) {
+        if (value == null) return "null";
+        int query = value.indexOf('?');
+        return query >= 0 ? value.substring(0, query) + "?[redacted]" : value;
+    }
+
     private String describeLoadEvent(Object loadInfo, Object mediaData) {
         StringBuilder out = new StringBuilder();
         try {
@@ -415,6 +428,8 @@ public final class TrailerBannerView extends FrameLayout {
                     Object value = field.get(loadInfo);
                     if ("responseHeaders".equals(name)) {
                         out.append(" headers=").append(value);
+                    } else if ("uri".equals(name)) {
+                        out.append(" ").append(name).append("=").append(redactSignedUrl(String.valueOf(value)));
                     } else {
                         out.append(" ").append(name).append("=").append(value);
                     }
@@ -426,7 +441,7 @@ public final class TrailerBannerView extends FrameLayout {
                 if (spec != null) {
                     try {
                         Object uri = spec.getClass().getField("uri").get(spec);
-                        out.append(" dataUri=").append(uri);
+                        out.append(" dataUri=").append(redactSignedUrl(String.valueOf(uri)));
                     } catch (Throwable ignored) {}
                     try {
                         Object length = spec.getClass().getField("length").get(spec);
