@@ -76,8 +76,8 @@ jobs:
                   raise SystemExit("Required Settings banner lambda not found in decoded APK")
               path = group[0]
               text = path.read_text(encoding="utf-8")
-              pattern = re.compile(r"(\\.method public final a\\(LF/h;Lh0/l;I\\)V\\n).*?(\\.end method)", re.S)
-              replacement = r"\\1    .locals 0\\n\\n    invoke-static {p2}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V\\n\\n    return-void\\n\\2"
+              pattern = re.compile(r"(\.method public final a\(LF/h;Lh0/l;I\)V\n).*?(\.end method)", re.S)
+              replacement = r"\1    .locals 0\n\n    invoke-static {p2}, Lapp/nextv/trailer/SettingsBannerCompose;->render(Ljava/lang/Object;)V\n\n    return-void\n\2"
               patched, count = pattern.subn(replacement, text, count=1)
               if count != 1:
                   raise SystemExit("Could not patch Settings banner lambda: " + str(path))
