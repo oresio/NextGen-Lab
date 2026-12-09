@@ -226,6 +226,13 @@ public final class NexTv_trailer_extractor {
             // Enforce the 720p ceiling strictly. Compare the full bitrate:
             // clamping at 99,999 made HD candidates indistinguishable.
             if (candidate.height <= 0 || candidate.height > maxHeight) continue;
+            // Keep the diagnostic stream on the conservative <=30fps path
+            // for Fire OS 8 hardware decoding; unknown FPS remains observable.
+            if (candidate.fps > 30) {
+                Log.d(TAG, "reject video format: fps exceeds 30 itag=" + candidate.itag
+                        + " fps=" + candidate.fps + " height=" + candidate.height);
+                continue;
+            }
             if (best == null || candidate.height > best.height
                     || (candidate.height == best.height && candidate.bitrate > best.bitrate)) {
                 best = candidate;
