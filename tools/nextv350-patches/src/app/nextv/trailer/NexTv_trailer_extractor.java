@@ -103,7 +103,7 @@ public final class NexTv_trailer_extractor {
         }
 
         Format bestMuxed = choose(muxed, maxHeight);
-        Format bestVideo = choose(video, maxHeight);
+        Format bestVideo = chooseAdaptiveVideo(video, maxHeight);
         Format bestAudio = chooseAudio(audio);
 
         // Stability experiment: prefer one progressive MP4 containing both
@@ -239,6 +239,45 @@ public final class NexTv_trailer_extractor {
             }
         }
         return best;
+    }
+
+    /**
+     * Adaptive video is downloaded independently from AAC on this device.
+     * The diagnostic run showed the 720p track starving after ~13 seconds
+     * (only 94ms remained buffered). Prefer a <=480p H.264 track at or below
+     * 900kbps; if YouTube offers no candidate under that bitrate, choose the
+     * lowest-bitrate <=480p candidate. Fall back to the previous selector only
+     * when no lower-resolution adaptive track exists.
+     */
+    private static Format chooseAdaptiveVideo(List<Format> formats, int maxHeight) {
+        if (formats.isEmpty()) return null;
+        final int safeHeight = Math.min(maxHeight, 480);
+        final int safeBitrate = 900000;
+        Format bestSafe = null;
+        Format lowestWithinHeight = null;
+        for (Format candidate : formats) {
+            if (candidate.height <= 0 || candidate.height > safeHeight) continue;
+            if (candidate.fps > 30) continue;
+            if (lowestWithinHeight == null || candidate.bitrate < lowestWithinHeight.bitrate
+                    || (candidate.bitrate == lowestWithinHeight.bitrate
+                    && candidate.height > lowestWithinHeight.height)) {
+                lowestWithinHeight = candidate;
+            }
+            if (candidate.bitrate > safeBitrate) continue;
+            if (bestSafe == null || candidate.height > bestSafe.height
+                    || (candidate.height == bestSafe.height && candidate.bitrate > bestSafe.bitrate)) {
+                bestSafe = candidate;
+            }
+        }
+        Format selected = bestSafe != null ? bestSafe : lowestWithinHeight;
+        if (selected == null) {
+            Log.w(TAG, "no adaptive video at or below 480p; retaining legacy selector");
+            return choose(formats, maxHeight);
+        }
+        Log.i(TAG, "ADAPTIVE_BANDWIDTH_POLICY selectedItag=" + selected.itag
+                + " height=" + selected.height + " fps=" + selected.fps
+                + " bitrate=" + selected.bitrate + " safeCeiling=" + safeBitrate);
+        return selected;
     }
 
     private static Format chooseAudio(List<Format> formats) {
