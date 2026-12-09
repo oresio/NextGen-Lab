@@ -234,11 +234,30 @@ public final class TrailerCompose {
                 validVodModel = "md.c".equals(modelName) || "md.d".equals(modelName);
             }
             if (!validVodModel) {
-                // A background/playlist identifier alone is not a VOD item.
-                // Do not leave a poster banner visible on EPG or Live TV.
-                stopActiveView("no valid movie/series selection");
-                TrailerDiagnostics.log(null, "Hero banner suppressed: no valid movie/series model");
-                return;
+                // On the VOD hero screen, the scaffold can briefly publish an
+                // unresolved identifier while the carousel changes selection.
+                // The original Coil call has been replaced by this bridge, so
+                // returning here removes the entire artwork and leaves a black
+                // region. Keep the last registered VOD model mounted until the
+                // asynchronous builder registers the next real movie/series.
+                Object retained = TrailerSelectionRegistry.findLastVodModel();
+                if (retained != null) {
+                    String retainedName = retained.getClass().getName();
+                    if ("md.c".equals(retainedName) || "md.d".equals(retainedName)) {
+                        model = retained;
+                        String retainedBackdrop = TrailerSelectionRegistry.findLastVodBackdrop();
+                        if (retainedBackdrop != null && retainedBackdrop.length() > 0) {
+                            imageUrl = retainedBackdrop;
+                        }
+                        TrailerDiagnostics.log(null, "Unresolved VOD identifier; retaining last registered poster/model instead of removing hero");
+                        validVodModel = true;
+                    }
+                }
+                if (!validVodModel) {
+                    stopActiveView("no valid movie/series selection");
+                    TrailerDiagnostics.log(null, "Hero banner suppressed: no valid movie/series model");
+                    return;
+                }
             }
 
             TrailerSelectionRegistry.appendReleaseYear(background, model);
