@@ -301,7 +301,11 @@ public final class TrailerBannerView extends FrameLayout {
                     TrailerDiagnostics.log(TrailerBannerView.this.getContext(), "Media3 image renderer disabled; trailer playback uses video/audio only");
                 }
             };
-            player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
+            ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(getContext(), renderersFactory);
+            // Configure a larger but bounded buffer for stable playback on Fire OS 8.
+            // Reflection avoids linking this runtime against a newer Media3 Player API.
+            applyTrailerLoadControl(playerBuilder);
+            player = playerBuilder.build();
             // Keep trailer audio at half volume (50%) without changing device volume.
             applyTrailerVolume(0.5f);
             // Restore the established trailer zoom factor (1.4x) to crop out
@@ -344,6 +348,40 @@ public final class TrailerBannerView extends FrameLayout {
             TrailerDiagnostics.log(getContext(), "ExoPlayer trailer zoom restored: crop-to-fill (scalingMode=2)");
         } catch (Throwable error) {
             TrailerDiagnostics.error(getContext(), "Could not apply trailer crop-to-fill zoom", error);
+        }
+    }
+
+    /**
+     * Install a bounded Media3 buffer profile: 15s minimum, 50s maximum,
+     * 2.5s initial playback and 5s after rebuffering. This balances startup
+     * delay, resilience to short network dips and Fire OS memory usage.
+     */
+    private void applyTrailerLoadControl(ExoPlayer.Builder builder) {
+        try {
+            Class<?> loadControlType = Class.forName("androidx.media3.exoplayer.LoadControl");
+            Class<?> defaultType = Class.forName("androidx.media3.exoplayer.DefaultLoadControl");
+            Class<?> builderType = Class.forName("androidx.media3.exoplayer.DefaultLoadControl$Builder");
+            Object loadBuilder = builderType.getConstructor().newInstance();
+            builderType.getMethod("setBufferDurationsMs",
+                    int.class, int.class, int.class, int.class)
+                    .invoke(loadBuilder, 15000, 50000, 2500, 5000);
+            try {
+                builderType.getMethod("setPrioritizeTimeOverSizeThresholds", boolean.class)
+                        .invoke(loadBuilder, Boolean.TRUE);
+            } catch (NoSuchMethodException ignored) {
+                // Older compatible Media3 builds use the standard size threshold.
+            }
+            Object loadControl = builderType.getMethod("build").invoke(loadBuilder);
+            if (!loadControlType.isInstance(loadControl) || !defaultType.isInstance(loadControl)) {
+                throw new IllegalStateException("DefaultLoadControl builder returned an incompatible instance");
+            }
+            java.lang.reflect.Method setter = builder.getClass().getMethod("setLoadControl", loadControlType);
+            setter.invoke(builder, loadControl);
+            TrailerDiagnostics.log(getContext(),
+                    "Trailer LoadControl configured: min=15000ms max=50000ms startup=2500ms rebuffer=5000ms");
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(getContext(),
+                    "Custom trailer LoadControl unavailable; Media3 default buffer retained", error);
         }
     }
 
