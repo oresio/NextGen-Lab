@@ -47,6 +47,40 @@ file, start, end, lines = matches[0]
 del lines[start:end + 1]
 file.write_text("".join(lines), encoding="utf-8")
 
+# Disable the external TermsHub privacy/EULA browser actions without disturbing
+# the surrounding settings/about screen. Each URL is replaced and its branch
+# is made unconditional to the existing post-link continuation label.
+policy_count = 0
+for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
+    for smali in smali_root.rglob("*.smali"):
+        lines = smali.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+        changed = False
+        for i, line in enumerate(lines):
+            if "https://portal.termshub.io/" not in line:
+                continue
+            import re
+            m = re.search(r'const-string(?:/jumbo)?\s+(v\d+|p\d+),\s*"https://portal\.termshub\.io/[^"]+"', line)
+            if not m:
+                raise SystemExit("Unexpected TermsHub URL instruction in " + str(smali))
+            target = None
+            for j in range(i + 1, min(len(lines), i + 12)):
+                branch = re.search(r'if-eqz\s+\w+,\s*(:cond_[0-9a-f]+)', lines[j])
+                if branch:
+                    target = branch.group(1)
+                    lines[j] = re.sub(r'if-eqz\s+\w+,\s*(:cond_[0-9a-f]+)', "goto " + target, lines[j], count=1)
+                    break
+            if target is None:
+                raise SystemExit("Could not identify TermsHub click branch in " + str(smali))
+            reg = m.group(1)
+            lines[i] = re.sub(r'const-string(?:/jumbo)?\s+' + re.escape(reg) + r',\s*"[^"]+"',
+                              "    const-string " + reg + ', ""', line, count=1)
+            policy_count += 1
+            changed = True
+        if changed:
+            smali.write_text("".join(lines), encoding="utf-8")
+if policy_count != 4:
+    raise SystemExit("Expected four TermsHub policy/EULA actions; patched " + str(policy_count))
+
 # Remove only store-billing declarations. Firebase Auth and operational services stay.
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 tree = ET.parse(manifest)
@@ -99,8 +133,11 @@ tree.write(manifest, encoding="utf-8", xml_declaration=True)
 # Hard guards: no companion hand-off or billing declarations remain.
 for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
     for smali in smali_root.rglob("*.smali"):
-        if auth_url in smali.read_text(encoding="utf-8", errors="replace"):
+        remaining = smali.read_text(encoding="utf-8", errors="replace")
+        if auth_url in remaining:
             raise SystemExit("Companion auth URL remains in " + str(smali))
+        if "https://portal.termshub.io/" in remaining:
+            raise SystemExit("TermsHub policy URL remains in " + str(smali))
 manifest_text = manifest.read_text(encoding="utf-8")
 for token in commercial_components | {
     "com.android.vending.BILLING",
@@ -111,5 +148,6 @@ for token in commercial_components | {
         raise SystemExit("Commercial manifest residue: " + token)
 
 print("Removed the companion.nextv.fr/auth browser hand-off.")
+print("Disabled all four TermsHub privacy/EULA browser actions.")
 print("Removed RevenueCat, Google Play Billing and Amazon IAP manifest declarations.")
 print("Preserved Firebase and all operational IPTV/Xtream, TMDB, EPG, Cloudflare, DNS and playback code.")
