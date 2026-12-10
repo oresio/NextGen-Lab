@@ -109,28 +109,26 @@ if not quota_file.is_file():
 quota_text = quota_file.read_text(encoding="utf-8", errors="replace")
 
 def replace_method_body(text, signature, body, locals_count):
-    pattern = re.compile(r"(?m)^(\\.method [^\\n]*" + re.escape(signature) + r"\\n)(.*?)(^\\.end method\\s*$)", re.S | re.M)
+    pattern = re.compile(r"(?m)^(\.method [^\n]*" + re.escape(signature) + r"\n)(.*?)(^\.end method\s*$)", re.S | re.M)
     found = list(pattern.finditer(text))
     if len(found) != 1:
         raise SystemExit("Expected exactly one method " + signature + "; found " + str(len(found)))
     match = found[0]
     old = match.group(2)
     if ".locals " in old:
-        old = re.sub(r"(?m)^\\.locals \\d+\\s*$", ".locals " + str(locals_count), old, count=1)
+        old = re.sub(r"(?m)^\.locals \d+\s*$", ".locals " + str(locals_count), old, count=1)
     elif ".registers " in old:
-        # instance method: locals + receiver/parameters
         params = 1 if signature == "u()J" else 3
-        old = re.sub(r"(?m)^\\.registers \\d+\\s*$", ".registers " + str(locals_count + params), old, count=1)
+        old = re.sub(r"(?m)^\.registers \d+\s*$", ".registers " + str(locals_count + params), old, count=1)
     else:
         raise SystemExit("No register declaration in " + signature)
-    # Keep method declaration and end marker, replace all executable instructions.
-    regline = re.search(r"(?m)^\\.(?:locals|registers) \\d+\\s*$", old)
+    regline = re.search(r"(?m)^\.(?:locals|registers) \d+\s*$", old)
     if not regline:
         raise SystemExit("Could not normalize registers for " + signature)
-    newbody = old[:regline.start()] + (".locals " + str(locals_count) + "\\n    " + body + "\\n")
+    newbody = old[:regline.start()] + ".locals " + str(locals_count) + "\n    " + body + "\n"
     return text[:match.start(2)] + newbody + text[match.end(2):]
 
-quota_text = replace_method_body(quota_text, "u()J", "const-wide/16 v0, 0x0\\n    return-wide v0", 2)
+quota_text = replace_method_body(quota_text, "u()J", "const-wide/16 v0, 0x0\n    return-wide v0", 2)
 quota_text = replace_method_body(quota_text, "v(J)V", "return-void", 0)
 quota_file.write_text(quota_text, encoding="utf-8")
 print("Disabled Live TV daily watch-time accounting and quota writes; playback code unchanged.")
