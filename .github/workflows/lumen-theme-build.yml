@@ -1,0 +1,81 @@
+name: Build NexTV 3.5.0 Lumen Theme
+on:
+  push:
+    branches: [test/lumen-reference-ui]
+    paths:
+      - 'tools/nextv350-patches/apply_lumen_theme_core.py'
+      - '.github/workflows/lumen-theme-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android build tools and Apktool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip python3
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl --http1.1 -fL --retry 5 --retry-all-errors --retry-delay 2 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
+          echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Download verified NexTV 3.5.0 base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16432772956/zip -o "$RUNNER_TEMP/base.zip"
+          unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
+          cp "$RUNNER_TEMP/base/Lumen_3.5.0_COLORS_ONLY.apk" "$RUNNER_TEMP/lumen-base.apk"
+          echo "3ddf5ea5f20eb7c3780a167e32e5e7231cca6a3eb7adeaf77af48e98b3f357b4  $RUNNER_TEMP/lumen-base.apk" | sha256sum -c -
+          unzip -t "$RUNNER_TEMP/lumen-base.apk" >/dev/null
+      - name: Apply central Compose theme correction
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/lumen-base.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/apply_lumen_theme_core.py "$RUNNER_TEMP/decoded"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk" >/dev/null
+      - name: Sign and validate APK
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          zipalign -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk" "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME.apk" "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          aapt dump badging "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME.apk" | head -1
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME.apk.sha256"
+      - name: Upload installable Lumen APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv_3.5.0_LUMEN_THEME
+          path: |
+            ${{ runner.temp }}/NexTv_3.5.0_LUMEN_THEME.apk
+            ${{ runner.temp }}/NexTv_3.5.0_LUMEN_THEME.apk.sha256
+          retention-days: 30
