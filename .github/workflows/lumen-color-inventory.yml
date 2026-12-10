@@ -1,0 +1,27 @@
+name: Inspect Lumen UI color inventory
+on:
+  push:
+    branches: [test/lumen-reference-ui]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 4 -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16432772956/zip -o "$RUNNER_TEMP/base.zip"
+          unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base/Lumen_3.5.0_COLORS_ONLY.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/inventory_lumen_colors.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/color-inventory.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen_UI_Color_Inventory
+          path: ${{ runner.temp }}/color-inventory.txt
