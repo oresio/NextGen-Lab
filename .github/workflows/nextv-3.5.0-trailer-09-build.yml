@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# Prevent parallel emulator boots for this branch; concurrent AVD startup caused
+# the previous run to time out before the app could be launched or inspected.
+concurrency:
+  group: nextv-trailer09-no-commercial-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -154,18 +160,25 @@ jobs:
             adb shell getprop sys.boot_completed | grep -q 1
             adb install --no-streaming -r "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk"
             adb logcat -c
-            adb shell monkey -p "$APP_PACKAGE" 1
-            sleep 45
-            pid="$(adb shell pidof "$APP_PACKAGE" | tr -d '\r')"
-            test -n "$pid"
-            adb logcat -d --pid="$pid" > "$RUNNER_TEMP/trailer09-no-commercial-emulator.log"
-            ! grep -E "FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError|VerifyError" "$RUNNER_TEMP/trailer09-no-commercial-emulator.log"
+            adb shell monkey -p "$APP_PACKAGE" 1 || true
+            sleep 35
+            # Capture the complete buffer: a crashed app has no PID to filter by.
+            adb logcat -d -v threadtime > "$RUNNER_TEMP/trailer09-no-commercial-emulator.log"
+            adb shell dumpsys activity activities > "$RUNNER_TEMP/trailer09-activities.txt" || true
+            adb shell pidof "$APP_PACKAGE" > "$RUNNER_TEMP/trailer09-app-pid.txt" || true
+            if grep -E "FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError|VerifyError|Fatal signal" "$RUNNER_TEMP/trailer09-no-commercial-emulator.log"; then
+              exit 1
+            fi
+            test -s "$RUNNER_TEMP/trailer09-app-pid.txt"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: NexTv_TRAILER_09_NO_COMMERCIAL_emulator-log
-          path: ${{ runner.temp }}/trailer09-no-commercial-emulator.log
+          path: |
+            ${{ runner.temp }}/trailer09-no-commercial-emulator.log
+            ${{ runner.temp }}/trailer09-activities.txt
+            ${{ runner.temp }}/trailer09-app-pid.txt
           if-no-files-found: ignore
           retention-days: 14
 
