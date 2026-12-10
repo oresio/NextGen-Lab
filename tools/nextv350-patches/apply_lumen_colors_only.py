@@ -59,3 +59,5 @@ print(f"Files changed: {files_changed}")
 print("Manifest, app-name strings, layouts, Compose code and player code were not modified.")
 
 # Build source: official TRAILER_09_LIVE_TV_UNLIMITED release; colors only.
+
+# Rebuild from untouched TRAILER 09 base (not the Live TV Unlimited derivative).
