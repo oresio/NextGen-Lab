@@ -106,6 +106,17 @@ patches = [
         "store purchase",
     ),
     (
+        r"^\.method public final i\(Lp479xf/e;\)Ljava/lang/Object;\n.*?^\.end method\s*$",
+        """.method public final i(Lp479xf/e;)Ljava/lang/Object;
+    .locals 2
+    new-instance v0, Lp417ud/a$c;
+    sget-object v1, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+    invoke-direct {v0, v1}, Lp417ud/a$c;-><init>(Ljava/lang/Object;)V
+    return-object v0
+.end method""",
+        "remote purchase validation",
+    ),
+    (
         r"^\.method public final l\(\)LI8/h;\n.*?^\.end method\s*$",
         """.method public final l()LI8/h;
     .locals 1
