@@ -104,12 +104,10 @@ quota_candidates = []
 for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
     for candidate in smali_root.rglob("*.smali"):
         candidate_text = candidate.read_text(encoding="utf-8", errors="replace")
-        if ("implements LKd/n;" in candidate_text
-                and ".method public final u()J" in candidate_text
-                and ".method public final v(J)V" in candidate_text):
+        if '"l_i_e_d"' in candidate_text and '"c_l_t_w_t"' in candidate_text:
             quota_candidates.append(candidate)
 if len(quota_candidates) != 1:
-    raise SystemExit("Expected exactly one Kd.n preferences implementation with quota methods; found "
+    raise SystemExit("Expected exactly one preferences class containing daily Live TV quota keys; found "
                      + str(len(quota_candidates)))
 quota_file = quota_candidates[0]
 quota_text = quota_file.read_text(encoding="utf-8", errors="replace")
