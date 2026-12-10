@@ -19,7 +19,7 @@ jobs:
           curl -fL --retry 4 -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16432772956/zip -o "$RUNNER_TEMP/base.zip"
           unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base/Lumen_3.5.0_COLORS_ONLY.apk" -o "$RUNNER_TEMP/decoded"
-          python3 tools/nextv350-patches/inspect_ui_composition.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/ui-report.txt"
+          python3 tools/nextv350-patches/scan_lumen_components.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/ui-report.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: Lumen_UI_Composition_Report
