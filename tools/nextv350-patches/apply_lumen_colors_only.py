@@ -57,3 +57,5 @@ for old, new in palette.items():
     print(f"{old} -> {new}: smali={counts[old]}, resources={resource_counts[old]}")
 print(f"Files changed: {files_changed}")
 print("Manifest, app-name strings, layouts, Compose code and player code were not modified.")
+
+# Build source: official TRAILER_09_LIVE_TV_UNLIMITED release; colors only.
