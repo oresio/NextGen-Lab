@@ -8,6 +8,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Shader;
 import android.graphics.LinearGradient;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Bitmap;
@@ -51,6 +53,7 @@ public final class TrailerBannerView extends FrameLayout {
     private final FrameLayout viewport;
     private final ImageView poster;
     private final View leftGradient;
+    private final View glassInfoPanel;
     private String backdropUrl;
     private int posterGeneration;
     private final TextureView textureView;
@@ -145,6 +148,71 @@ public final class TrailerBannerView extends FrameLayout {
         leftGradient.setClickable(false);
         leftGradient.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         viewport.addView(leftGradient, new FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+        // Lumen Glass information surface: a restrained translucent panel behind
+        // the existing Compose metadata. It occupies only the left information
+        // zone; the poster remains unobstructed on the right.
+        glassInfoPanel = new View(context) {
+            private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Path panelPath = new Path();
+            private final RectF panelBounds = new RectF();
+            private final float radius = dp(18);
+            @Override protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                final float width = getWidth();
+                final float height = getHeight();
+                if (width <= 0f || height <= 0f) return;
+                final float panelWidth = width * 0.56f;
+                panelBounds.set(0f, 0f, panelWidth, height);
+                panelPath.reset();
+                panelPath.addRoundRect(panelBounds,
+                        new float[] { radius, radius, radius * 0.65f, radius * 0.65f,
+                                radius * 0.65f, radius * 0.65f, radius, radius },
+                        Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(panelPath);
+
+                // Navy glass fades smoothly into the original artwork.
+                fill.setStyle(Paint.Style.FILL);
+                fill.setShader(new LinearGradient(0f, 0f, panelWidth, 0f,
+                        new int[] {
+                                Color.argb(0xD9, 0x0B, 0x11, 0x1E),
+                                Color.argb(0xC8, 0x0B, 0x18, 0x28),
+                                Color.argb(0x88, 0x0B, 0x24, 0x34),
+                                Color.argb(0x00, 0x0B, 0x24, 0x34)
+                        },
+                        new float[] { 0f, 0.62f, 0.86f, 1f },
+                        Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(panelBounds, radius, radius, fill);
+                fill.setShader(null);
+                canvas.restore();
+
+                // Fine cyan perimeter, with a deliberately softer right edge.
+                edge.setStyle(Paint.Style.STROKE);
+                edge.setStrokeWidth(dp(1.15f));
+                edge.setShader(new LinearGradient(0f, 0f, panelWidth, 0f,
+                        new int[] {
+                                Color.argb(0x24, 0x00, 0xD4, 0xFF),
+                                Color.argb(0x50, 0x00, 0xD4, 0xFF),
+                                Color.argb(0x18, 0x00, 0xD4, 0xFF),
+                                Color.TRANSPARENT
+                        },
+                        new float[] { 0f, 0.58f, 0.88f, 1f },
+                        Shader.TileMode.CLAMP));
+                canvas.drawRoundRect(panelBounds, radius, radius, edge);
+                edge.setShader(null);
+            }
+            private float dp(float value) {
+                return value * getResources().getDisplayMetrics().density;
+            }
+        };
+        glassInfoPanel.setFocusable(false);
+        glassInfoPanel.setClickable(false);
+        glassInfoPanel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        glassInfoPanel.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        viewport.addView(glassInfoPanel, new FrameLayout.LayoutParams(
                 LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         setBackdrop(imageUrl);
         TrailerCompose.registerView(this);
