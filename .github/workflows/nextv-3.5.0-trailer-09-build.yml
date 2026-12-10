@@ -4,6 +4,9 @@ name: NexTv 3.5.0 TRAILER 09 - TextureView + poster reveal
 # Rebuild after standard TextureView TextureView inside hero viewport
 
 on:
+  push:
+    branches:
+      - test/trailer-09-textureview-poster
   workflow_dispatch:
 
 permissions:
@@ -285,6 +288,9 @@ jobs:
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" >/dev/null
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk.sha256"
+          APP_PACKAGE="$(aapt dump badging "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" | sed -n "s/^package: name=\x27\([^\x27]*\)\x27.*/\1/p")"
+          test -n "$APP_PACKAGE"
+          echo "APP_PACKAGE=$APP_PACKAGE" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -293,5 +299,35 @@ jobs:
             ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09.apk
             ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09.apk.sha256
           retention-days: 30
+
+      - name: Launch TRAILER 09 on Android 11 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -wipe-data -no-boot-anim -memory 4096 -cores 2"
+          disable-animations: true
+          script: |
+            adb wait-for-device
+            sleep 20
+            adb shell getprop sys.boot_completed | grep -q 1
+            adb install --no-streaming -r "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk"
+            adb logcat -c
+            adb shell monkey -p "$APP_PACKAGE" 1
+            sleep 45
+            pid="$(adb shell pidof "$APP_PACKAGE" | tr -d '\r')"
+            test -n "$pid"
+            adb logcat -d --pid="$pid" > "$RUNNER_TEMP/trailer09-emulator.log"
+            ! grep -E "FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError|VerifyError" "$RUNNER_TEMP/trailer09-emulator.log"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NexTv_TRAILER_09_emulator-log
+          path: ${{ runner.temp }}/trailer09-emulator.log
+          if-no-files-found: ignore
+          retention-days: 14
 
 # Build outputs are kept as workflow artifacts only; never create or update GitHub Releases.
