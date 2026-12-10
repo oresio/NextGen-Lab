@@ -61,7 +61,7 @@ jobs:
           ! grep -E "com.android.vending.BILLING|com.android.vendor.BILLING" "$RUNNER_TEMP/patched-permissions.txt"
           echo "TRAILER 09 decoded, commercial integrations patched, and APK rebuilt."
 
-      - name: Inspect TRAILER 09 commercial and website references
+      - name: Inspect TRAILER 09 auth and premium callsites
         if: always()
         run: |
           set +e
@@ -69,21 +69,14 @@ jobs:
           : > "$report"
           root="$RUNNER_TEMP/trailer09-decoded"
           if [ -d "$root" ]; then
-            echo "=== manifest components and permissions ===" >> "$report"
-            grep -n -i -E 'billing|revenuecat|amazon.device.iap|paywall|purchase|companion|nextv.fr|premium|vip|license|licence|auth' "$root/AndroidManifest.xml" >> "$report"
-            echo "=== app-owned URL, licensing and entitlement literals ===" >> "$report"
-            grep -R -n -E 'nextv\\.fr|license|licence|entitlement|premium|vip|subscribe|billing|companion|check/purchase|auth' "$root"/smali* | grep -v '/com/revenuecat/' | head -n 1200 >> "$report"
-            echo "=== direct RevenueCat SDK callsites outside SDK ===" >> "$report"
-            grep -R -l -E 'Lcom/revenuecat/purchases/(Purchases|PurchasesConfiguration|CustomerInfo|EntitlementInfos);' "$root"/smali* | grep -v '/com/revenuecat/' | while read -r file; do
-              echo "--- $file" >> "$report"
-              grep -n -B 10 -A 14 -E 'Lcom/revenuecat/purchases/(Purchases|PurchasesConfiguration|CustomerInfo|EntitlementInfos);' "$file" >> "$report"
-            done
-            echo "=== relevant app string resources ===" >> "$report"
-            find "$root/res" -type f -name 'strings.xml' -print0 | while IFS= read -r -d '' file; do
-              grep -n -i -E 'premium|vip|subscribe|purchase|license|licence|account|login|auth|website|site' "$file" | sed "s#^#$file:#" >> "$report"
-            done
-            echo "=== RevenueCat initializer ===" >> "$report"
-            find "$root"/smali* -type f -path '*/com/revenuecat/purchases/kmp/di/PurchasesInitializer.smali' >> "$report"
+            echo "=== companion auth call context ===" >> "$report"
+            grep -n -B 28 -A 35 'https://companion.nextv.fr/auth' "$root"/smali*/* 2>/dev/null >> "$report"
+            echo "=== app-owned web endpoints ===" >> "$report"
+            grep -R -n -E 'https?://[^" ]+' "$root"/smali* | grep -v -E '/com/(google|revenuecat|amazon)/' | head -n 250 >> "$report"
+            echo "=== premium/auth resource identifiers used in app smali ===" >> "$report"
+            grep -R -n -E 'error_message_premium_account_required|error_message_authentication_expired|live_tv_warning_premium|snack_message_premium_livetv_exceed|live_tv_full_screen_premium|go_to_companion|your_nextv_entitlement_is_already_active' "$root"/smali* | head -n 300 >> "$report"
+            echo "=== manifest commercial components ===" >> "$report"
+            grep -n -i -E 'billing|revenuecat|amazon.device.iap|paywall' "$root/AndroidManifest.xml" >> "$report"
           else
             echo "APK decode did not complete." >> "$report"
           fi
