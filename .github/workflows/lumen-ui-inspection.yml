@@ -20,7 +20,10 @@ jobs:
           unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base/Lumen_3.5.0_COLORS_ONLY.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/inspect_ui_composition.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/ui-report.txt"
+          python3 tools/nextv350-patches/inventory_lumen_colors.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/color-inventory.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: Lumen_UI_Composition_Report
-          path: ${{ runner.temp }}/ui-report.txt
+          path: |
+            ${{ runner.temp }}/ui-report.txt
+            ${{ runner.temp }}/color-inventory.txt
