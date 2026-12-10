@@ -61,6 +61,32 @@ jobs:
           ! grep -E "com.android.vending.BILLING|com.android.vendor.BILLING" "$RUNNER_TEMP/patched-permissions.txt"
           echo "TRAILER 09 decoded, commercial integrations patched, and APK rebuilt."
 
+      - name: Inspect exact TRAILER 09 commercial symbols if patch stops
+        if: always()
+        run: |
+          set +e
+          report="$RUNNER_TEMP/trailer09-commercial-symbols.txt"
+          : > "$report"
+          root="$RUNNER_TEMP/trailer09-decoded"
+          if [ -d "$root" ]; then
+            echo "=== candidate smali paths ===" >> "$report"
+            find "$root" -type f -name '*.smali' | grep -E '/p119fe/|/Purchases|RevenueCat' >> "$report"
+            echo "=== commercial symbol references ===" >> "$report"
+            grep -R -n -E 'PurchasesConfiguration|PurchasesUpdatedListener|RevenueCat|revenuecat|companion\\.nextv\\.fr/auth|check/purchase' "$root"/smali* >> "$report"
+            echo "=== p119fe class files ===" >> "$report"
+            find "$root"/smali* -type f -path '*/p119fe/*' >> "$report"
+          else
+            echo "APK decode did not complete." >> "$report"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NexTv_TRAILER_09_commercial-symbol-diagnostics
+          path: ${{ runner.temp }}/trailer09-commercial-symbols.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Sign and validate test APK
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
