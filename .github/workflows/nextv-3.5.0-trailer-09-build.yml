@@ -61,7 +61,7 @@ jobs:
           ! grep -E "com.android.vending.BILLING|com.android.vendor.BILLING" "$RUNNER_TEMP/patched-permissions.txt"
           echo "TRAILER 09 decoded, commercial integrations patched, and APK rebuilt."
 
-      - name: Inspect exact TRAILER 09 commercial symbols if patch stops
+      - name: Inspect TRAILER 09 commercial and website references
         if: always()
         run: |
           set +e
@@ -69,17 +69,19 @@ jobs:
           : > "$report"
           root="$RUNNER_TEMP/trailer09-decoded"
           if [ -d "$root" ]; then
-            echo "=== candidate smali paths ===" >> "$report"
-            find "$root" -type f -name '*.smali' | grep -E '/p119fe/|/Purchases|RevenueCat' >> "$report"
-            echo "=== commercial symbol references ===" >> "$report"
-            grep -R -n -E 'PurchasesConfiguration|PurchasesUpdatedListener|RevenueCat|revenuecat|companion\\.nextv\\.fr/auth|check/purchase' "$root"/smali* >> "$report"
-            echo "=== app callsites into RevenueCat SDK ===" >> "$report"
+            echo "=== manifest components and permissions ===" >> "$report"
+            grep -n -i -E 'billing|revenuecat|amazon.device.iap|paywall|purchase|companion|nextv.fr|premium|vip|license|licence|auth' "$root/AndroidManifest.xml" >> "$report"
+            echo "=== app-owned URL, licensing and entitlement literals ===" >> "$report"
+            grep -R -n -E 'nextv\\.fr|license|licence|entitlement|premium|vip|subscribe|billing|companion|check/purchase|auth' "$root"/smali* | grep -v '/com/revenuecat/' | head -n 1200 >> "$report"
+            echo "=== direct RevenueCat SDK callsites outside SDK ===" >> "$report"
             grep -R -l -E 'Lcom/revenuecat/purchases/(Purchases|PurchasesConfiguration|CustomerInfo|EntitlementInfos);' "$root"/smali* | grep -v '/com/revenuecat/' | while read -r file; do
               echo "--- $file" >> "$report"
-              grep -n -B 8 -A 12 -E 'Lcom/revenuecat/purchases/(Purchases|PurchasesConfiguration|CustomerInfo|EntitlementInfos);' "$file" >> "$report"
+              grep -n -B 10 -A 14 -E 'Lcom/revenuecat/purchases/(Purchases|PurchasesConfiguration|CustomerInfo|EntitlementInfos);' "$file" >> "$report"
             done
-            echo "=== companion and purchase endpoint literals ===" >> "$report"
-            grep -R -n -E 'companion\\.nextv\\.fr|check/purchase|purchase|subscribe|premium|vip' "$root"/smali* | grep -v '/com/revenuecat/' | head -n 500 >> "$report"
+            echo "=== relevant app string resources ===" >> "$report"
+            find "$root/res" -type f -name 'strings.xml' -print0 | while IFS= read -r -d '' file; do
+              grep -n -i -E 'premium|vip|subscribe|purchase|license|licence|account|login|auth|website|site' "$file" | sed "s#^#$file:#" >> "$report"
+            done
             echo "=== RevenueCat initializer ===" >> "$report"
             find "$root"/smali* -type f -path '*/com/revenuecat/purchases/kmp/di/PurchasesInitializer.smali' >> "$report"
           else
