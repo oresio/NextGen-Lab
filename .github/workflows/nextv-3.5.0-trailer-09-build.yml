@@ -54,12 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/trailer09-base.apk" -o "$RUNNER_TEMP/trailer09-decoded"
-          python3 tools/nextv350-patches/remove_commercial_integrations.py "$RUNNER_TEMP/trailer09-decoded"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer09-decoded" -o "$RUNNER_TEMP/trailer09-patched-unsigned.apk"
-          unzip -t "$RUNNER_TEMP/trailer09-patched-unsigned.apk" >/dev/null
-          aapt dump permissions "$RUNNER_TEMP/trailer09-patched-unsigned.apk" > "$RUNNER_TEMP/patched-permissions.txt"
-          ! grep -E "com.android.vending.BILLING|com.android.vendor.BILLING" "$RUNNER_TEMP/patched-permissions.txt"
-          echo "TRAILER 09 decoded, commercial integrations patched, and APK rebuilt."
+          echo "TRAILER 09 decoded; exact commercial callsites are being mapped before patching."
 
       - name: Inspect TRAILER 09 auth and premium callsites
         if: always()
@@ -70,11 +65,15 @@ jobs:
           root="$RUNNER_TEMP/trailer09-decoded"
           if [ -d "$root" ]; then
             echo "=== companion auth call context ===" >> "$report"
-            grep -n -B 28 -A 35 'https://companion.nextv.fr/auth' "$root"/smali*/* 2>/dev/null >> "$report"
+            grep -R -n -B 35 -A 45 'https://companion.nextv.fr/auth' "$root"/smali* 2>/dev/null >> "$report"
+            echo "=== companion auth containing class ===" >> "$report"
+            sed -n '1315,1415p' "$root/smali/Ga/c$c$a.smali" >> "$report"
             echo "=== app-owned web endpoints ===" >> "$report"
             grep -R -n -E 'https?://[^" ]+' "$root"/smali* | grep -v -E '/com/(google|revenuecat|amazon)/' | head -n 250 >> "$report"
-            echo "=== premium/auth resource identifiers used in app smali ===" >> "$report"
-            grep -R -n -E 'error_message_premium_account_required|error_message_authentication_expired|live_tv_warning_premium|snack_message_premium_livetv_exceed|live_tv_full_screen_premium|go_to_companion|your_nextv_entitlement_is_already_active' "$root"/smali* | head -n 300 >> "$report"
+            echo "=== premium/auth resource IDs ===" >> "$report"
+            grep -E 'name="(error_message_premium_account_required|error_message_authentication_expired|live_tv_warning_premium|snack_message_premium_livetv_exceed|live_tv_full_screen_premium|go_to_companion|your_nextv_entitlement_is_already_active)"' "$root"/res/values/public.xml >> "$report"
+            echo "=== premium/auth resource references ===" >> "$report"
+            grep -R -n -E 'error_message_premium_account_required|error_message_authentication_expired|live_tv_warning_premium|snack_message_premium_livetv_exceed|live_tv_full_screen_premium|go_to_companion|your_nextv_entitlement_is_already_active|entitlement|premium' "$root"/smali/Ga "$root"/smali/Qb 2>/dev/null | head -n 500 >> "$report"
             echo "=== manifest commercial components ===" >> "$report"
             grep -n -i -E 'billing|revenuecat|amazon.device.iap|paywall' "$root/AndroidManifest.xml" >> "$report"
           else
