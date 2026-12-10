@@ -61,3 +61,5 @@ print("Manifest, app-name strings, layouts, Compose code and player code were no
 # Build source: official TRAILER_09_LIVE_TV_UNLIMITED release; colors only.
 
 # Rebuild from untouched TRAILER 09 base (not the Live TV Unlimited derivative).
+
+# Input APK is the first working Live TV Unlimited artifact (Actions run 48567173809).
