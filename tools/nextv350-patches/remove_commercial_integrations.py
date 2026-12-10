@@ -100,12 +100,18 @@ if policy_count != 4:
 # and v(long) persists increments. Return zero and ignore increments so callers
 # cannot reach the warning/block thresholds; leave playback and player classes intact.
 import re
-quota_file = root / "smali" / "p079de" / "c.smali"
-if not quota_file.is_file():
-    candidates = list(root.glob("smali*/p079de/c.smali"))
-    if len(candidates) != 1:
-        raise SystemExit("Expected exactly one p079de/c.smali preferences class")
-    quota_file = candidates[0]
+quota_candidates = []
+for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
+    for candidate in smali_root.rglob("*.smali"):
+        candidate_text = candidate.read_text(encoding="utf-8", errors="replace")
+        if ("implements LKd/n;" in candidate_text
+                and ".method public final u()J" in candidate_text
+                and ".method public final v(J)V" in candidate_text):
+            quota_candidates.append(candidate)
+if len(quota_candidates) != 1:
+    raise SystemExit("Expected exactly one Kd.n preferences implementation with quota methods; found "
+                     + str(len(quota_candidates)))
+quota_file = quota_candidates[0]
 quota_text = quota_file.read_text(encoding="utf-8", errors="replace")
 
 def replace_method_body(text, signature, body, locals_count):
