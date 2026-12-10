@@ -1,0 +1,1 @@
+Visual-only banner patch. The trailer playback engine, extractor, Media3, audio/video pipeline and timing are preserved unchanged.
