@@ -56,8 +56,28 @@ jobs:
                       for line in s.splitlines():
                           if re.search(r"#[0-9A-Fa-f]{6,8}|color|theme|background|surface|primary|secondary", line, re.I):
                               lines.append(line[:500])
+          # Compose colors are often inlined as packed ARGB Long constants in DEX smali.
+          from collections import Counter
+          consts = Counter()
+          color_contexts = []
+          for smali in sorted(root.glob("smali*/**/*.smali")):
+              try: source = smali.read_text(encoding="utf-8", errors="ignore")
+              except Exception: continue
+              for match in re.finditer(r"(?m)^\s*const-wide(?:/32|/16)?\s+[^,]+,\s*(0x[0-9a-fA-F]+)", source):
+                  value = match.group(1).lower()
+                  if len(value) >= 8:
+                      consts[value] += 1
+              if "ColorKt;->Color" in source or "androidx/compose/ui/graphics/Color" in source:
+                  hits = [ln.strip() for ln in source.splitlines() if "ColorKt;->Color" in ln or "androidx/compose/ui/graphics/Color" in ln or re.search(r"const-wide(?:/32|/16)?\s+[^,]+,\s*0x[0-9a-fA-F]{8,}", ln)]
+                  if hits:
+                      color_contexts.append(f"### {smali.relative_to(root)}")
+                      color_contexts.extend(hits[:60])
+          lines.append("### DEX packed color constants (frequency)")
+          lines.extend(f"{v} = {n}" for v,n in consts.most_common(250))
+          lines.append("### Compose Color constructor contexts")
+          lines.extend(color_contexts[:1000])
           output.write_text("\n".join(lines), encoding="utf-8")
-          print("\n".join(lines[:500]))
+          print("\n".join(lines[:1000]))
           print(f"\nReport lines: {len(lines)}")
           PY
       - uses: actions/upload-artifact@v4
