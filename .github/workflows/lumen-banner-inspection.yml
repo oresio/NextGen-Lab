@@ -1,0 +1,35 @@
+name: Lumen banner implementation inspection
+on:
+  push:
+    branches:
+      - test/lumen-glass-theme
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Apktool
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Decode exact Lumen base and inspect banner code
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk -o "$RUNNER_TEMP/base.apk"
+          echo "ba8b7e73542e9cb611b02a05b008dbf85d9a6a6793f0507d5f2c40207df20eaa  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/inspect_lumen_banner.py "$RUNNER_TEMP/decoded"
+          cp /tmp/lumen-banner-smali-report.txt "$RUNNER_TEMP/lumen-banner-smali-report.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen_Banner_Implementation_Inspection
+          path: ${{ runner.temp }}/lumen-banner-smali-report.txt
+          retention-days: 7
