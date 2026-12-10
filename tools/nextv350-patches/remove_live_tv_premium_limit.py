@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disable only the daily Live TV premium viewing quota in TRAILER 09."""
+"""Disable the daily Live TV quota and hide only its limit-related notices."""
 from pathlib import Path
 import re
 import sys
@@ -37,10 +37,36 @@ def patch_method(text: str, signature: str, replacement: str, locals_count: int)
     new_body = body[:reg.start()] + f".locals {locals_count}\n    {replacement}\n"
     return text[:match.start(2)] + new_body + text[match.end(2):]
 
-# Only the two preference methods involved in the daily viewing quota change.
 source = patch_method(source, "u()J", "const-wide/16 v0, 0x0\n    return-wide v0", 2)
 source = patch_method(source, "v(J)V", "return-void", 0)
-
 path.write_text(source, encoding="utf-8")
-print(f"Patched only daily Live TV quota methods in {path.relative_to(root)}")
-print("No manifest, billing, account, companion, player or playback files changed.")
+print(f"Patched daily quota methods in {path.relative_to(root)}")
+
+# Compose Multiplatform string tables are UTF-8 text files with Base64 values.
+# Keep each resource key/entry intact, but blank only the three quota notices.
+notice_keys = {
+    "live_tv_warning_premium",
+    "snack_message_premium_livetv_exceed",
+    "live_tv_full_screen_premium",
+}
+changed = {key: 0 for key in notice_keys}
+resource_root = root / "assets" / "composeResources"
+for cvr in resource_root.rglob("strings.commonMain.cvr"):
+    lines = cvr.read_text(encoding="utf-8").splitlines()
+    out = []
+    touched = False
+    for line in lines:
+        parts = line.split("|", 2)
+        if len(parts) == 3 and parts[0] == "string" and parts[1] in notice_keys:
+            changed[parts[1]] += 1
+            out.append(parts[0] + "|" + parts[1] + "|")
+            touched = True
+        else:
+            out.append(line)
+    if touched:
+        cvr.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+missing = [key for key, count in changed.items() if count == 0]
+if missing:
+    raise SystemExit("Quota notice resources not found: " + ", ".join(missing))
+print("Blanked only limit notices across locales: " + ", ".join(f"{k}={v}" for k, v in changed.items()))
