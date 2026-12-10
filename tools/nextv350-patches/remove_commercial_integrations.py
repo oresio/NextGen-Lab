@@ -95,6 +95,46 @@ for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
 if policy_count != 4:
     raise SystemExit("Expected four TermsHub policy/EULA actions; patched " + str(policy_count))
 
+# Disable only the daily Live TV viewing quota.
+# In Preferences (p079de/c), u() reads the current day's accumulated watch time
+# and v(long) persists increments. Return zero and ignore increments so callers
+# cannot reach the warning/block thresholds; leave playback and player classes intact.
+import re
+quota_file = root / "smali" / "p079de" / "c.smali"
+if not quota_file.is_file():
+    candidates = list(root.glob("smali*/p079de/c.smali"))
+    if len(candidates) != 1:
+        raise SystemExit("Expected exactly one p079de/c.smali preferences class")
+    quota_file = candidates[0]
+quota_text = quota_file.read_text(encoding="utf-8", errors="replace")
+
+def replace_method_body(text, signature, body, locals_count):
+    pattern = re.compile(r"(?m)^(\\.method [^\\n]*" + re.escape(signature) + r"\\n)(.*?)(^\\.end method\\s*$)", re.S | re.M)
+    found = list(pattern.finditer(text))
+    if len(found) != 1:
+        raise SystemExit("Expected exactly one method " + signature + "; found " + str(len(found)))
+    match = found[0]
+    old = match.group(2)
+    if ".locals " in old:
+        old = re.sub(r"(?m)^\\.locals \\d+\\s*$", ".locals " + str(locals_count), old, count=1)
+    elif ".registers " in old:
+        # instance method: locals + receiver/parameters
+        params = 1 if signature == "u()J" else 3
+        old = re.sub(r"(?m)^\\.registers \\d+\\s*$", ".registers " + str(locals_count + params), old, count=1)
+    else:
+        raise SystemExit("No register declaration in " + signature)
+    # Keep method declaration and end marker, replace all executable instructions.
+    regline = re.search(r"(?m)^\\.(?:locals|registers) \\d+\\s*$", old)
+    if not regline:
+        raise SystemExit("Could not normalize registers for " + signature)
+    newbody = old[:regline.start()] + (".locals " + str(locals_count) + "\\n    " + body + "\\n")
+    return text[:match.start(2)] + newbody + text[match.end(2):]
+
+quota_text = replace_method_body(quota_text, "u()J", "const-wide/16 v0, 0x0\\n    return-wide v0", 2)
+quota_text = replace_method_body(quota_text, "v(J)V", "return-void", 0)
+quota_file.write_text(quota_text, encoding="utf-8")
+print("Disabled Live TV daily watch-time accounting and quota writes; playback code unchanged.")
+
 # Remove only store-billing declarations. Firebase Auth and operational services stay.
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 tree = ET.parse(manifest)
