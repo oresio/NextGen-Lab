@@ -40,8 +40,8 @@ jobs:
       - name: Download exact official release APK
         run: |
           set -euo pipefail
-          curl -fL --retry 3 https://github.com/oresio/NextGen-Lab/releases/download/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk -o "$RUNNER_TEMP/lumen-base.apk"
-          echo "ba8b7e73542e9cb611b02a05b008dbf85d9a6a6793f0507d5f2c40207df20eaa  $RUNNER_TEMP/lumen-base.apk" | sha256sum -c -
+          curl -fL --retry 3 https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk -o "$RUNNER_TEMP/lumen-base.apk"
+          echo "c9679bc04242d1448f2322b82ffa314c44b9d8efcf7eb2a926b7ddf5af0d6b68  $RUNNER_TEMP/lumen-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/lumen-base.apk" >/dev/null
       - name: Apply only palette and transparency values
         run: |
