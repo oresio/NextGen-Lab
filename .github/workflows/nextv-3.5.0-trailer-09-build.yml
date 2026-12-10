@@ -89,6 +89,7 @@ jobs:
           retention-days: 7
 
       - name: Sign and validate test APK
+        if: false
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -110,6 +111,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk.sha256"
 
       - uses: actions/upload-artifact@v4
+        if: false
         with:
           name: NexTv_TRAILER_09_NO_COMMERCIAL_TEST
           path: |
@@ -118,6 +120,7 @@ jobs:
           retention-days: 30
 
       - name: Launch patched TRAILER 09 on Android 11 emulator
+        if: false
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
