@@ -1,0 +1,87 @@
+name: NexTv 3.5.0 - Theme resource inspection
+
+on:
+  push:
+    branches:
+      - test/theme-glass-cyan-smali
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Apktool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip python3
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Decode current tested NexTv APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://github.com/oresio/NextGen-Lab/releases/download/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk -o "$RUNNER_TEMP/nextv.apk"
+          echo "ba8b7e73542e9cb611b02a05b008dbf85d9a6a6793f0507d5f2c40207df20eaa  $RUNNER_TEMP/nextv.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv.apk" -o "$RUNNER_TEMP/decoded"
+      - name: Report color and Compose theme resources
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/theme-resource-report.txt" <<'PY'
+          from pathlib import Path
+          import re, sys
+          root, output = Path(sys.argv[1]), Path(sys.argv[2])
+          lines = []
+          for p in sorted((root / "res").rglob("*")):
+              if p.is_file() and (p.suffix == ".xml" or "color" in p.parts[-2].lower() or "values" in p.parts[-2].lower()):
+                  try: s = p.read_text(encoding="utf-8", errors="ignore")
+                  except Exception: continue
+                  if re.search(r"#[0-9A-Fa-f]{6,8}", s):
+                      hits = re.findall(r".{0,100}#[0-9A-Fa-f]{6,8}.{0,100}", s)
+                      lines.append(f"### {p.relative_to(root)}")
+                      lines.extend(hits[:150])
+          cr = root / "assets" / "composeResources"
+          for p in sorted(cr.rglob("*")) if cr.exists() else []:
+              if p.is_file() and p.suffix in {".cvr", ".xml", ".json"}:
+                  try: s = p.read_text(encoding="utf-8", errors="ignore")
+                  except Exception: continue
+                  if re.search(r"#[0-9A-Fa-f]{6,8}|color|theme|background|surface|primary|secondary", s, re.I):
+                      lines.append(f"### {p.relative_to(root)}")
+                      for line in s.splitlines():
+                          if re.search(r"#[0-9A-Fa-f]{6,8}|color|theme|background|surface|primary|secondary", line, re.I):
+                              lines.append(line[:500])
+          # Compose colors are often inlined as packed ARGB Long constants in DEX smali.
+          from collections import Counter
+          consts = Counter()
+          color_contexts = []
+          for smali in sorted(root.glob("smali*/**/*.smali")):
+              try: source = smali.read_text(encoding="utf-8", errors="ignore")
+              except Exception: continue
+              for match in re.finditer(r"(?m)^\s*const-wide(?:/32|/16)?\s+[^,]+,\s*(0x[0-9a-fA-F]+)", source):
+                  value = match.group(1).lower()
+                  if len(value) >= 8:
+                      consts[value] += 1
+              if "ColorKt;->Color" in source or "androidx/compose/ui/graphics/Color" in source:
+                  hits = [ln.strip() for ln in source.splitlines() if "ColorKt;->Color" in ln or "androidx/compose/ui/graphics/Color" in ln or re.search(r"const-wide(?:/32|/16)?\s+[^,]+,\s*0x[0-9a-fA-F]{8,}", ln)]
+                  if hits:
+                      color_contexts.append(f"### {smali.relative_to(root)}")
+                      color_contexts.extend(hits[:60])
+          lines.append("### DEX packed color constants (frequency)")
+          lines.extend(f"{v} = {n}" for v,n in consts.most_common(250))
+          lines.append("### Compose Color constructor contexts")
+          lines.extend(color_contexts[:1000])
+          output.write_text("\n".join(lines), encoding="utf-8")
+          print("\n".join(lines[:1000]))
+          print(f"\nReport lines: {len(lines)}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextv-theme-resource-report
+          path: ${{ runner.temp }}/theme-resource-report.txt
+          retention-days: 7
