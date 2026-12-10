@@ -116,13 +116,13 @@ def replace_method_body(text, signature, body, locals_count):
     match = found[0]
     old = match.group(2)
     if ".locals " in old:
-        old = re.sub(r"(?m)^\.locals \d+\s*$", ".locals " + str(locals_count), old, count=1)
+        old = re.sub(r"(?m)^\s*\.locals \d+\s*$", ".locals " + str(locals_count), old, count=1)
     elif ".registers " in old:
         params = 1 if signature == "u()J" else 3
-        old = re.sub(r"(?m)^\.registers \d+\s*$", ".registers " + str(locals_count + params), old, count=1)
+        old = re.sub(r"(?m)^\s*\.registers \d+\s*$", ".registers " + str(locals_count + params), old, count=1)
     else:
         raise SystemExit("No register declaration in " + signature)
-    regline = re.search(r"(?m)^\.(?:locals|registers) \d+\s*$", old)
+    regline = re.search(r"(?m)^\s*\.(?:locals|registers) \d+\s*$", old)
     if not regline:
         raise SystemExit("Could not normalize registers for " + signature)
     newbody = old[:regline.start()] + ".locals " + str(locals_count) + "\n    " + body + "\n"
