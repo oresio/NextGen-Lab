@@ -57,6 +57,7 @@ jobs:
           set -euo pipefail
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/trailer03-decoded"
+          python3 tools/nextv350-patches/remove_commercial_integrations.py "$RUNNER_TEMP/trailer03-decoded"
           python3 tools/nextv350-patches/patch_home_hero_trailer.py "$RUNNER_TEMP/trailer03-decoded"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer03-decoded" -o "$RUNNER_TEMP/base-overlay-unsigned.apk"
           unzip -t "$RUNNER_TEMP/base-overlay-unsigned.apk" >/dev/null
