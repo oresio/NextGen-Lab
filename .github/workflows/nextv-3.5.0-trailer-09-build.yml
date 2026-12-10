@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -296,21 +296,4 @@ jobs:
             ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09.apk.sha256
           retention-days: 30
 
-      - name: Publish TRAILER 09 release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="nextv-3.5.0-trailer-09"
-          title="NexTv 3.5.0 TRAILER 09 - TextureView + poster reveal + Media3 1.6.1"
-          notes="Base binária exata da TRAILER 03. Poster e vídeo partilham o mesmo contentor Android nativo; o poster é ocultado apenas após o primeiro frame do ExoPlayer. Runtime NexTv_trailer_extractor próprio. Media3 1.6.1 mantido. APK assinada com o mesmo certificado da base."
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk.sha256" --clobber
-            gh release edit "$tag" --title "$title" --notes "$notes"
-          else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09.apk.sha256" --title "$title" --notes "$notes"
-          fi
-
-# Rebuild after TextureView concrete-implementation compatibility fix.
-
-# TRAILER 09 full VOD-state restore, lifecycle preservation, natural-end release, year, left-gradient and TMDB-rating mark rebuild (range-register fix)
+# Build outputs are kept as workflow artifacts only; never create or update GitHub Releases.
