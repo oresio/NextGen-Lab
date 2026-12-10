@@ -1,4 +1,4 @@
-name: NexTv 3.5.0 TRAILER 09 - remove only Live TV premium limit
+name: NexTv 3.5.0 TRAILER 09 - Live TV unlimited
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: nextv-trailer09-live-tv-limit-${{ github.ref }}
@@ -43,7 +43,7 @@ jobs:
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
 
-      - name: Download exact latest GitHub Release APK (TRAILER 09)
+      - name: Download exact TRAILER 09 APK from the latest GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,7 +52,7 @@ jobs:
           echo "c9679bc04242d1448f2322b82ffa314c44b9d8efcf7eb2a926b7ddf5af0d6b68  $RUNNER_TEMP/trailer09-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/trailer09-base.apk" >/dev/null
 
-      - name: Decode and patch only the Live TV premium quota
+      - name: Remove only daily Live TV quota and its notices
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/trailer09-base.apk" -o "$RUNNER_TEMP/trailer09-decoded"
@@ -62,9 +62,9 @@ jobs:
           test "$manifest_before" = "$manifest_after"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer09-decoded" -o "$RUNNER_TEMP/trailer09-quota-patched-unsigned.apk"
           unzip -t "$RUNNER_TEMP/trailer09-quota-patched-unsigned.apk" >/dev/null
-          echo "Verified: AndroidManifest unchanged; only the quota preference smali file was patched."
+          echo "Verified: manifest unchanged; only quota methods and three quota-notice string resources were modified."
 
-      - name: Sign and validate test APK
+      - name: Sign and validate release APK
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -75,19 +75,38 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           zipalign -f -p 4 "$RUNNER_TEMP/trailer09-quota-patched-unsigned.apk" "$RUNNER_TEMP/trailer09-quota-aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" "$RUNNER_TEMP/trailer09-quota-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk" "$RUNNER_TEMP/trailer09-quota-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk.sha256"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: NexTv_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST
+          name: NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED
           path: |
-            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk
-            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256
+            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk
+            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk.sha256
           retention-days: 30
 
-# Test artifact only. Never create or update GitHub Releases.
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED
+          name: NexTv 3.5.0 - TRAILER 09 - Live TV Unlimited
+          body: |
+            Base: exact NexTv 3.5.0 TRAILER 09 APK from the previous GitHub Release.
+
+            Changes:
+            - Removed the daily Live TV viewing-time quota.
+            - Removed the three Live TV time-limit notices from all bundled locales.
+
+            No changes to the player, trailers, IPTV, Xtream, EPG, TMDB, DNS, Cloudflare, or Android manifest.
+          files: |
+            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk
+            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk.sha256
+          draft: false
+          prerelease: false
+          make_latest: true
