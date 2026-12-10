@@ -87,9 +87,19 @@ jobs:
                   matches.extend(package.glob("*$*.smali"))
           if not matches:
               raise SystemExit("Could not locate existing app.nextv.trailer classes in decoded APK; refusing to append duplicate classes")
-          for path in set(matches):
+          # SettingsBannerCompose belongs to the settings UI, not the trailer
+          # bridge. It is referenced by the original app and has no replacement
+          # Java source in this patch set, so preserve it (including inner classes).
+          preserved = [p for p in set(matches)
+                       if p.name == "SettingsBannerCompose.smali"
+                       or p.name.startswith("SettingsBannerCompose$")]
+          replaced = [p for p in set(matches) if p not in preserved]
+          for path in replaced:
               path.unlink()
-          print("Removed existing trailer bridge smali classes for replacement:", len(set(matches)))
+          if not preserved:
+              raise SystemExit("SettingsBannerCompose smali was not found; refusing to build an APK that will crash in Settings")
+          print("Preserved settings classes:", ", ".join(str(p.relative_to(root)) for p in preserved))
+          print("Removed existing trailer bridge smali classes for replacement:", len(replaced))
           PY
 
       - name: Compile updated Lumen trailer bridge with Media3 1.6.1
