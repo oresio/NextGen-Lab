@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -37,11 +38,15 @@ jobs:
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
-      - name: Download exact official release APK
+      - name: Download the first working Live TV Unlimited artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fL --retry 3 https://github.com/oresio/NextGen-Lab/releases/download/nextv-3.5.0-trailer-09/NexTv_3.5.0_TRAILER_09.apk -o "$RUNNER_TEMP/lumen-base.apk"
-          echo "c9679bc04242d1448f2322b82ffa314c44b9d8efcf7eb2a926b7ddf5af0d6b68  $RUNNER_TEMP/lumen-base.apk" | sha256sum -c -
+          curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16414009201/zip -o "$RUNNER_TEMP/first-live-tv-unlimited.zip"
+          unzip -q "$RUNNER_TEMP/first-live-tv-unlimited.zip" -d "$RUNNER_TEMP/first-live-tv-unlimited"
+          cp "$RUNNER_TEMP/first-live-tv-unlimited/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" "$RUNNER_TEMP/lumen-base.apk"
+          echo "549bf8f2ebe59ebc7d8b894610b77daf038854539418df17e980b1b01acff7b5  $RUNNER_TEMP/lumen-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/lumen-base.apk" >/dev/null
       - name: Apply only palette and transparency values
         run: |
