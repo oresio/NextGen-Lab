@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nextv-trailer09-live-tv-limit-\${{ github.ref }}
+  group: nextv-trailer09-live-tv-limit-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -45,7 +45,7 @@ jobs:
 
       - name: Download exact latest GitHub Release APK (TRAILER 09)
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/oresio/NextGen-Lab/releases/assets/856581822" -o "$RUNNER_TEMP/trailer09-base.apk"
@@ -66,10 +66,10 @@ jobs:
 
       - name: Sign and validate test APK
         env:
-          SIGNING_KEYSTORE: \${{ secrets.SIGNING_KEYSTORE }}
-          KEYSTORE_PASSWORD: \${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: \${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
@@ -86,8 +86,8 @@ jobs:
         with:
           name: NexTv_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST
           path: |
-            \${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk
-            \${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256
+            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk
+            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256
           retention-days: 30
 
 # Test artifact only. Never create or update GitHub Releases.
