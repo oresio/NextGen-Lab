@@ -853,3 +853,5 @@ public final class TrailerBannerView extends FrameLayout {
         releasePlayer();
     }
 }
+
+// Lumen Glass banner panel implementation; original hero bounds and playback flow retained.
