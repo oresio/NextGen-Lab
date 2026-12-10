@@ -67,7 +67,7 @@ jobs:
           nums = [1 if p.name == "smali" else int(p.name.split("classes",1)[1]) for p in folders]
           name = f"classes{max(nums, default=1)+1}.dex"
           shutil.copy2(dexes[0], target/name)
-          (target/"glass-dex-name.txt").write_text(name+"\\n")
+          (target/"glass-dex-name.txt").write_text(name+"\n")
           print("Prepared isolated visual DEX for post-build append:", name)
           PY
 
