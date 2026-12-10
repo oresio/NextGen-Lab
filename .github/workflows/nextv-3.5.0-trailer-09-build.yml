@@ -4,9 +4,6 @@ name: NexTv 3.5.0 TRAILER 09 - TextureView + poster reveal
 # Rebuild after standard TextureView TextureView inside hero viewport
 
 on:
-  push:
-    branches:
-      - test/trailer-09-textureview-poster
   workflow_dispatch:
 
 permissions:
