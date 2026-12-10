@@ -74,6 +74,10 @@ jobs:
             grep -R -n -B 35 -A 45 'https://companion.nextv.fr/auth' "$root"/smali* 2>/dev/null >> "$report"
             echo "=== companion auth containing class ===" >> "$report"
             sed -n '1315,1415p' "$root/smali/Ga/c\$c\$a.smali" >> "$report" 2>/dev/null || true
+            echo "=== companion domain call contexts ===" >> "$report"
+            grep -R -n -B 24 -A 30 'https://companion.nextv.fr' "$root"/smali* 2>/dev/null >> "$report" || true
+            echo "=== external policy portal call contexts ===" >> "$report"
+            grep -R -n -B 24 -A 30 'portal.termshub.io' "$root"/smali* 2>/dev/null >> "$report" || true
             echo "=== app-owned web endpoints ===" >> "$report"
             grep -R -n -E 'https?://[^" ]+' "$root"/smali* | grep -v -E '/com/(google|revenuecat|amazon)/' | head -n 250 >> "$report"
             echo "=== premium/auth resource IDs ===" >> "$report"
