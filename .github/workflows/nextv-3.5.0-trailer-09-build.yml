@@ -76,6 +76,10 @@ jobs:
             sed -n '1315,1415p' "$root/smali/Ga/c\$c\$a.smali" >> "$report" 2>/dev/null || true
             echo "=== companion domain call contexts ===" >> "$report"
             grep -R -n -B 24 -A 30 'https://companion.nextv.fr' "$root"/smali* 2>/dev/null >> "$report" || true
+            echo "=== companion API helper class ===" >> "$report"
+            sed -n '1,260p' "$root/smali_classes4/vd/b.smali" >> "$report" 2>/dev/null || true
+            echo "=== companion API helper references ===" >> "$report"
+            grep -R -n 'Lvd/b;' "$root"/smali* 2>/dev/null | head -n 150 >> "$report" || true
             echo "=== external policy portal call contexts ===" >> "$report"
             grep -R -n -B 24 -A 30 'portal.termshub.io' "$root"/smali* 2>/dev/null >> "$report" || true
             echo "=== app-owned web endpoints ===" >> "$report"
