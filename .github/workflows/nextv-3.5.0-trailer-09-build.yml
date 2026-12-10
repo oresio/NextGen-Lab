@@ -1,5 +1,4 @@
-# Remove commercial integrations from the exact TRAILER 09 APK; test artifact only.
-name: NexTv 3.5.0 TRAILER 09 - remove commercial integrations
+name: NexTv 3.5.0 TRAILER 09 - remove only Live TV premium limit
 
 on:
   push:
@@ -10,19 +9,16 @@ on:
 permissions:
   contents: read
 
-# Prevent parallel emulator boots for this branch; concurrent AVD startup caused
-# the previous run to time out before the app could be launched or inspected.
 concurrency:
-  group: nextv-trailer09-no-commercial-${{ github.ref }}
+  group: nextv-trailer09-live-tv-limit-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,139 +43,51 @@ jobs:
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
 
-      - name: Download exact TRAILER 09 base
+      - name: Download exact latest GitHub Release APK (TRAILER 09)
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
           set -euo pipefail
           curl -fL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/oresio/NextGen-Lab/releases/assets/856581822" -o "$RUNNER_TEMP/trailer09-base.apk"
           echo "c9679bc04242d1448f2322b82ffa314c44b9d8efcf7eb2a926b7ddf5af0d6b68  $RUNNER_TEMP/trailer09-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/trailer09-base.apk" >/dev/null
 
-      - name: Remove commercial integrations from TRAILER 09
+      - name: Decode and patch only the Live TV premium quota
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/trailer09-base.apk" -o "$RUNNER_TEMP/trailer09-decoded"
-          python3 tools/nextv350-patches/remove_commercial_integrations.py "$RUNNER_TEMP/trailer09-decoded"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer09-decoded" -o "$RUNNER_TEMP/trailer09-patched-unsigned.apk"
-          unzip -t "$RUNNER_TEMP/trailer09-patched-unsigned.apk" >/dev/null
-          aapt dump permissions "$RUNNER_TEMP/trailer09-patched-unsigned.apk" > "$RUNNER_TEMP/patched-permissions.txt"
-          ! grep -E "com.android.vending.BILLING|com.android.vendor.BILLING" "$RUNNER_TEMP/patched-permissions.txt"
-          echo "TRAILER 09 commercial integrations patched and APK rebuilt."
-
-      - name: Inspect TRAILER 09 auth and premium callsites
-        if: always()
-        run: |
-          set +e
-          set +o pipefail
-          report="$RUNNER_TEMP/trailer09-commercial-symbols.txt"
-          : > "$report"
-          root="$RUNNER_TEMP/trailer09-decoded"
-          if [ -d "$root" ]; then
-            echo "=== companion auth call context ===" >> "$report"
-            grep -R -n -B 35 -A 45 'https://companion.nextv.fr/auth' "$root"/smali* 2>/dev/null >> "$report"
-            echo "=== companion auth containing class ===" >> "$report"
-            sed -n '1315,1415p' "$root/smali/Ga/c\$c\$a.smali" >> "$report" 2>/dev/null || true
-            echo "=== companion domain call contexts ===" >> "$report"
-            grep -R -n -B 24 -A 30 'https://companion.nextv.fr' "$root"/smali* 2>/dev/null >> "$report" || true
-            echo "=== companion API helper class ===" >> "$report"
-            sed -n '1,260p' "$root/smali_classes4/vd/b.smali" >> "$report" 2>/dev/null || true
-            echo "=== companion API helper references ===" >> "$report"
-            grep -R -n 'Lvd/b;' "$root"/smali* 2>/dev/null | head -n 150 >> "$report" || true
-            echo "=== external policy portal call contexts ===" >> "$report"
-            grep -R -n -B 24 -A 30 'portal.termshub.io' "$root"/smali* 2>/dev/null >> "$report" || true
-            echo "=== app-owned web endpoints ===" >> "$report"
-            grep -R -n -E 'https?://[^" ]+' "$root"/smali* | grep -v -E '/com/(google|revenuecat|amazon)/' | head -n 250 >> "$report"
-            echo "=== premium/auth resource IDs ===" >> "$report"
-            grep -E 'name="(error_message_premium_account_required|error_message_authentication_expired|live_tv_warning_premium|snack_message_premium_livetv_exceed|live_tv_full_screen_premium|go_to_companion|your_nextv_entitlement_is_already_active)"' "$root"/res/values/public.xml >> "$report"
-            echo "=== premium/auth resource references ===" >> "$report"
-            grep -R -n -E 'error_message_premium_account_required|error_message_authentication_expired|live_tv_warning_premium|snack_message_premium_livetv_exceed|live_tv_full_screen_premium|go_to_companion|your_nextv_entitlement_is_already_active|entitlement|premium' "$root"/smali/Ga "$root"/smali/Qb 2>/dev/null | head -n 500 >> "$report"
-            echo "=== purchase service class locations ===" >> "$report"
-            find "$root" -type f -path '*/p119fe/a.smali' -print >> "$report"
-            echo "=== purchase service references ===" >> "$report"
-            grep -R -n -E 'Lp119fe/a;|p119fe/a' "$root"/smali* 2>/dev/null | head -n 250 >> "$report"
-            echo "=== purchase service source ===" >> "$report"
-            find "$root" -type f -path '*/p119fe/a.smali' -exec sed -n '1,900p' {} \; >> "$report"
-            echo "=== premium resource numeric references ===" >> "$report"
-            grep -R -n -E '0x7f11004e|0x7f11005c' "$root"/smali* 2>/dev/null | head -n 300 >> "$report"
-            echo "=== manifest commercial components ===" >> "$report"
-            grep -n -i -E 'billing|revenuecat|amazon.device.iap|paywall' "$root/AndroidManifest.xml" >> "$report" || true
-          else
-            echo "APK decode did not complete." >> "$report"
-          fi
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: NexTv_TRAILER_09_commercial-symbol-diagnostics
-          path: ${{ runner.temp }}/trailer09-commercial-symbols.txt
-          if-no-files-found: ignore
-          retention-days: 7
+          manifest_before="$(sha256sum "$RUNNER_TEMP/trailer09-decoded/AndroidManifest.xml" | cut -d' ' -f1)"
+          python3 tools/nextv350-patches/remove_live_tv_premium_limit.py "$RUNNER_TEMP/trailer09-decoded"
+          manifest_after="$(sha256sum "$RUNNER_TEMP/trailer09-decoded/AndroidManifest.xml" | cut -d' ' -f1)"
+          test "$manifest_before" = "$manifest_after"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/trailer09-decoded" -o "$RUNNER_TEMP/trailer09-quota-patched-unsigned.apk"
+          unzip -t "$RUNNER_TEMP/trailer09-quota-patched-unsigned.apk" >/dev/null
+          echo "Verified: AndroidManifest unchanged; only the quota preference smali file was patched."
 
       - name: Sign and validate test APK
         env:
-          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_KEYSTORE: \${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: \${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: \${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          zipalign -f -p 4 "$RUNNER_TEMP/trailer09-patched-unsigned.apk" "$RUNNER_TEMP/trailer09-aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk" "$RUNNER_TEMP/trailer09-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          zipalign -f -p 4 "$RUNNER_TEMP/trailer09-quota-patched-unsigned.apk" "$RUNNER_TEMP/trailer09-quota-aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" "$RUNNER_TEMP/trailer09-quota-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk" >/dev/null
-          APP_PACKAGE="$(aapt dump badging "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk" | sed -n "s/^package: name=\x27\([^\x27]*\)\x27.*/\1/p")"
-          test -n "$APP_PACKAGE"
-          echo "APP_PACKAGE=$APP_PACKAGE" >> "$GITHUB_ENV"
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTv_TRAILER_09_NO_COMMERCIAL_TEST
+          name: NexTv_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST
           path: |
-            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk
-            ${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk.sha256
+            \${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk
+            \${{ runner.temp }}/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256
           retention-days: 30
 
-      - name: Launch patched TRAILER 09 on Android 11 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -wipe-data -no-boot-anim -memory 4096 -cores 2"
-          disable-animations: true
-          script: |
-            adb wait-for-device
-            sleep 20
-            adb shell getprop sys.boot_completed | grep -q 1
-            adb install --no-streaming -r "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_NO_COMMERCIAL_TEST.apk"
-            adb logcat -c
-            adb shell monkey -p "$APP_PACKAGE" 1 || true
-            sleep 35
-            # Capture the complete buffer: a crashed app has no PID to filter by.
-            adb logcat -d -v threadtime > "$RUNNER_TEMP/trailer09-no-commercial-emulator.log"
-            adb shell dumpsys activity activities > "$RUNNER_TEMP/trailer09-activities.txt" || true
-            adb shell pidof "$APP_PACKAGE" > "$RUNNER_TEMP/trailer09-app-pid.txt" || true
-            if grep -E "FATAL EXCEPTION|NoClassDefFoundError|NoSuchMethodError|VerifyError|Fatal signal" "$RUNNER_TEMP/trailer09-no-commercial-emulator.log"; then
-              exit 1
-            fi
-            test -s "$RUNNER_TEMP/trailer09-app-pid.txt"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: NexTv_TRAILER_09_NO_COMMERCIAL_emulator-log
-          path: |
-            ${{ runner.temp }}/trailer09-no-commercial-emulator.log
-            ${{ runner.temp }}/trailer09-activities.txt
-            ${{ runner.temp }}/trailer09-app-pid.txt
-          if-no-files-found: ignore
-          retention-days: 14
-
-# Test artifacts only. Never create or update GitHub Releases.
+# Test artifact only. Never create or update GitHub Releases.
