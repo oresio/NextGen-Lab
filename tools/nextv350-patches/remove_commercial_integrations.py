@@ -77,14 +77,16 @@ commercial_components = {
     "com.amazon.device.iap.ResponseReceiver",
 }
 removed_components = set()
-for node in list(application):
-    name = node.attrib.get(android + "name", "")
-    if name in commercial_components:
-        application.remove(node)
-        removed_components.add(name)
-    elif node.tag.endswith("meta-data") and name == "com.google.android.play.billingclient.version":
-        application.remove(node)
-        removed_components.add(name)
+# RevenueCat's AndroidX Startup initializer is nested inside InitializationProvider.
+for parent in doc.iter():
+    for node in list(parent):
+        name = node.attrib.get(android + "name", "")
+        if name in commercial_components:
+            parent.remove(node)
+            removed_components.add(name)
+        elif node.tag.endswith("meta-data") and name == "com.google.android.play.billingclient.version":
+            parent.remove(node)
+            removed_components.add(name)
 
 missing = commercial_components - removed_components
 if missing:
