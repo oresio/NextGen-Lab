@@ -27,13 +27,13 @@ for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
                 i += 1
                 continue
             import re
-            m = re.search(r'const-string(?:/jumbo)?\\s+(v\\d+),\\s*"https://companion\\.nextv\\.fr/auth"', line)
+            m = re.search(r'const-string(?:/jumbo)?\s+(v\d+),\s*"https://companion\.nextv\.fr/auth"', line)
             if not m:
                 raise SystemExit("Companion URL found in unexpected instruction: " + str(file))
             reg = m.group(1)
             call = None
             for j in range(i + 1, min(len(lines), i + 20)):
-                if "invoke-interface" in lines[j] and re.search(r"\\b" + re.escape(reg) + r"\\b", lines[j]) and "LU0/E1;->a(Ljava/lang/String;)V" in lines[j]:
+                if "invoke-interface" in lines[j] and re.search(r"\b" + re.escape(reg) + r"\b", lines[j]) and "LU0/E1;->a(Ljava/lang/String;)V" in lines[j]:
                     call = j
                     break
             if call is None:
