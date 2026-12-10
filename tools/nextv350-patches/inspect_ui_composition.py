@@ -1,14 +1,10 @@
 from pathlib import Path
-import re,sys
+import sys
 root=Path(sys.argv[1]); out=[]
 for rel in ["smali/wc/g.smali","smali/tc/j.smali"]:
  p=root/rel
- if not p.exists(): out.append("MISSING "+rel); continue
- s=p.read_text(errors="replace")
- out.append("\\n===== "+rel+" =====")
- for m in re.finditer(r"(?m)^\\.method .*?$",s):
-  e=s.find(".end method",m.start())
-  body=s[m.start():e+11]
-  out.append(body[:30000])
+ if p.exists():
+  data=p.read_text(errors="replace")
+  out.append("===== "+rel+" =====\\n"+data)
 Path(sys.argv[2]).write_text("\\n".join(out))
-print("report chars",sum(map(len,out)))
+print("Captured exact smali sources:", [(x, (root/x).stat().st_size) for x in ["smali/wc/g.smali","smali/tc/j.smali"] if (root/x).exists()])
