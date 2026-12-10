@@ -47,6 +47,20 @@ file, start, end, lines = matches[0]
 del lines[start:end + 1]
 file.write_text("".join(lines), encoding="utf-8")
 
+# The remaining companion domain belongs only to the obsolete TV activation
+# code flow (page=initTv). Keep its URI structure local so it cannot contact
+# the former companion website.
+helper_candidates = list(root.glob("smali*/vd/b.smali"))
+if len(helper_candidates) != 1:
+    raise SystemExit("Expected one companion TV activation helper; found " + str(len(helper_candidates)))
+helper = helper_candidates[0]
+helper_text = helper.read_text(encoding="utf-8")
+if helper_text.count("companion.nextv.fr") != 2:
+    raise SystemExit("Unexpected companion activation host references")
+helper_text = helper_text.replace("https://companion.nextv.fr", "https://127.0.0.1")
+helper_text = helper_text.replace("companion.nextv.fr", "127.0.0.1")
+helper.write_text(helper_text, encoding="utf-8")
+
 # Disable the external TermsHub privacy/EULA browser actions without disturbing
 # the surrounding settings/about screen. Each URL is replaced and its branch
 # is made unconditional to the existing post-link continuation label.
@@ -134,8 +148,8 @@ tree.write(manifest, encoding="utf-8", xml_declaration=True)
 for smali_root in sorted(p for p in root.glob("smali*") if p.is_dir()):
     for smali in smali_root.rglob("*.smali"):
         remaining = smali.read_text(encoding="utf-8", errors="replace")
-        if auth_url in remaining:
-            raise SystemExit("Companion auth URL remains in " + str(smali))
+        if "companion.nextv.fr" in remaining:
+            raise SystemExit("Companion host remains in " + str(smali))
         if "https://portal.termshub.io/" in remaining:
             raise SystemExit("TermsHub policy URL remains in " + str(smali))
 manifest_text = manifest.read_text(encoding="utf-8")
@@ -148,6 +162,7 @@ for token in commercial_components | {
         raise SystemExit("Commercial manifest residue: " + token)
 
 print("Removed the companion.nextv.fr/auth browser hand-off.")
+print("Redirected the obsolete TV activation host to localhost; no companion network target remains.")
 print("Disabled all four TermsHub privacy/EULA browser actions.")
 print("Removed RevenueCat, Google Play Billing and Amazon IAP manifest declarations.")
 print("Preserved Firebase and all operational IPTV/Xtream, TMDB, EPG, Cloudflare, DNS and playback code.")
