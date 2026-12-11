@@ -25,27 +25,29 @@ jobs:
           curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r10/NexTv_3.5.0_r10.apk -o "$RUNNER_TEMP/r10.apk"
           echo "6286bff33d40f0d4208142845a6a42e1d5e90fb8ecb4acd7abda352621f224c0  $RUNNER_TEMP/r10.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r10.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Extract main navigation and Settings implementation
+      - name: Extract navigation and button styling implementation
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import os,re
           root=Path(os.environ['RUNNER_TEMP'])/'decoded'
+          paths=[
+              'smali/Fb/j.smali','smali/Fb/a.smali',
+              'smali/l4/z.smali','smali/l4/i.smali','smali/l4/g.smali',
+              'smali/l4/j.smali','smali/l4/e.smali','smali/l4/d.smali',
+              'smali/l4/A.smali'
+          ]
           out=[]
-          terms=('RootNavBar','NavBar','MainScreen','SettingsScreen','Settings')
-          for p in sorted(root.glob('smali*/**/*.smali')):
-              s=p.read_text(encoding='utf-8',errors='ignore')
-              src=re.search(r'^\\.source "([^"]+)"',s,re.M)
-              source=src.group(1) if src else ''
-              # Keep source-file names and methods whose debug strings identify the root navigation/settings UI.
-              if any(t.lower() in source.lower() for t in terms) or any(t in s for t in ('RootNavBar.kt','SettingsScreen.kt','MainScreen.kt')):
-                  cls=re.search(r'^\\.class .*? (L[^;]+;)',s,re.M)
-                  out.append(f"===== {p.relative_to(root)} | {source} | {cls.group(1) if cls else '?'} =====\\n{s}")
+          for rel in paths:
+              matches=list(root.glob('smali*/'+rel.split('/',1)[1]))
+              for p in matches:
+                  s=p.read_text(encoding='utf-8',errors='ignore')
+                  out.append(f"===== {p.relative_to(root)} =====\n{s}")
           dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
-          dest.write_text('\\n\\n'.join(out),encoding='utf-8')
-          print('Matched classes:',len(out),'report bytes:',dest.stat().st_size)
-          if not out:
-              raise SystemExit('No root navigation/settings classes found; inspect not conclusive')
+          dest.write_text('\n\n'.join(out),encoding='utf-8')
+          print('Matched files:',len(out),'report bytes:',dest.stat().st_size)
+          if len(out)<2:
+              raise SystemExit('Navigation classes not found; inspection inconclusive')
           PY
       - uses: actions/upload-artifact@v4
         with:
