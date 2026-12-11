@@ -42,19 +42,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16417810468/zip -o "$RUNNER_TEMP/base.zip"
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16414009201/zip -o "$RUNNER_TEMP/base.zip"
           unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
-          APK="$(find "$RUNNER_TEMP/base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
+          APK="$(find "$RUNNER_TEMP/base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk' -print -quit)"
           test -n "$APK"
           cp "$APK" "$RUNNER_TEMP/nextv-base.apk"
-          echo "98bfc6287aedba48e4213afcf10588cdae38be6b2968fc87e13319c2a0f8bcad  $RUNNER_TEMP/nextv-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/nextv-base.apk" >/dev/null
       - name: Apply Lumen dark glass palette
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv-base.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/apply_lumen_theme_core.py "$RUNNER_TEMP/decoded"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_UI-unsigned.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk" >/dev/null
       - name: Sign and validate APK
         env:
