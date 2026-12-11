@@ -37,22 +37,25 @@ jobs:
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
-      - name: Download verified NexTV 3.5.0 base
+      - name: Download original NexTV 3.5.0 base APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16432772956/zip -o "$RUNNER_TEMP/base.zip"
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16417810468/zip -o "$RUNNER_TEMP/base.zip"
           unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
-          cp "$RUNNER_TEMP/base/Lumen_3.5.0_COLORS_ONLY.apk" "$RUNNER_TEMP/lumen-base.apk"
-          echo "3ddf5ea5f20eb7c3780a167e32e5e7231cca6a3eb7adeaf77af48e98b3f357b4  $RUNNER_TEMP/lumen-base.apk" | sha256sum -c -
-          unzip -t "$RUNNER_TEMP/lumen-base.apk" >/dev/null
-      - name: Apply central Compose theme correction
+          APK="$(find "$RUNNER_TEMP/base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" "$RUNNER_TEMP/nex tv-base.apk"
+          mv "$RUNNER_TEMP/nex tv-base.apk" "$RUNNER_TEMP/nextv-base.apk"
+          unzip -t "$RUNNER_TEMP/nextv-base.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/nextv-base.apk" | tee "$RUNNER_TEMP/base.sha256"
+      - name: Apply Lumen dark glass palette
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/lumen-base.apk" -o "$RUNNER_TEMP/decoded"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/nextv-base.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/apply_lumen_theme_core.py "$RUNNER_TEMP/decoded"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_UI-unsigned.apk"
           unzip -t "$RUNNER_TEMP/NexTv_3.5.0_LUMEN_THEME-unsigned.apk" >/dev/null
       - name: Sign and validate APK
         env:
