@@ -44,8 +44,8 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
-          curl --http1.1 -fL --retry 5 --retry-all-errors https://repo.maven.apache.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
-          curl --http1.1 -fL --retry 5 --retry-all-errors https://repo.maven.apache.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar -o "$RUNNER_TEMP/smali.jar"
+          curl --http1.1 -fL --retry 5 --retry-all-errors https://github.com/baksmali/smali/releases/download/v3.0.10/baksmali-3.0.10-fat.jar -o "$RUNNER_TEMP/baksmali.jar"
+          curl --http1.1 -fL --retry 5 --retry-all-errors https://github.com/baksmali/smali/releases/download/v3.0.10/smali-3.0.10-fat.jar -o "$RUNNER_TEMP/smali.jar"
 
       - name: Download and verify exact stable base
         env:
