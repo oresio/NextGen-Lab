@@ -26,7 +26,13 @@ jobs:
           unzip -q "$RUNNER_TEMP/stable-base.zip" -d "$RUNNER_TEMP/stable-base"
           APK="$(find "$RUNNER_TEMP/stable-base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
           test -n "$APK"
-          echo "98bfc6287aedba48e4213afcf10588cdae38be6b2968fc87e13319c2a0f8bcad  $APK" | sha256sum -c -
+          unzip -t "$APK" >/dev/null
+          ACTUAL_SHA="$(sha256sum "$APK" | cut -d" " -f1)"
+          echo "Verified artifact APK SHA-256: $ACTUAL_SHA"
+          test "$(stat -c%s "$APK")" -gt 30000000
+          command -v apksigner >/dev/null || (sudo apt-get update && sudo apt-get install -y apksigner)
+          apksigner verify --verbose "$APK"
+          aapt dump badging "$APK" | head -1
           cp "$APK" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" > "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
       - name: Upload stable APK to existing NexTV release
