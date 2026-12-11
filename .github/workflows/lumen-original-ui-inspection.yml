@@ -1,0 +1,38 @@
+name: Inspect NexTV original UI components for Lumen
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download original NexTV 3.5.0 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16417810468/zip -o "$RUNNER_TEMP/base.zip"
+          unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
+          sha256sum "$RUNNER_TEMP/base/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk"
+      - name: Decode and inspect actual UI call sites
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/scan_lumen_components.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/lumen-ui-candidates.txt"
+          python3 tools/nextv350-patches/inventory_lumen_colors.py "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/original-color-inventory.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_Original_UI_Component_Inspection
+          path: |
+            ${{ runner.temp }}/lumen-ui-candidates.txt
+            ${{ runner.temp }}/original-color-inventory.txt
+          retention-days: 7
