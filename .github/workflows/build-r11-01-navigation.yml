@@ -1,0 +1,90 @@
+name: Build NexTV 3.5.0 r11_01 navigation
+on:
+  push:
+    branches: [work/nextv-r11-01-home-weather-clock]
+    paths:
+      - '.github/workflows/build-r11-01-navigation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android build tools
+        run: sdkmanager "build-tools;35.0.0"
+      - name: Download and verify r11 base APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
+      - name: Move Settings before the six navigation entries
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          smali=Path(os.environ["RUNNER_TEMP"])/"decoded"/"smali"/"Fb"/"j.smali"
+          s=smali.read_text(encoding="utf-8")
+          a=s.index(".method public static final g(")
+          b=s.index(".end method",a)+len(".end method")
+          method=s[a:b]
+          map_anchor="    const v3, 0x56e4c4bc"
+          spacer_anchor="    sget-object v17, Landroidx/compose/ui/e;->a:Landroidx/compose/ui/e$a;"
+          settings_anchor="    invoke-interface {v15, v0}, Lh0/l;->T(Ljava/lang/Object;)Z"
+          settings_call="    invoke-static/range {v4 .. v18}, Ll4/z;->a("
+          close_anchor="    invoke-interface {v3}, Lh0/l;->R()V"
+          if method.count(map_anchor)!=1 or method.count(spacer_anchor)!=1 or method.count(settings_anchor)!=1 or method.count(settings_call)!=1:
+              raise SystemExit("Unexpected RootNavBar bytecode structure; refusing to patch")
+          map_pos=method.index(map_anchor)
+          settings_start=method.index(settings_anchor)
+          call_pos=method.index(settings_call,settings_start)
+          settings_end=method.index("\n",call_pos)
+          spacer_pos=method.index(spacer_anchor)
+          close_pos=method.index(close_anchor,settings_end)
+          if not (map_pos < spacer_pos < settings_start < call_pos < close_pos):
+              raise SystemExit("Unexpected Settings/Spacer/Map order; refusing to patch")
+          settings_block=method[settings_start:settings_end]
+          method=method[:settings_start]+method[settings_end:]
+          map_pos=method.index(map_anchor)
+          method=method[:map_pos]+settings_block+"\n\n"+method[map_pos:]
+          spacer_pos=method.index(spacer_anchor)
+          reset="    sget-object v16, LF/l0;->a:LF/l0;\n\n"
+          method=method[:spacer_pos]+reset+method[spacer_pos:]
+          s=s[:a]+method+s[b:]
+          smali.write_text(s,encoding="utf-8")
+          print("Settings composition moved before the navigation map; spacer remains after the map.")
+          PY
+      - name: Build, align, sign and verify
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/unsigned.apk"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          "$BT/zipalign" -f -p 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --verbose "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk"
+          cert="$("$BT/apksigner" verify --print-certs "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          unzip -t "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | tee "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_3.5.0_r11_01_navigation
+          path: |
+            ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk
+            ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk.sha256
+          if-no-files-found: error
