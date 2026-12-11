@@ -31,19 +31,13 @@ jobs:
           from pathlib import Path
           import os,re
           root=Path(os.environ['RUNNER_TEMP'])/'decoded'
-          paths=[
-              'smali/Fb/j.smali','smali/Fb/a.smali',
-              'smali/l4/z.smali','smali/l4/i.smali','smali/l4/g.smali',
-              'smali/l4/j.smali','smali/l4/e.smali','smali/l4/d.smali',
-              'smali/l4/A.smali','smali/l4/y.smali',
-              'smali/Fb/a$a.smali','smali/Fb/a$b.smali'
-          ]
+          wanted={'j.smali','a.smali','z.smali','i.smali','g.smali','e.smali','d.smali','A.smali','y.smali'}
           out=[]
-          for rel in paths:
-              matches=list(root.glob('smali*/'+rel.split('/',1)[1]))
-              for p in matches:
+          for p in root.rglob('*.smali'):
+              if p.name in wanted and (p.name!='a.smali' or 'Fb/' in str(p)):
                   s=p.read_text(encoding='utf-8',errors='ignore')
                   out.append(f"===== {p.relative_to(root)} =====\n{s}")
+          dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
           dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
           dest.write_text('\n\n'.join(out),encoding='utf-8')
           print('Matched files:',len(out),'report bytes:',dest.stat().st_size)
