@@ -31,16 +31,16 @@ jobs:
           from pathlib import Path
           import os,re
           root=Path(os.environ['RUNNER_TEMP'])/'decoded'
-          wanted={'j.smali','a.smali','z.smali','i.smali','g.smali','e.smali','d.smali','A.smali','y.smali'}
+          wanted={'j.smali','a.smali','a$a.smali','a$b.smali','z.smali','i.smali','g.smali','e.smali','d.smali','A.smali','y.smali'}
           out=[]
           for p in root.rglob('*.smali'):
-              if p.name in wanted and (p.name!='a.smali' or 'Fb/' in str(p)):
+              if p.name in wanted and (p.name not in {'a.smali','a$a.smali','a$b.smali'} or 'Fb/' in str(p)):
                   s=p.read_text(encoding='utf-8',errors='ignore')
                   out.append(f"===== {p.relative_to(root)} =====\n{s}")
           dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
           dest.write_text('\n\n'.join(out),encoding='utf-8')
           print('Matched files:',len(out),'report bytes:',dest.stat().st_size)
-          if len(out)<2:
+          if not any('Fb/a$a.smali' in x for x in out) or not any('Fb/a$b.smali' in x for x in out):
               raise SystemExit('Navigation classes not found; inspection inconclusive')
           PY
       - uses: actions/upload-artifact@v4
