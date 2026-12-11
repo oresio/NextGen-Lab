@@ -103,7 +103,7 @@ jobs:
                       raise SystemExit(f"Unexpected changed APK entry: {name}")
           print(f"Suppressed the three Live TV Premium toast strings in {changed} locale entries. DEX and all other app files unchanged.")
           PY
-          unzip -t "$RUNNER_TEMP/nextv-toast-patched-unsigned.apk" >/dev/null
+          unzip -t "$RUNNER_TEMP/nextv-premium-toasts-patched-unsigned.apk" >/dev/null
 
       - name: Sign and validate APK with the existing NexTV signing key
         env:
