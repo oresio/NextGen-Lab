@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/inspect"
-          cp "$RUNNER_TEMP/decoded/smali/Fb/j.smali" "$RUNNER_TEMP/inspect/Fb-j.smali"
+          cp -R "$RUNNER_TEMP/decoded/smali/Fb" "$RUNNER_TEMP/inspect/Fb"
           grep -n -A900 '^.method public static final g(' "$RUNNER_TEMP/decoded/smali/Fb/j.smali" > "$RUNNER_TEMP/inspect/RootNavBar-method.txt"
           find "$RUNNER_TEMP/decoded/res" -maxdepth 3 -type f | sort > "$RUNNER_TEMP/inspect/resources.txt"
           cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/inspect/"
