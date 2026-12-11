@@ -1,0 +1,57 @@
+name: Inspect Lumen top bar profile button
+on:
+  push:
+    branches: [test/lumen-reference-ui]
+    paths:
+      - '.github/workflows/lumen-remove-profile-button-inspect.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download exact r10 APK and decode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip python3
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16555213300/zip -o "$RUNNER_TEMP/r10.zip"
+          unzip -q "$RUNNER_TEMP/r10.zip" -d "$RUNNER_TEMP/r10"
+          find "$RUNNER_TEMP/r10" -type f -name '*.apk' -print
+          APK="$(find "$RUNNER_TEMP/r10" -type f -name '*.apk' | head -n1)"
+          test -n "$APK"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$APK" -o "$RUNNER_TEMP/decoded"
+      - name: Extract candidate top-bar composables
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path(__import__('os').environ['RUNNER_TEMP'])/'decoded'
+          out=[]
+          pat=re.compile(r'\.source "([^"]+)"')
+          for p in sorted(root.glob('smali*/**/*.smali')):
+              s=p.read_text(encoding='utf-8',errors='ignore')
+              m=pat.search(s)
+              if not m: continue
+              src=m.group(1).lower()
+              if any(x in src for x in ('nav','header','profile','account','topbar','toolbar','home')):
+                  out.append(f"===== {p.relative_to(root)} | {m.group(1)} =====\n{s}")
+          dest=Path(__import__('os').environ['RUNNER_TEMP'])/'topbar-candidates.txt'
+          dest.write_text('\n\n'.join(out),encoding='utf-8')
+          print('Candidate classes:',len(out))
+          print('Report bytes:',dest.stat().st_size)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen_TopBar_Profile_Inspection
+          path: ${{ runner.temp }}/topbar-candidates.txt
