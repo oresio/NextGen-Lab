@@ -32,7 +32,6 @@ jobs:
           test "$(stat -c%s "$APK")" -gt 30000000
           command -v apksigner >/dev/null || (sudo apt-get update && sudo apt-get install -y apksigner)
           apksigner verify --verbose "$APK"
-          aapt dump badging "$APK" | head -1
           cp "$APK" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" > "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
       - name: Publish verified stable APK asset to existing NexTV release
