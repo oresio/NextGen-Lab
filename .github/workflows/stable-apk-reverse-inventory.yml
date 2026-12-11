@@ -1,0 +1,84 @@
+name: Reverse inventory of stable NexTV APK
+on:
+  push:
+    branches: [test/lumen-reference-ui]
+    paths:
+      - '.github/workflows/stable-apk-reverse-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Apktool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip python3
+          curl -fL --retry 5 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Retrieve exact stable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16414009201/zip -o "$RUNNER_TEMP/stable.zip"
+          unzip -q "$RUNNER_TEMP/stable.zip" -d "$RUNNER_TEMP/stable"
+          APK="$(find "$RUNNER_TEMP/stable" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk' -print -quit)"
+          test -n "$APK"
+          mkdir -p "$RUNNER_TEMP/inventory"
+          cp "$APK" "$RUNNER_TEMP/inventory/stable-base.apk"
+          sha256sum "$APK" > "$RUNNER_TEMP/inventory/base.sha256"
+      - name: Decode APK and extract source inventory
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/inventory/stable-base.apk" -o "$RUNNER_TEMP/decoded"
+          python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/inventory" <<'PY'
+          from pathlib import Path
+          import re, sys, json
+          root, out = Path(sys.argv[1]), Path(sys.argv[2])
+          smali = list(root.glob('smali*'))
+          classes = []
+          endpoints = set()
+          feature_terms = re.compile(r'tmdb|imdb|anilist|anikoto|xtream|epg|trailer|subtitle|firebase|revenuecat|billing|dns|m3u|playlist|player|vod|channel', re.I)
+          for folder in smali:
+              for f in folder.rglob('*.smali'):
+                  rel = str(f.relative_to(root))
+                  classes.append(rel)
+                  try: data = f.read_text(errors='ignore')
+                  except: continue
+                  endpoints.update(re.findall(r'https?://[^\\s"<>]+', data))
+          feature_classes = [x for x in classes if feature_terms.search(x)]
+          report = {
+            'decoded_smali_roots': [x.name for x in smali],
+            'smali_class_count': len(classes),
+            'feature_related_classes': sorted(feature_classes),
+            'http_endpoints': sorted(endpoints),
+            'manifest_present': (root/'AndroidManifest.xml').exists(),
+            'resource_files': sum(1 for _ in (root/'res').rglob('*') if _.is_file()) if (root/'res').exists() else 0
+          }
+          (out/'inventory.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
+          (out/'smali-class-index.txt').write_text('\\n'.join(sorted(classes))+'\\n', encoding='utf-8')
+          (out/'feature-class-index.txt').write_text('\\n'.join(sorted(feature_classes))+'\\n', encoding='utf-8')
+          (out/'endpoint-index.txt').write_text('\\n'.join(sorted(endpoints))+'\\n', encoding='utf-8')
+          PY
+          cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/inventory/AndroidManifest.xml"
+      - name: Upload reverse-engineering baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv_STABLE_REVERSE_INVENTORY
+          path: |
+            ${{ runner.temp }}/inventory/inventory.json
+            ${{ runner.temp }}/inventory/smali-class-index.txt
+            ${{ runner.temp }}/inventory/feature-class-index.txt
+            ${{ runner.temp }}/inventory/endpoint-index.txt
+            ${{ runner.temp }}/inventory/AndroidManifest.xml
+            ${{ runner.temp }}/inventory/base.sha256
+          retention-days: 30
