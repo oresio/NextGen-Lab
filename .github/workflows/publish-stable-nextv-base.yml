@@ -34,13 +34,28 @@ jobs:
           apksigner verify --verbose "$APK"
           cp "$APK" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
           sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" > "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
-      - name: Publish verified stable APK asset to existing NexTV release
+      - name: Upload stable APK assets to existing NexTV release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release view NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED --repo oresio/NextGen-Lab
-          gh release upload NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED \
-            "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" \
-            "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256" \
-            --repo oresio/NextGen-Lab --clobber
+          curl -fL --retry 3 \
+            -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            --data-binary @"$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" \
+            "https://uploads.github.com/repos/oresio/NextGen-Lab/releases/476813075/assets?name=NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
+          curl -fL --retry 3 \
+            -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: text/plain" \
+            --data-binary @"$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256" \
+            "https://uploads.github.com/repos/oresio/NextGen-Lab/releases/476813075/assets?name=NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
+          curl -fsSL \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/oresio/NextGen-Lab/releases/476813075 \
+            -o "$RUNNER_TEMP/release.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); names={a["name"] for a in d["assets"]}; required={"NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk","NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"}; missing=required-names; print("Release assets:", sorted(names)); sys.exit(bool(missing))' "$RUNNER_TEMP/release.json"
