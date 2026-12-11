@@ -40,4 +40,4 @@ jobs:
           path: |
             ${{ runner.temp }}/lumen-ui-candidates.txt
             ${{ runner.temp }}/original-color-inventory.txt
-          retention-days: 7
+          retention-days: 8
