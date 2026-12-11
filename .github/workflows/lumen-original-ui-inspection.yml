@@ -1,5 +1,9 @@
 name: Inspect NexTV original UI components for Lumen
 on:
+  push:
+    branches: [test/lumen-reference-ui]
+    paths:
+      - '.github/workflows/lumen-original-ui-inspection.yml'
   workflow_dispatch:
 permissions:
   contents: read
