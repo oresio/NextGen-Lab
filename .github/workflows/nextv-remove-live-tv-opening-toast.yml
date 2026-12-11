@@ -60,7 +60,7 @@ jobs:
           echo "549bf8f2ebe59ebc7d8b894610b77daf038854539418df17e980b1b01acff7b5  $RUNNER_TEMP/stable-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/stable-base.apk" >/dev/null
 
-      - name: Remove only the three Live TV Premium toast messages
+      - name: Replace the three Live TV Premium toast messages with neutral Live TV status text
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -92,12 +92,28 @@ jobs:
                           if len(parts) == 3 and parts[0] == b"string" and parts[1].decode("utf-8") in targets:
                               old_encoded = parts[2]
                               old_bytes = base64.b64decode(old_encoded, validate=True)
-                              # Keep the decoded UTF-8 byte count and Base64 field width unchanged.
-                              # U+200B is visually blank; trailing space/NBSP preserves the original
-                              # byte-count modulo 3 and therefore the exact Base64 length/padding.
+                              # Use a neutral Live TV status message; preserve the exact
+                              # decoded byte count so compiled resource offsets remain valid.
+                              locale = name.split("/")[-2]
+                              messages = {
+                                  "values": "Live TV is playing",
+                                  "values-es": "TV en directo activa",
+                                  "values-fr": "TV en direct active",
+                                  "values-it": "TV in diretta attiva",
+                                  "values-pt": "A transmitir em direto",
+                                  "values-tr": "Canlı TV yayında",
+                              }
+                              message = messages.get(locale, "Live TV is playing").encode("utf-8")
                               n = len(old_bytes)
-                              replacement_text = (chr(0x200B) * (n // 3)) + ({0: "", 1: " ", 2: chr(0x00A0)}[n % 3])
-                              replacement = replacement_text.encode("utf-8")
+                              if len(message) > n:
+                                  raise SystemExit(f"Neutral message too long for {locale}/{parts[1].decode()}")
+                              remaining = n - len(message)
+                              padding = chr(0x200B).encode("utf-8") * (remaining // 3)
+                              if remaining % 3 == 1:
+                                  padding += b" "
+                              elif remaining % 3 == 2:
+                                  padding += chr(0x00A0).encode("utf-8")
+                              replacement = message + padding
                               encoded = base64.b64encode(replacement)
                               if len(encoded) != len(old_encoded):
                                   raise SystemExit(f"Base64 width changed for {parts[1].decode()}")
