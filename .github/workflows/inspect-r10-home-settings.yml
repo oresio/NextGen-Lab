@@ -1,0 +1,53 @@
+name: Inspect NexTV r10 home navigation and Settings
+on:
+  push:
+    branches: [work/nextv-r10-home-settings-cleanup]
+    paths:
+      - '.github/workflows/inspect-r10-home-settings.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Decode exact latest release r10
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip python3
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r10/NexTv_3.5.0_r10.apk -o "$RUNNER_TEMP/r10.apk"
+          echo "6286bff33d40f0d4208142845a6a42e1d5e90fb8ecb4acd7abda352621f224c0  $RUNNER_TEMP/r10.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r10.apk" -o "$RUNNER_TEMP/decoded"
+      - name: Extract main navigation and Settings implementation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,re
+          root=Path(os.environ['RUNNER_TEMP'])/'decoded'
+          out=[]
+          terms=('RootNavBar','NavBar','MainScreen','SettingsScreen','Settings')
+          for p in sorted(root.glob('smali*/**/*.smali')):
+              s=p.read_text(encoding='utf-8',errors='ignore')
+              src=re.search(r'^\\.source "([^"]+)"',s,re.M)
+              source=src.group(1) if src else ''
+              # Keep source-file names and methods whose debug strings identify the root navigation/settings UI.
+              if any(t.lower() in source.lower() for t in terms) or any(t in s for t in ('RootNavBar.kt','SettingsScreen.kt','MainScreen.kt')):
+                  cls=re.search(r'^\\.class .*? (L[^;]+;)',s,re.M)
+                  out.append(f"===== {p.relative_to(root)} | {source} | {cls.group(1) if cls else '?'} =====\\n{s}")
+          dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
+          dest.write_text('\\n\\n'.join(out),encoding='utf-8')
+          print('Matched classes:',len(out),'report bytes:',dest.stat().st_size)
+          if not out:
+              raise SystemExit('No root navigation/settings classes found; inspect not conclusive')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r10_Home_Settings_Inspection
+          path: ${{ runner.temp }}/r10-home-settings-smali.txt
