@@ -1,4 +1,5 @@
 name: Build NexTV r10 home navigation patch
+# Rebuild with normal-state-only Settings transparency.
 on:
   push:
     branches: [work/nextv-r10-home-settings-cleanup]
