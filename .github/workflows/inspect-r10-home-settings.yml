@@ -70,7 +70,7 @@ jobs:
               return-object v0
           .end method
           '''
-          if 'LFb/j;->q0(Lh0/l;)Ll4/e;' in s:
+          if '.method private static final q0(Lh0/l;)Ll4/e;' in s:
               raise SystemExit('Patch helper already exists')
           s=s.rstrip()+'\n\n'+helper
           smali.write_text(s,encoding='utf-8')
