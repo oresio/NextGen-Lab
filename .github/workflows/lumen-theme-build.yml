@@ -47,7 +47,7 @@ jobs:
           APK="$(find "$RUNNER_TEMP/base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
           test -n "$APK"
           cp "$APK" "$RUNNER_TEMP/nextv-base.apk"
-          echo "32173eb4593bc667418148c3ec00b4b3de39b50414c9a0f284405354013b6f05  $RUNNER_TEMP/nextv-base.apk" | sha256sum -c -
+          echo "98bfc6287aedba48e4213afcf10588cdae38be6b2968fc87e13319c2a0f8bcad  $RUNNER_TEMP/nextv-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/nextv-base.apk" >/dev/null
       - name: Apply Lumen dark glass palette
         run: |
