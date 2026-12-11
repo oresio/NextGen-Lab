@@ -87,7 +87,7 @@ jobs:
                           else:
                               out.append(line)
                       if out != lines:
-                          data = "\\n".join(out).encode("utf-8")
+                          data = "\n".join(out).encode("utf-8")
                   zout.writestr(info, data)
           if changed < 1:
               raise SystemExit("Opening Live TV toast string not found; refusing to build")
