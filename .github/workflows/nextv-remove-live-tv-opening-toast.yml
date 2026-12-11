@@ -66,8 +66,9 @@ jobs:
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/stable-base.apk" -o "$RUNNER_TEMP/decoded"
           python3 - <<'PY'
+          import os
           from pathlib import Path
-          root = Path("$RUNNER_TEMP/decoded")
+          root = Path(os.environ["RUNNER_TEMP"]) / "decoded"
           files = list((root / "assets" / "composeResources").rglob("strings.commonMain.cvr"))
           changed = 0
           for path in files:
