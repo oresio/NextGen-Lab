@@ -32,41 +32,38 @@ jobs:
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
       - name: Move Settings before the six navigation entries
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           import os
           root=Path(os.environ["RUNNER_TEMP"])/"decoded"
-          matches=list(root.rglob("j.smali"))
-          smali=next((p for p in matches if "/Fb/" in str(p) and "RootNavBar" in p.read_text(errors="ignore")),None)
-          if smali is None:
-              smali=next((p for p in matches if "/Fb/" in str(p)),None)
-          if smali is None:
-              raise SystemExit("Fb/j.smali not found")
+          smali=root/"smali/Fb/j.smali"
+          if not smali.exists():
+              raise SystemExit("Expected RootNavBar file smali/Fb/j.smali not found")
           s=smali.read_text(encoding="utf-8")
           a=s.index(".method public static final g(")
           b=s.index(".end method",a)+len(".end method")
           method=s[a:b]
           map_anchor="    const v3, 0x56e4c4bc"
           spacer_anchor="    sget-object v17, Landroidx/compose/ui/e;->a:Landroidx/compose/ui/e$a;"
-          settings_anchor="    invoke-interface {v15, v0}, Lh0/l;->T(Ljava/lang/Object;)Z"
-          settings_call="    invoke-static/range {v4 .. v18}, Ll4/z;->a("
-          if any(method.count(x)!=1 for x in (map_anchor,spacer_anchor,settings_anchor,settings_call)):
-              raise SystemExit(f"Unexpected RootNavBar bytecode structure in {smali}; refusing to patch")
+          close_anchor="    invoke-interface {v3}, Lh0/l;->R()V"
+          if method.count(map_anchor)!=1 or method.count(spacer_anchor)!=1 or method.count(close_anchor)!=1:
+              raise SystemExit("RootNavBar structural anchors are not unique; refusing to patch")
           map_pos=method.index(map_anchor)
-          settings_start=method.index(settings_anchor)
-          call_pos=method.index(settings_call,settings_start)
-          settings_end=method.index("\n",call_pos)
           spacer_pos=method.index(spacer_anchor)
-          if not (map_pos < spacer_pos < settings_start < call_pos):
-              raise SystemExit("Unexpected Settings/Spacer/Map order; refusing to patch")
-          settings_block=method[settings_start:settings_end]
-          method=method[:settings_start]+method[settings_end:]
+          close_pos=method.index(close_anchor)
+          # The Settings composable begins immediately after the spacer's weight modifier.
+          settings_start=method.index("    invoke-interface {v15, v0}, Lh0/l;->T(Ljava/lang/Object;)Z", spacer_pos)
+          settings_call=method.index("    invoke-static/range {v4 .. v18}, Ll4/z;->a(", settings_start)
+          if not (map_pos < spacer_pos < settings_start < settings_call < close_pos):
+              raise SystemExit("Unexpected Settings/Spacer/Map ordering; refusing to patch")
+          # Keep the outer Column close outside the moved Settings block.
+          settings_block=method[settings_start:close_pos]
+          method=method[:settings_start]+method[close_pos:]
           map_pos=method.index(map_anchor)
-          method=method[:map_pos]+settings_block+"\n\n"+method[map_pos:]
-          spacer_pos=method.index(spacer_anchor)
-          method=method[:spacer_pos]+"    sget-object v16, LF/l0;->a:LF/l0;\n\n"+method[spacer_pos:]
+          method=method[:map_pos]+settings_block+"\n    sget-object v16, LF/l0;->a:LF/l0;\n\n"+method[map_pos:]
           smali.write_text(s[:a]+method+s[b:],encoding="utf-8")
-          print(f"Patched {smali}: Settings before navigation map; spacer remains after map.")
+          print("Patched RootNavBar: Settings first, six existing navigation entries unchanged, spacer after them.")
           PY
       - name: Build, align, sign and verify
         env:
