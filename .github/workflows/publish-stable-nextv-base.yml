@@ -1,0 +1,41 @@
+name: Publish stable NexTV 3.5.0 base to Releases
+on:
+  push:
+    branches: [test/lumen-reference-ui]
+    paths:
+      - '.github/workflows/publish-stable-nextv-base.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact stable Actions artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16417810468/zip \
+            -o "$RUNNER_TEMP/stable-base.zip"
+          mkdir -p "$RUNNER_TEMP/stable-base"
+          unzip -q "$RUNNER_TEMP/stable-base.zip" -d "$RUNNER_TEMP/stable-base"
+          APK="$(find "$RUNNER_TEMP/stable-base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
+          test -n "$APK"
+          echo "98bfc6287aedba48e4213afcf10588cdae38be6b2968fc87e13319c2a0f8bcad  $APK" | sha256sum -c -
+          cp "$APK" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" > "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
+      - name: Upload stable APK to existing NexTV release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED --repo oresio/NextGen-Lab
+          gh release upload NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED \
+            "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" \
+            "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256" \
+            --repo oresio/NextGen-Lab --clobber
