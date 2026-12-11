@@ -22,7 +22,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y curl unzip python3
+          sudo apt-get install -y curl unzip python3 zip
           curl -fL --retry 5 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
       - name: Retrieve exact stable APK
         env:
@@ -47,7 +47,8 @@ jobs:
           smali = list(root.glob('smali*'))
           classes = []
           endpoints = set()
-          feature_terms = re.compile(r'tmdb|imdb|anilist|anikoto|xtream|epg|trailer|subtitle|firebase|revenuecat|billing|dns|m3u|playlist|player|vod|channel', re.I)
+          feature_terms = re.compile(r'tmdb|imdb|anilist|anikoto|xtream|epg|trailer|subtitle|firebase|revenuecat|billing|dns|m3u|playlist|player|vod|channel|compose|theme|color', re.I)
+          color_files = []
           for folder in smali:
               for f in folder.rglob('*.smali'):
                   rel = str(f.relative_to(root))
@@ -56,13 +57,18 @@ jobs:
                   except: continue
                   endpoints.update(re.findall(r'https?://[^\\s"<>]+', data))
           feature_classes = [x for x in classes if feature_terms.search(x)]
+          if (root/'res').exists():
+              for f in (root/'res').rglob('*'):
+                  if f.is_file() and (f.suffix in ('.xml','.arsc') or 'color' in f.parts or 'values' in f.parts):
+                      color_files.append(str(f.relative_to(root)))
           report = {
             'decoded_smali_roots': [x.name for x in smali],
             'smali_class_count': len(classes),
             'feature_related_classes': sorted(feature_classes),
             'http_endpoints': sorted(endpoints),
             'manifest_present': (root/'AndroidManifest.xml').exists(),
-            'resource_files': sum(1 for _ in (root/'res').rglob('*') if _.is_file()) if (root/'res').exists() else 0
+            'resource_files': sum(1 for x in (root/'res').rglob('*') if x.is_file()) if (root/'res').exists() else 0,
+            'resource_xml_index': sorted(color_files)
           }
           (out/'inventory.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
           (out/'smali-class-index.txt').write_text('\\n'.join(sorted(classes))+'\\n', encoding='utf-8')
@@ -70,6 +76,8 @@ jobs:
           (out/'endpoint-index.txt').write_text('\\n'.join(sorted(endpoints))+'\\n', encoding='utf-8')
           PY
           cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/inventory/AndroidManifest.xml"
+          cd "$RUNNER_TEMP/decoded"
+          zip -qr "$RUNNER_TEMP/inventory/decoded-res-smali.zip" res smali* assets
       - name: Upload reverse-engineering baseline
         uses: actions/upload-artifact@v4
         with:
@@ -81,4 +89,5 @@ jobs:
             ${{ runner.temp }}/inventory/endpoint-index.txt
             ${{ runner.temp }}/inventory/AndroidManifest.xml
             ${{ runner.temp }}/inventory/base.sha256
+            ${{ runner.temp }}/inventory/decoded-res-smali.zip
           retention-days: 30
