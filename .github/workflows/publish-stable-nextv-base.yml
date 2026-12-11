@@ -20,11 +20,11 @@ jobs:
           curl -fL --retry 4 \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16417810468/zip \
+            https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16414009201/zip \
             -o "$RUNNER_TEMP/stable-base.zip"
           mkdir -p "$RUNNER_TEMP/stable-base"
           unzip -q "$RUNNER_TEMP/stable-base.zip" -d "$RUNNER_TEMP/stable-base"
-          APK="$(find "$RUNNER_TEMP/stable-base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
+          APK="$(find "$RUNNER_TEMP/stable-base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk' -print -quit)"
           test -n "$APK"
           unzip -t "$APK" >/dev/null
           ACTUAL_SHA="$(sha256sum "$APK" | cut -d" " -f1)"
@@ -32,8 +32,8 @@ jobs:
           test "$(stat -c%s "$APK")" -gt 30000000
           command -v apksigner >/dev/null || (sudo apt-get update && sudo apt-get install -y apksigner)
           apksigner verify --verbose "$APK"
-          cp "$APK" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" > "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
+          cp "$APK" "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk"
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" > "$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256"
       - name: Upload stable APK assets to existing NexTV release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,18 +44,18 @@ jobs:
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/vnd.android.package-archive" \
-            --data-binary @"$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk" \
-            "https://uploads.github.com/repos/oresio/NextGen-Lab/releases/476813075/assets?name=NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk"
+            --data-binary @"$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk" \
+            "https://uploads.github.com/repos/oresio/NextGen-Lab/releases/476813075/assets?name=NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk"
           curl -fL --retry 3 \
             -X POST \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: text/plain" \
-            --data-binary @"$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256" \
-            "https://uploads.github.com/repos/oresio/NextGen-Lab/releases/476813075/assets?name=NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"
+            --data-binary @"$RUNNER_TEMP/NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256" \
+            "https://uploads.github.com/repos/oresio/NextGen-Lab/releases/476813075/assets?name=NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256"
           curl -fsSL \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             https://api.github.com/repos/oresio/NextGen-Lab/releases/476813075 \
             -o "$RUNNER_TEMP/release.json"
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); names={a["name"] for a in d["assets"]}; required={"NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk","NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED_ESTAVEL.apk.sha256"}; missing=required-names; print("Release assets:", sorted(names)); sys.exit(bool(missing))' "$RUNNER_TEMP/release.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); names={a["name"] for a in d["assets"]}; required={"NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk","NexTv_3.5.0_TRAILER_09_LIVE_TV_LIMIT_REMOVED_TEST.apk.sha256"}; missing=required-names; print("Release assets:", sorted(names)); sys.exit(bool(missing))' "$RUNNER_TEMP/release.json"
