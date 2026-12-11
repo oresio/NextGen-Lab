@@ -63,7 +63,7 @@ jobs:
               const-wide/16 v15, 0x0
               move-object/from16 v17, p0
               const/16 v18, 0x30
-              const/16 v19, 0xaa
+              const/16 v19, 0xfe
 
               invoke-virtual/range {v0 .. v19}, Ll4/y;->b(JJJJJJJJLh0/l;II)Ll4/e;
               move-result-object v0
@@ -74,7 +74,7 @@ jobs:
               raise SystemExit('Patch helper already exists')
           s=s.rstrip()+'\n\n'+helper
           smali.write_text(s,encoding='utf-8')
-          print('Patched RootNavBar: removed first IconButton composition; supplied Settings colors with transparent normal/focused/pressed/disabled containers and default content colors.')
+          print('Patched RootNavBar: removed first IconButton composition; supplied Settings colors with transparent normal container only; focused, pressed and disabled containers plus content colors use defaults.')
           PY
       - name: Build, align and sign patched APK
         run: |
