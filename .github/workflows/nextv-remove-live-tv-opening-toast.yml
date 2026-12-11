@@ -64,11 +64,16 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import os, zipfile
+          import os, zipfile, base64
           from pathlib import Path
           temp = Path(os.environ["RUNNER_TEMP"])
           src = temp / "stable-base.apk"
           dst = temp / "nextv-premium-toasts-patched-unsigned.apk"
+          targets = {
+              "live_tv_full_screen_premium",
+              "live_tv_warning_premium",
+              "snack_message_premium_livetv_exceed",
+          }
           changed = 0
           with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout:
               for info in zin.infolist():
@@ -77,31 +82,46 @@ jobs:
                       continue
                   data = zin.read(name)
                   if name.startswith("assets/composeResources/") and name.endswith("/strings.commonMain.cvr"):
-                      lines = data.decode("utf-8").splitlines()
+                      original_size = len(data)
+                      lines = data.splitlines(keepends=True)
                       out = []
-                      for line in lines:
-                          parts = line.split("|", 2)
-                          if len(parts) == 3 and parts[0] == "string" and parts[1] in {
-                              "live_tv_full_screen_premium",
-                              "live_tv_warning_premium",
-                              "snack_message_premium_livetv_exceed",
-                          }:
-                              out.append(f"string|{parts[1]}|")
+                      for raw in lines:
+                          ending = b"\\n" if raw.endswith(b"\\n") else b""
+                          line = raw[:-1] if ending else raw
+                          parts = line.split(b"|", 2)
+                          if len(parts) == 3 and parts[0] == b"string" and parts[1].decode("utf-8") in targets:
+                              old_encoded = parts[2]
+                              old_bytes = base64.b64decode(old_encoded, validate=True)
+                              # Keep the decoded UTF-8 byte count and Base64 field width unchanged.
+                              # U+200B is visually blank; trailing space/NBSP preserves the original
+                              # byte-count modulo 3 and therefore the exact Base64 length/padding.
+                              n = len(old_bytes)
+                              replacement_text = ("\\u200b" * (n // 3)) + ({0: "", 1: " ", 2: "\\u00a0"}[n % 3])
+                              replacement = replacement_text.encode("utf-8")
+                              encoded = base64.b64encode(replacement)
+                              if len(encoded) != len(old_encoded):
+                                  raise SystemExit(f"Base64 width changed for {parts[1].decode()}")
+                              out.append(parts[0] + b"|" + parts[1] + b"|" + encoded + ending)
                               changed += 1
                           else:
-                              out.append(line)
-                      if out != lines:
-                          data = "\n".join(out).encode("utf-8")
+                              out.append(raw)
+                      data = b"".join(out)
+                      if len(data) != original_size:
+                          raise SystemExit(f"CVR resource size changed: {name}")
                   zout.writestr(info, data)
-          if changed < 3:
-              raise SystemExit("Expected all three Live TV Premium toast strings in locale resources; refusing to build")
+          if changed != 18:
+              raise SystemExit(f"Expected 18 targeted Premium toast translations, changed {changed}; refusing to build")
           with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst) as b:
               for name in a.namelist():
                   if name.upper().startswith("META-INF/") and name.upper().endswith((".RSA", ".DSA", ".EC", ".SF")):
                       continue
                   if a.read(name) != b.read(name) and not (name.startswith("assets/composeResources/") and name.endswith("/strings.commonMain.cvr")):
                       raise SystemExit(f"Unexpected changed APK entry: {name}")
-          print(f"Suppressed the three Live TV Premium toast strings in {changed} locale entries. DEX and all other app files unchanged.")
+              for name in a.namelist():
+                  if name.startswith("assets/composeResources/") and name.endswith("/strings.commonMain.cvr"):
+                      if len(a.read(name)) != len(b.read(name)):
+                          raise SystemExit(f"Resource index offsets would shift: {name}")
+          print(f"Suppressed {changed} Premium toast translations while preserving every CVR file's exact byte length and all compiled resource offsets. DEX unchanged.")
           PY
           unzip -t "$RUNNER_TEMP/nextv-premium-toasts-patched-unsigned.apk" >/dev/null
 
@@ -116,18 +136,18 @@ jobs:
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           zipalign -f -p 4 "$RUNNER_TEMP/nextv-premium-toasts-patched-unsigned.apk" "$RUNNER_TEMP/nextv-premium-toasts-patched-aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" "$RUNNER_TEMP/nextv-premium-toasts-patched-aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" "$RUNNER_TEMP/nextv-premium-toasts-patched-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256"
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: NexTv_3.5.0_teste_Toast_LiveTV_Removido
+          name: NexTv_3.5.0_teste_03_Toast_LiveTV_Removido
           path: |
-            ${{ runner.temp }}/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk
-            ${{ runner.temp }}/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256
+            ${{ runner.temp }}/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk
+            ${{ runner.temp }}/NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256
           retention-days: 30
