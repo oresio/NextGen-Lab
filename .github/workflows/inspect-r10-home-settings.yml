@@ -1,4 +1,4 @@
-name: Inspect NexTV r10 home navigation and Settings
+name: Build NexTV r10 home navigation patch
 on:
   push:
     branches: [work/nextv-r10-home-settings-cleanup]
@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,34 +16,80 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Decode exact latest release r10
+      - uses: android-actions/setup-android@v3
+      - name: Install Android build tools
+        run: sdkmanager "build-tools;35.0.0"
+      - name: Download and verify exact r10 APK
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y curl unzip python3
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r10/NexTv_3.5.0_r10.apk -o "$RUNNER_TEMP/r10.apk"
           echo "6286bff33d40f0d4208142845a6a42e1d5e90fb8ecb4acd7abda352621f224c0  $RUNNER_TEMP/r10.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r10.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Extract navigation and button styling implementation
+      - name: Patch only the two home navigation buttons
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import os,re
+          import os
           root=Path(os.environ['RUNNER_TEMP'])/'decoded'
-          wanted={'j.smali','a.smali','a$a.smali','a$b.smali','z.smali','i.smali','g.smali','e.smali','d.smali','A.smali','y.smali'}
-          out=[]
-          for p in root.rglob('*.smali'):
-              if p.name in wanted and (p.name not in {'a.smali','a$a.smali','a$b.smali'} or 'Fb/' in str(p)):
-                  s=p.read_text(encoding='utf-8',errors='ignore')
-                  out.append(f"===== {p.relative_to(root)} =====\n{s}")
-          dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
-          dest.write_text('\n\n'.join(out),encoding='utf-8')
-          print('Matched files:',len(out),'report bytes:',dest.stat().st_size)
-          if not any('Fb/a$a.smali' in x for x in out) or not any('Fb/a$b.smali' in x for x in out):
-              raise SystemExit('Navigation classes not found; inspection inconclusive')
+          smali=root/'smali'/'Fb'/'j.smali'
+          s=smali.read_text(encoding='utf-8')
+          start=s.index('.method public static final g(')
+          end=s.index('.end method', start)+len('.end method')
+          method=s[start:end]
+          call='invoke-static/range {v4 .. v18}, Ll4/z;->a(Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/e;Lkotlin/jvm/functions/Function0;ZLl4/i;Ll4/g;Ll4/j;Ll4/e;Ll4/d;LD/l;Lkotlin/jvm/functions/Function3;Lh0/l;III)V'
+          if method.count(call)!=2:
+              raise SystemExit(f'Expected exactly 2 home IconButton calls, found {method.count(call)}')
+          first=method.index(call)
+          method=method[:first]+'nop'+method[first+len(call):]
+          second=method.index(call)
+          mask=method.rfind('const/16 v18, 0x3fe',0,second)
+          if mask<0:
+              raise SystemExit('Settings default-argument mask not found')
+          method=method[:mask]+method[mask:].replace('const/16 v18, 0x3fe','const/16 v18, 0x37e',1)
+          insert='invoke-static {v15}, LFb/j;->q0(Lh0/l;)Ll4/e;\n    move-result-object v11\n\n    '
+          method=method[:second]+insert+method[second:]
+          s=s[:start]+method+s[end:]
+          helper='''
+          .method private static final q0(Lh0/l;)Ll4/e;
+              .locals 20
+
+              sget-object v0, Ll4/y;->a:Ll4/y;
+
+              const-wide/16 v1, 0x0
+              const-wide/16 v3, 0x0
+              const-wide/16 v5, 0x0
+              const-wide/16 v7, 0x0
+              const-wide/16 v9, 0x0
+              const-wide/16 v11, 0x0
+              const-wide/16 v13, 0x0
+              const-wide/16 v15, 0x0
+              move-object/from16 v17, p0
+              const/16 v18, 0x30
+              const/16 v19, 0xaa
+
+              invoke-virtual/range {v0 .. v19}, Ll4/y;->b(JJJJJJJJLh0/l;II)Ll4/e;
+              move-result-object v0
+              return-object v0
+          .end method
+          '''
+          if 'LFb/j;->q0(Lh0/l;)Ll4/e;' in s:
+              raise SystemExit('Patch helper already exists')
+          s=s.rstrip()+'\n\n'+helper
+          smali.write_text(s,encoding='utf-8')
+          print('Patched RootNavBar: removed first IconButton composition; supplied Settings colors with transparent normal/focused/pressed/disabled containers and default content colors.')
           PY
+      - name: Build, align and sign patched APK
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/NexTv_3.5.0_r10_home_settings.apk"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 "$RUNNER_TEMP/NexTv_3.5.0_r10_home_settings.apk" "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/NexTv_3.5.0_r10_home_settings_patched.apk" "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_r10_home_settings_patched.apk"
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_r10_home_settings_patched.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_r10_Home_Settings_Inspection
-          path: ${{ runner.temp }}/r10-home-settings-smali.txt
+          name: NexTV_3.5.0_r10_Home_Settings_Patched
+          path: ${{ runner.temp }}/NexTv_3.5.0_r10_home_settings_patched.apk
+          if-no-files-found: error
