@@ -35,7 +35,7 @@ jobs:
               'smali/Fb/j.smali','smali/Fb/a.smali',
               'smali/l4/z.smali','smali/l4/i.smali','smali/l4/g.smali',
               'smali/l4/j.smali','smali/l4/e.smali','smali/l4/d.smali',
-              'smali/l4/A.smali'
+              'smali/l4/A.smali','smali/l4/y.smali'
           ]
           out=[]
           for rel in paths:
