@@ -4,6 +4,7 @@ on:
     branches: [test/lumen-reference-ui]
     paths:
       - '.github/workflows/lumen-original-ui-inspection.yml'
+      - 'tools/nextv350-patches/scan_lumen_components.py'
   workflow_dispatch:
 permissions:
   contents: read
