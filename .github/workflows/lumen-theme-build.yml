@@ -42,12 +42,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16432772956/zip -o "$RUNNER_TEMP/base.zip"
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16417810468/zip -o "$RUNNER_TEMP/base.zip"
           unzip -q "$RUNNER_TEMP/base.zip" -d "$RUNNER_TEMP/base"
-          APK="$RUNNER_TEMP/base/Lumen_3.5.0_COLORS_ONLY.apk"
+          APK="$(find "$RUNNER_TEMP/base" -type f -name 'NexTv_3.5.0_TRAILER_09_LIVE_TV_UNLIMITED.apk' -print -quit)"
           test -n "$APK"
           cp "$APK" "$RUNNER_TEMP/nextv-base.apk"
-          echo "523e55416f9a97db439cd39a35a3682af935a0d53cd926c8a1a9247d85b07969  $RUNNER_TEMP/nextv-base.apk" | sha256sum -c -
+          echo "32173eb4593bc667418148c3ec00b4b3de39b50414c9a0f284405354013b6f05  $RUNNER_TEMP/nextv-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/nextv-base.apk" >/dev/null
       - name: Apply Lumen dark glass palette
         run: |
