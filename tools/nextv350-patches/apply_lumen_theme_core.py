@@ -19,13 +19,20 @@ for line_no, line in enumerate(text.splitlines(), 1):
 
 # Fail closed until the mapping below matches this exact build's theme.
 replacements = {
-    "0xff102334L": "0xff060d18L",
-    "0xff102b3aL": "0xcc0d1b2aL",
+    # Actual Material palette constants from the verified TRAILER_09 base.
+    # Blue and green accent roles are remapped; neutral and error roles stay intact.
+    "0xffa8c7faL": "0xff00f0ffL",
+    "0xff062e6fL": "0xff060d18L",
+    "0xff0842a0L": "0xff0077b6L",
+    "0xffd3e3fdL": "0xfff0f5f7L",
+    "0xff7fcfffL": "0xff00b4d8L",
+    "0xff003355L": "0xff060d18L",
+    "0xff004a77L": "0xff0077b6L",
+    "0xffc2e7ffL": "0xfff0f5f7L",
     "0xff6dd58cL": "0xff00f0ffL",
     "0xff0a3818L": "0xff060d18L",
     "0xff0f5223L": "0xff0077b6L",
     "0xffc4eed0L": "0xfff0f5f7L",
-    "0xffe3e3e3L": "0x4d00f0ffL",
 }
 for old, new in replacements.items():
     count = text.count(old)
