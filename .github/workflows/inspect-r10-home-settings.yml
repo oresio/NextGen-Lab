@@ -38,7 +38,6 @@ jobs:
                   s=p.read_text(encoding='utf-8',errors='ignore')
                   out.append(f"===== {p.relative_to(root)} =====\n{s}")
           dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
-          dest=Path(os.environ['RUNNER_TEMP'])/'r10-home-settings-smali.txt'
           dest.write_text('\n\n'.join(out),encoding='utf-8')
           print('Matched files:',len(out),'report bytes:',dest.stat().st_size)
           if len(out)<2:
