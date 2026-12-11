@@ -33,3 +33,5 @@ print("Applied Lumen palette to TvTheme:")
 for old, new in replacements.items():
     print(f"  {old} -> {new}")
 print("Preserved white/cool-grey text roles, green/red status roles, and app logic.")
+
+# Rebuild from the original NexTV 3.5.0 package; visual palette only.
