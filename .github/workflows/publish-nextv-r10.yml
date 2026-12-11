@@ -1,0 +1,45 @@
+name: Publish NexTV 3.5.0 r10
+on:
+  push:
+    branches:
+      - test/lumen-reference-ui
+    paths:
+      - .github/workflows/publish-nextv-r10.yml
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download validated TESTE 05 build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16555213300/zip" \
+            -o artifact.zip
+          unzip -t artifact.zip >/dev/null
+          unzip -j artifact.zip 'NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk' -d release
+          cd release
+          echo "6286bff33d40f0d4208142845a6a42e1d5e90fb8ecb4acd7abda352621f224c0  NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | sha256sum -c -
+          mv NexTv_3.5.0_TESTE_03_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk NexTv_3.5.0_r10.apk
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create NexTv-3.5.0-r10 \
+            release/NexTv_3.5.0_r10.apk \
+            --repo oresio/NextGen-Lab \
+            --target 16aacfb94d77d636ef141234376eedac996dfe62 \
+            --title "NexTv 3.5.0 r10" \
+            --notes "NexTv 3.5.0 r10
+
+          - Toasts da Live TV sem mensagens de Premium.
+          - Fundo dos toasts da aplicação com 50% de opacidade.
+          - Base NexTV 3.5.0 preservada; alterações limitadas às mensagens e ao componente visual comum dos toasts.
+
+          APK assinado e validado no processo de compilação. Recomenda-se validar a instalação e o comportamento em dispositivo."
