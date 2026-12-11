@@ -1,0 +1,80 @@
+name: Publish NexTV 3.5.0 r11 to GitHub Releases and Cloudflare R2
+
+on:
+  push:
+    paths:
+      - ".github/workflows/publish-nextv-r11.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download validated r10_01 build artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16569587498/zip" \
+            -o artifact.zip
+          unzip -q artifact.zip -d extracted
+          APK="$(find extracted -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" NexTv_3.5.0_r11.apk
+          ACTUAL="$(sha256sum NexTv_3.5.0_r11.apk | awk '{print $1}')"
+          EXPECTED="bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5"
+          test "$ACTUAL" = "$EXPECTED"
+          echo "$ACTUAL  NexTv_3.5.0_r11.apk" > NexTv_3.5.0_r11.apk.sha256
+          echo "APK_SHA256=$ACTUAL" >> "$GITHUB_ENV"
+
+      - name: Create GitHub Release r11 and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create NexTv-3.5.0-r11 NexTv_3.5.0_r11.apk NexTv_3.5.0_r11.apk.sha256 \
+            --repo oresio/NextGen-Lab \
+            --target 4608103832c5f9d61d059d2112a879ffee6533ab \
+            --title "NexTV 3.5.0 r11" \
+            --notes "NexTV 3.5.0 r11. Remove o botão L da interface e torna transparente o fundo dos Settings no estado normal, preservando os estados de foco, pressionado e desativado.\n\nSHA-256: $APK_SHA256"
+
+      - name: Validate Cloudflare R2 credentials
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$AWS_ACCESS_KEY_ID"
+          test -n "$AWS_SECRET_ACCESS_KEY"
+
+      - name: Upload APK and checksum to Cloudflare R2
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y awscli
+          ENDPOINT="https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          KEY="sources/nextv/releases/NexTv_3.5.0_r11.apk"
+          aws s3 cp NexTv_3.5.0_r11.apk "s3://nextgen-lab/$KEY" \
+            --endpoint-url "$ENDPOINT" --region auto \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 cp NexTv_3.5.0_r11.apk.sha256 "s3://nextgen-lab/$KEY.sha256" \
+            --endpoint-url "$ENDPOINT" --region auto \
+            --content-type "text/plain" --only-show-errors
