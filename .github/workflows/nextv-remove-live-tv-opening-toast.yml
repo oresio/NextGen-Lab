@@ -156,7 +156,7 @@ jobs:
           baksmali = temp / "baksmali.jar"
           smali = temp / "smali.jar"
           with zipfile.ZipFile(apk) as z:
-              dex_names = [n for n in z.namelist() if re.fullmatch(r"classes(?:[2-9][0-9]*)?\\.dex", n)]
+              dex_names = [n for n in z.namelist() if re.fullmatch(r"classes(?:[2-9][0-9]*)?\.dex", n)]
               if "classes.dex" not in dex_names:
                   raise SystemExit("classes.dex missing")
               dex.write_bytes(z.read("classes.dex"))
