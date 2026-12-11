@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           gh release create NexTv-3.5.0-r11 NexTv_3.5.0_r11.apk NexTv_3.5.0_r11.apk.sha256 \
             --repo oresio/NextGen-Lab \
-            --target 4608103832c5f9d61d059d2112a879ffee6533ab \
+            --target 16aacfb94d77d636ef141234376eedac996dfe62 \
             --title "NexTV 3.5.0 r11" \
             --notes "NexTV 3.5.0 r11. Remove o botão L da interface e torna transparente o fundo dos Settings no estado normal, preservando os estados de foco, pressionado e desativado.\n\nSHA-256: $APK_SHA256"
 
