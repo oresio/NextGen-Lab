@@ -115,19 +115,19 @@ jobs:
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          zipalign -f -p 4 "$RUNNER_TEMP/nextv-toast-patched-unsigned.apk" "$RUNNER_TEMP/nextv-premium-toasts-patched-aligned.apk"
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" "$RUNNER_TEMP/nextv-toast-patched-aligned.apk"
+          zipalign -f -p 4 "$RUNNER_TEMP/nextv-premium-toasts-patched-unsigned.apk" "$RUNNER_TEMP/nextv-premium-toasts-patched-aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" "$RUNNER_TEMP/nextv-premium-toasts-patched-aligned.apk"
           apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk"
-          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_teste_Toast_LiveTV_Removido.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_teste_Toast_LiveTV_Removido.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_teste_Toast_LiveTV_Removido.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256"
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
           name: NexTv_3.5.0_teste_Toast_LiveTV_Removido
           path: |
-            ${{ runner.temp }}/NexTv_3.5.0_teste_Toast_LiveTV_Removido.apk
-            ${{ runner.temp }}/NexTv_3.5.0_teste_Toast_LiveTV_Removido.apk.sha256
+            ${{ runner.temp }}/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk
+            ${{ runner.temp }}/NexTv_3.5.0_TESTE_02_LIVE_TV_TOASTS_PREMIUM_REMOVIDOS.apk.sha256
           retention-days: 30
