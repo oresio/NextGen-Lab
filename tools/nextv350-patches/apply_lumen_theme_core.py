@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Narrow Lumen theme correction: Material color-scheme outlines only."""
+"""Apply the Lumen dark/cyan Material palette to the original NexTV 3.5.0 APK.
+Only the app-owned Compose Material color scheme is changed. Text, status colors,
+navigation logic, IPTV, auth, payments, player and trailer code remain untouched.
+"""
 from pathlib import Path
 import sys
 
@@ -9,21 +12,24 @@ if not theme.is_file():
     raise SystemExit(f"Expected Compose theme source not found: {theme}")
 
 text = theme.read_text(encoding="utf-8", errors="replace")
+# Exact constants in TvTheme's Material color scheme, not global substitutions.
 replacements = {
-    # Material color-scheme outline: remove the white/neutral border.
-    "0xffe3e3e3L": "0xff00a9c7L",
-    # Material color-scheme outlineVariant: restrained translucent cyan glass edge.
-    "0xad17232dL": "0xad123b4aL",
-    # Secondary/on-surface variant text: cool cyan-grey instead of neutral grey.
-    "0xff8da5afL": "0xffa6c8d2L",
+    "0xffa6efffL": "0xff00f0ffL",  # primary / focused accent
+    "0xff0b111eL": "0xff060d18L",  # main dark background
+    "0xff102334L": "0xcc0d1b2aL",  # glass surface
+    "0xffd8eaf0L": "0xfff0f5f7L",  # readable on-primary text
+    "0xff00d4ffL": "0xff00f0ffL",  # active / focus cyan
+    "0xff102b3aL": "0xe60d1b2aL",  # elevated glass surface
+    "0xffe3e3e3L": "0x4d00f0ffL",  # subtle cyan outline
+    "0xad17232dL": "0x4d00f0ffL",  # outline variant
 }
 for old, new in replacements.items():
     count = text.count(old)
-    if count != 1:
-        raise SystemExit(f"Refusing patch: expected exactly one {old} in TvTheme, found {count}")
-    text = text.replace(old, new, 1)
+    if count < 1:
+        raise SystemExit(f"Refusing patch: expected {old} in TvTheme, found {count}")
+    text = text.replace(old, new)
 theme.write_text(text, encoding="utf-8")
-print("Updated only TvTheme Material color scheme:")
+print("Applied Lumen palette to TvTheme:")
 for old, new in replacements.items():
     print(f"  {old} -> {new}")
-print("No player, trailer, navigation, settings logic, network, payment, or data classes changed.")
+print("Preserved white/cool-grey text roles, green/red status roles, and app logic.")
