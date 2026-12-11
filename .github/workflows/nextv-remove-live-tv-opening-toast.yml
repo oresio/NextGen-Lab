@@ -44,6 +44,8 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          curl --http1.1 -fL --retry 5 --retry-all-errors https://repo.maven.apache.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o "$RUNNER_TEMP/baksmali.jar"
+          curl --http1.1 -fL --retry 5 --retry-all-errors https://repo.maven.apache.org/maven2/org/smali/smali/2.5.2/smali-2.5.2.jar -o "$RUNNER_TEMP/smali.jar"
 
       - name: Download and verify exact stable base
         env:
@@ -60,7 +62,7 @@ jobs:
           echo "549bf8f2ebe59ebc7d8b894610b77daf038854539418df17e980b1b01acff7b5  $RUNNER_TEMP/stable-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/stable-base.apk" >/dev/null
 
-      - name: Replace the three Live TV Premium toast messages with neutral Live TV status text
+      - name: Apply neutral Live TV toast messages and 50% global toast opacity
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -138,6 +140,54 @@ jobs:
                       if len(a.read(name)) != len(b.read(name)):
                           raise SystemExit(f"Resource index offsets would shift: {name}")
           print(f"Suppressed {changed} Premium toast translations while preserving every CVR file's exact byte length and all compiled resource offsets. DEX unchanged.")
+          PY
+          unzip -t "$RUNNER_TEMP/nextv-premium-toasts-patched-unsigned.apk" >/dev/null
+
+      - name: Apply 50 percent opacity to the shared TV toast component
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, zipfile, subprocess
+          from pathlib import Path
+          temp = Path(os.environ["RUNNER_TEMP"])
+          apk = temp / "nextv-premium-toasts-patched-unsigned.apk"
+          dex = temp / "classes.dex"
+          smali_dir = temp / "toast-smali"
+          baksmali = temp / "baksmali.jar"
+          smali = temp / "smali.jar"
+          with zipfile.ZipFile(apk) as z:
+              dex_names = [n for n in z.namelist() if re.fullmatch(r"classes(?:[2-9][0-9]*)?\\.dex", n)]
+              if "classes.dex" not in dex_names:
+                  raise SystemExit("classes.dex missing")
+              dex.write_bytes(z.read("classes.dex"))
+          subprocess.run(["java", "-jar", str(baksmali), "disassemble", str(dex), "-o", str(smali_dir)], check=True)
+          target = smali_dir / "zc" / "A.smali"
+          source = target.read_text(encoding="utf-8")
+          old = "const v21, 0x3f79999a    # 0.975f"
+          new = "const v21, 0x3f000000    # 0.5f"
+          if source.count(old) != 1:
+              raise SystemExit(f"Expected exactly one shared toast background alpha (0.975), found {source.count(old)}")
+          target.write_text(source.replace(old, new), encoding="utf-8")
+          patched_dex = temp / "classes-patched.dex"
+          subprocess.run(["java", "-jar", str(smali), "assemble", str(smali_dir), "-o", str(patched_dex)], check=True)
+          verify_dir = temp / "toast-smali-verify"
+          subprocess.run(["java", "-jar", str(baksmali), "disassemble", str(patched_dex), "-o", str(verify_dir)], check=True)
+          verified = (verify_dir / "zc" / "A.smali").read_text(encoding="utf-8")
+          if verified.count(new) != 1 or old in verified:
+              raise SystemExit("Toast alpha patch did not survive DEX assembly")
+          rebuilt = temp / "nextv-toast-neutral-50pct-unsigned.apk"
+          with zipfile.ZipFile(apk) as zin, zipfile.ZipFile(rebuilt, "w") as zout:
+              for info in zin.infolist():
+                  data = patched_dex.read_bytes() if info.filename == "classes.dex" else zin.read(info.filename)
+                  zout.writestr(info, data)
+          with zipfile.ZipFile(apk) as before, zipfile.ZipFile(rebuilt) as after:
+              if before.namelist() != after.namelist():
+                  raise SystemExit("APK entry list changed unexpectedly")
+              for name in before.namelist():
+                  if name != "classes.dex" and before.read(name) != after.read(name):
+                      raise SystemExit(f"Unexpected APK entry changed during toast patch: {name}")
+          rebuilt.replace(apk)
+          print("Shared TvToaster background alpha changed from 0.975 to 0.5; all app toast surfaces use this component.")
           PY
           unzip -t "$RUNNER_TEMP/nextv-premium-toasts-patched-unsigned.apk" >/dev/null
 
