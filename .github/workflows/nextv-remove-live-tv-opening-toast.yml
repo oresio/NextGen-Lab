@@ -85,7 +85,15 @@ jobs:
                   path.write_text("\n".join(out) + "\n", encoding="utf-8")
           if changed == 0:
               raise SystemExit("live_tv_warning_premium was not found; refusing to build")
+          toast_smali = root / "smali" / "zc" / "A.smali"
+          source = toast_smali.read_text(encoding="utf-8")
+          old = "const v21, 0x3f79999a    # 0.975f"
+          new = "const v21, 0x3f5c28f6    # 0.86f"
+          if source.count(old) != 1:
+              raise SystemExit(f"Expected exactly one toast background alpha constant, found {source.count(old)}")
+          toast_smali.write_text(source.replace(old, new), encoding="utf-8")
           print(f"Removed only live_tv_warning_premium text in {changed} locale resource(s)")
+          print("Set global TV toast background opacity to 86% (14% transparency)")
           PY
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/nextv-toast-patched-unsigned.apk"
           unzip -t "$RUNNER_TEMP/nextv-toast-patched-unsigned.apk" >/dev/null
