@@ -1,0 +1,34 @@
+name: Extract NexTV navigation model and resources
+on:
+  push:
+    branches: [work/nextv-r11-01-home-weather-clock]
+    paths:
+      - '.github/workflows/extract-nav-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          set -euo pipefail
+          curl -fL https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTV_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
+          mkdir -p "$RUNNER_TEMP/inspect"
+          for f in "$RUNNER_TEMP/decoded/smali/ya/j.smali" "$RUNNER_TEMP/decoded/smali/la/b.smali" "$RUNNER_TEMP/decoded/smali/Fb/g.smali" "$RUNNER_TEMP/decoded/smali/Fb/a$a.smali" "$RUNNER_TEMP/decoded/smali/Fb/a$b.smali"; do
+            [ ! -f "$f" ] || cp --parents "$f" "$RUNNER_TEMP/inspect"
+          done
+          cp -R "$RUNNER_TEMP/decoded/res/values" "$RUNNER_TEMP/inspect/"
+          find "$RUNNER_TEMP/decoded/res" -maxdepth 2 -type d | sort > "$RUNNER_TEMP/inspect/resource-dirs.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_01_nav_model_resources
+          path: ${{ runner.temp }}/inspect/
+          if-no-files-found: error
