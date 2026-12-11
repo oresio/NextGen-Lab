@@ -1,0 +1,33 @@
+name: Decompile NexTV r10_01 for targeted UI patch
+on:
+  push:
+    branches: [work/nextv-r11-01-home-weather-clock]
+    paths:
+      - '.github/workflows/decompile-r11-01.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download exact APK and JADX
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTV_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          curl -fL --retry 4 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+      - name: Decompile app sources
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/src"
+          "$RUNNER_TEMP/jadx/bin/jadx" --no-res --threads-count 2 -d "$RUNNER_TEMP/src" "$RUNNER_TEMP/base.apk"
+          find "$RUNNER_TEMP/src/sources" -type f | grep -Ei 'RootNavBar|NavBar|Weather|Home|Main' > "$RUNNER_TEMP/source-index.txt" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_01_jadx_sources
+          path: |
+            ${{ runner.temp }}/src/sources/
+            ${{ runner.temp }}/source-index.txt
+          if-no-files-found: error
