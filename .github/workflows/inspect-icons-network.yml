@@ -1,0 +1,36 @@
+name: Inspect NexTV UI icons and network stack
+on:
+  push:
+    branches: [work/nextv-r11-01-home-weather-clock]
+    paths:
+      - '.github/workflows/inspect-icons-network.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Decode r10_01 and collect targeted classes
+        run: |
+          set -euo pipefail
+          curl -fL https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTV_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
+          mkdir -p "$RUNNER_TEMP/inspect"
+          for d in "$RUNNER_TEMP"/decoded/smali*/U "$RUNNER_TEMP"/decoded/smali*/la "$RUNNER_TEMP"/decoded/smali*/md; do
+            if [ -d "$d" ]; then cp -R "$d" "$RUNNER_TEMP/inspect/"; fi
+          done
+          grep -RniE 'https?://|okhttp|retrofit|ktor|HttpURLConnection|InetAddress|ipapi|ipwho|open-meteo|weather' "$RUNNER_TEMP/decoded/smali"* > "$RUNNER_TEMP/inspect/network-strings.txt" || true
+          grep -RniE 'RootNavBar|Settings|settings|IconButton|weather|temperature|clock' "$RUNNER_TEMP/decoded/smali/Fb" > "$RUNNER_TEMP/inspect/nav-references.txt" || true
+          cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/inspect/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_01_icons_network_inspection
+          path: ${{ runner.temp }}/inspect/
+          if-no-files-found: error
