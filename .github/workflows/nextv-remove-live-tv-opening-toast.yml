@@ -86,7 +86,7 @@ jobs:
                       lines = data.splitlines(keepends=True)
                       out = []
                       for raw in lines:
-                          ending = b"\\n" if raw.endswith(b"\\n") else b""
+                          ending = bytes([10]) if raw.endswith(bytes([10])) else b""
                           line = raw[:-1] if ending else raw
                           parts = line.split(b"|", 2)
                           if len(parts) == 3 and parts[0] == b"string" and parts[1].decode("utf-8") in targets:
@@ -96,7 +96,7 @@ jobs:
                               # U+200B is visually blank; trailing space/NBSP preserves the original
                               # byte-count modulo 3 and therefore the exact Base64 length/padding.
                               n = len(old_bytes)
-                              replacement_text = ("\\u200b" * (n // 3)) + ({0: "", 1: " ", 2: "\\u00a0"}[n % 3])
+                              replacement_text = (chr(0x200B) * (n // 3)) + ({0: "", 1: " ", 2: chr(0x00A0)}[n % 3])
                               replacement = replacement_text.encode("utf-8")
                               encoded = base64.b64encode(replacement)
                               if len(encoded) != len(old_encoded):
