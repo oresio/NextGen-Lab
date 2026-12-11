@@ -1,4 +1,4 @@
-name: NexTV 3.5.0 - Remove only Live TV opening notice
+name: NexTV 3.5.0 - Surgical Live TV toast patch
 
 on:
   push:
@@ -27,7 +27,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android build tools and Apktool
+      - name: Install Android build tools
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -44,9 +44,8 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
           echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
-          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
 
-      - name: Download and verify the exact stable unlimited base artifact
+      - name: Download and verify exact stable base
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -61,41 +60,60 @@ jobs:
           echo "549bf8f2ebe59ebc7d8b894610b77daf038854539418df17e980b1b01acff7b5  $RUNNER_TEMP/stable-base.apk" | sha256sum -c -
           unzip -t "$RUNNER_TEMP/stable-base.apk" >/dev/null
 
-      - name: Decode and remove only the opening Live TV warning text
+      - name: Apply surgical ZIP and DEX patches only
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/stable-base.apk" -o "$RUNNER_TEMP/decoded"
           python3 - <<'PY'
-          import os
+          import os, zipfile, struct, hashlib, zlib
           from pathlib import Path
-          root = Path(os.environ["RUNNER_TEMP"]) / "decoded"
-          files = list((root / "assets" / "composeResources").rglob("strings.commonMain.cvr"))
-          changed = 0
-          for path in files:
-              lines = path.read_text(encoding="utf-8").splitlines()
-              out = []
-              for line in lines:
-                  parts = line.split("|", 2)
-                  if len(parts) == 3 and parts[0] == "string" and parts[1] == "live_tv_warning_premium":
-                      out.append("string|live_tv_warning_premium|")
-                      changed += 1
-                  else:
-                      out.append(line)
-              if out != lines:
-                  path.write_text("\n".join(out) + "\n", encoding="utf-8")
-          if changed == 0:
-              raise SystemExit("live_tv_warning_premium was not found; refusing to build")
-          toast_smali = root / "smali" / "zc" / "A.smali"
-          source = toast_smali.read_text(encoding="utf-8")
-          old = "const v21, 0x3f79999a    # 0.975f"
-          new = "const v21, 0x3f5c28f6    # 0.86f"
-          if source.count(old) != 1:
-              raise SystemExit(f"Expected exactly one toast background alpha constant, found {source.count(old)}")
-          toast_smali.write_text(source.replace(old, new), encoding="utf-8")
-          print(f"Removed only live_tv_warning_premium text in {changed} locale resource(s)")
-          print("Set global TV toast background opacity to 86% (14% transparency)")
+          temp = Path(os.environ["RUNNER_TEMP"])
+          src = temp / "stable-base.apk"
+          dst = temp / "nextv-toast-patched-unsigned.apk"
+          old = bytes.fromhex("14 15 9a 99 79 3f")
+          new = bytes.fromhex("14 15 f6 28 5c 3f")
+          changed_resources = 0
+          dex_changed = 0
+          with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout:
+              for info in zin.infolist():
+                  name = info.filename
+                  if name.upper().startswith("META-INF/") and name.upper().endswith((".RSA", ".DSA", ".EC", ".SF")):
+                      continue
+                  data = zin.read(name)
+                  if name == "classes.dex":
+                      if data.count(old) != 1:
+                          raise SystemExit(f"Expected one exact toast alpha instruction in classes.dex, found {data.count(old)}")
+                      data = data.replace(old, new, 1)
+                      # Recompute DEX SHA-1 signature and Adler-32 checksum.
+                      data = data[:12] + hashlib.sha1(data[32:]).digest() + data[32:]
+                      data = data[:8] + struct.pack("<I", zlib.adler32(data[12:]) & 0xffffffff) + data[12:]
+                      dex_changed += 1
+                  elif name.startswith("assets/composeResources/") and name.endswith("/strings.commonMain.cvr"):
+                      text = data.decode("utf-8")
+                      lines = text.splitlines()
+                      out = []
+                      for line in lines:
+                          parts = line.split("|", 2)
+                          if len(parts) == 3 and parts[0] == "string" and parts[1] == "live_tv_warning_premium":
+                              out.append("string|live_tv_warning_premium|")
+                              changed_resources += 1
+                          else:
+                              out.append(line)
+                      if out != lines:
+                          data = "\n".join(out).encode("utf-8")
+                  zout.writestr(info, data)
+          if dex_changed != 1 or changed_resources < 1:
+              raise SystemExit(f"Patch incomplete: dex={dex_changed}, locale resources={changed_resources}")
+          with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst) as b:
+              if a.namelist() != [n for n in b.namelist() if not (n.upper().startswith("META-INF/") and n.upper().endswith((".RSA", ".DSA", ".EC", ".SF")))]:
+                  raise SystemExit("Unexpected APK entry list change")
+              for name in a.namelist():
+                  if name == "classes.dex" or (name.startswith("assets/composeResources/") and name.endswith("/strings.commonMain.cvr")) or (name.upper().startswith("META-INF/") and name.upper().endswith((".RSA", ".DSA", ".EC", ".SF"))):
+                      continue
+                  if a.read(name) != b.read(name):
+                      raise SystemExit(f"Unexpected content change: {name}")
+          print(f"Changed only classes.dex alpha instruction and {changed_resources} localized toast strings.")
+          print("No Apktool decode/rebuild; all other APK payload files remain byte-identical.")
           PY
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/nextv-toast-patched-unsigned.apk"
           unzip -t "$RUNNER_TEMP/nextv-toast-patched-unsigned.apk" >/dev/null
 
       - name: Sign and validate APK with the existing NexTV signing key
