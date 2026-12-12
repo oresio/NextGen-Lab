@@ -64,7 +64,7 @@ jobs:
           if method.count(wrapper)!=1:
               raise SystemExit(f"Esperava uma chamada IconButton no bloco Home; encontrei {method.count(wrapper)}")
           call=method.index(wrapper)
-          line_end=method.index("\\n", call)
+          line_end=method.index("\n", call)
           original_call=method[call:line_end]
           if "Ll4/z;->a(" not in original_call:
               raise SystemExit("A chamada IconButton não foi identificada.")
