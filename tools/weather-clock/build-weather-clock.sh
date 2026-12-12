@@ -7,8 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="${RUNNER_TEMP:-/tmp}/weather-clock-build"
 SRC="$ROOT/tools/weather-clock/WeatherClock.kt"
-mkdir -p "$WORK/src/main/kotlin/com/nextv/weatherclock" "$WORK/app/src/main"
-cp "$SRC" "$WORK/src/main/kotlin/com/nextv/weatherclock/WeatherClock.kt"
+mkdir -p "$WORK/app/src/main/kotlin/com/nextv/weatherclock" "$WORK/app/src/main"
+cp "$SRC" "$WORK/app/src/main/kotlin/com/nextv/weatherclock/WeatherClock.kt"
 
 cat > "$WORK/settings.gradle.kts" <<'GRADLE'
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
