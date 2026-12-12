@@ -66,8 +66,8 @@ jobs:
           call=method.find(target,pos)
           if call<0 or call-pos>1800:
               raise SystemExit("lambda-01 IconButton call not found immediately after lambda-01 content")
-          line_start=method.rfind("\\n",0,call)+1
-          line_end=method.find("\\n",call)
+          line_start=method.rfind("\n",0,call)+1
+          line_end=method.find("\n",call)
           old_line=method[line_start:line_end]
           if "Ll4/z;->a(" not in old_line:
               raise SystemExit("Unexpected call-site layout; refusing to patch")
