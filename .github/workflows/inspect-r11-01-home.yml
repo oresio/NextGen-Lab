@@ -28,7 +28,7 @@ jobs:
           D="$RUNNER_TEMP/decoded"
           O="$RUNNER_TEMP/inspect"
           mkdir -p "$O"
-          for d in "$D"/smali*/Xb "$D"/smali*/Fb "$D"/smali*/ya "$D"/smali*/la; do
+          for d in "$D"/smali*/Xb "$D"/smali*/Fb "$D"/smali*/ya "$D"/smali*/la "$D"/smali*/l4; do
             [ ! -d "$d" ] || cp -R "$d" "$O/"
           done
           grep -RniE 'Lxb/g;->g|Lxb/g;|Root.Tabs.Home|AnimatedContent|NavHost|Scaffold|TopAppBar|weather|temperature|clock|currentTimeMillis|SimpleDateFormat|DateFormat' "$D"/smali* > "$O/home-references.txt" || true
