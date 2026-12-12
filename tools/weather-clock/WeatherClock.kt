@@ -1,6 +1,6 @@
 package com.nextv.weatherclock
 
-import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -41,11 +41,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * or location permission is used.
  */
 @Composable
-fun WeatherClock(
-    context: Context,
-    modifier: Modifier = Modifier,
-    textColor: Color = Color.White
-) {
+fun WeatherClock() {
+    val context = LocalContext.current
+    val modifier = Modifier
+    val textColor = Color.White
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var weather by remember { mutableStateOf<WeatherReading?>(null) }
 
