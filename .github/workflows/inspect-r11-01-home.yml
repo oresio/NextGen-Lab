@@ -36,6 +36,9 @@ jobs:
           cp "$D/AndroidManifest.xml" "$O/"
           find "$D/smali"* -maxdepth 2 -type d | sort > "$O/smali-packages.txt"
           grep -RniE 'Button|ImageView|lambda-01|lambda2|Function[0-9]' "$O/Fb" > "$O/lambda-ui-references.txt" || true
+          grep -Rni -C 18 'LFb/a;->a()' "$D"/smali* > "$O/lambda01-call-sites.txt" || true
+          grep -Rni -C 18 'LFb/a;->b()' "$D"/smali* > "$O/lambda02-call-sites.txt" || true
+          grep -Rni -C 8 'LFb/a\$a;' "$D"/smali* > "$O/lambda01-class-references.txt" || true
       - uses: actions/upload-artifact@v4
         with:
           name: NexTV_r11_01_home_composition_inspection
