@@ -46,35 +46,11 @@ jobs:
           curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Insert independent WeatherClockSlot call at the former lambda-01 visual position
+      - name: Preserve original Home lambdas
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          root=Path(os.environ["RUNNER_TEMP"])/"decoded"
-          smali=root/"smali/Fb/j.smali"
-          s=smali.read_text(encoding="utf-8")
-          start=s.index(".method public static final g(")
-          end=s.index(".end method", start)+len(".end method")
-          method=s[start:end]
-          anchor="invoke-virtual {v3}, LFb/a;->b()Lkotlin/jvm/functions/Function3;"
-          target="invoke-static/range {v4 .. v18}, Ll4/z;->a("
-          if method.count(anchor)!=1:
-              raise SystemExit(f"Expected one lambda-01 anchor; found {method.count(anchor)}")
-          pos=method.index(anchor)
-          call=method.find(target,pos)
-          if call<0 or call-pos>1800:
-              raise SystemExit("lambda-01 IconButton call not found immediately after lambda-01 content")
-          line_start=method.rfind("\n",0,call)+1
-          line_end=method.find("\n",call)
-          old_line=method[line_start:line_end]
-          if "Ll4/z;->a(" not in old_line:
-              raise SystemExit("Unexpected call-site layout; refusing to patch")
-          method=method[:line_start]+"    move-object/from16 v0, v15\n    move/from16 v1, v17\n    invoke-static {v0, v1}, Lcom/nextv/weatherclock/WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V"+method[line_end:]
-          smali.write_text(s[:start]+method+s[end:],encoding="utf-8")
-          print("Inserted the independent WeatherClockSlot composable call at the former visual position; lambda-02 and other controls remain untouched.")
-          PY
+          # Deliberately do not patch Fb/j.smali: lambda-01 and lambda2 must remain original.
+          echo "Original Home lambdas preserved; WeatherClock integration awaits a separate verified slot."
       - name: Inject DEX, build, align, sign and verify
         env:
           SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
