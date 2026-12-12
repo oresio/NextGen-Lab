@@ -1,4 +1,4 @@
-name: Inspect NexTV r11_01 home navigation
+name: Inspect NexTV r11_01 home composition
 on:
   push:
     branches: [work/nextv-r11-01-home-weather-clock]
@@ -15,23 +15,28 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Decode exact r10_01 APK
+      - name: Decode exact r10_01 base APK
         run: |
           set -euo pipefail
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTV_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Export navigation class and resource inventory
+      - name: Export home composition, root routing and UI resources
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/inspect"
-          cp -R "$RUNNER_TEMP/decoded/smali/Fb" "$RUNNER_TEMP/inspect/Fb"
-          grep -n -A900 '^.method public static final g(' "$RUNNER_TEMP/decoded/smali/Fb/j.smali" > "$RUNNER_TEMP/inspect/RootNavBar-method.txt"
-          find "$RUNNER_TEMP/decoded/res" -maxdepth 3 -type f | sort > "$RUNNER_TEMP/inspect/resources.txt"
-          cp "$RUNNER_TEMP/decoded/AndroidManifest.xml" "$RUNNER_TEMP/inspect/"
+          D="$RUNNER_TEMP/decoded"
+          O="$RUNNER_TEMP/inspect"
+          mkdir -p "$O"
+          for d in "$D"/smali*/Xb "$D"/smali*/Fb "$D"/smali*/ya "$D"/smali*/la; do
+            [ ! -d "$d" ] || cp -R "$d" "$O/"
+          done
+          grep -RniE 'Lxb/g;->g|Lxb/g;|Root.Tabs.Home|AnimatedContent|NavHost|Scaffold|TopAppBar|weather|temperature|clock|currentTimeMillis|SimpleDateFormat|DateFormat' "$D"/smali* > "$O/home-references.txt" || true
+          find "$D/res" -maxdepth 4 -type f | sort > "$O/resources.txt"
+          cp "$D/AndroidManifest.xml" "$O/"
+          find "$D/smali"* -maxdepth 2 -type d | sort > "$O/smali-packages.txt"
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_r11_01_navigation_inspection
+          name: NexTV_r11_01_home_composition_inspection
           path: ${{ runner.temp }}/inspect/
           if-no-files-found: error
