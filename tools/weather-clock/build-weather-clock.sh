@@ -55,6 +55,7 @@ cat > "$WORK/app/src/main/AndroidManifest.xml" <<'XML'
 </manifest>
 XML
 
+printf "android.useAndroidX=true\nandroid.suppressUnsupportedCompileSdk=35\n" > "$WORK/gradle.properties"
 cd "$WORK"
 gradle --no-daemon :app:assembleRelease
 AAR="$WORK/app/build/outputs/aar/app-release.aar"
