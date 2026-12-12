@@ -46,7 +46,7 @@ jobs:
           curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Add WeatherClock as a sibling in the original Home composition block
+      - name: Add transparent WeatherClock ImageView beside lambda-02 in Home row
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -58,24 +58,32 @@ jobs:
           start=s.index(".method public static final g(")
           end=s.index(".end method", start)+len(".end method")
           method=s[start:end]
-          anchor="invoke-virtual {v3}, LFb/a;->b()Lkotlin/jvm/functions/Function3;"
-          target="invoke-static/range {v4 .. v18}, Ll4/z;->a("
-          if method.count(anchor)!=1:
-              raise SystemExit(f"Esperava um único bloco Home identificado; encontrei {method.count(anchor)}")
-          pos=method.index(anchor)
-          call=method.find(target,pos)
-          if call<0 or call-pos>1800:
-              raise SystemExit("Não encontrei a chamada original de composição do bloco Home.")
-          line_start=method.rfind("\n",0,call)+1
-          # Inserir imediatamente antes da chamada original; não substituir nem editar essa chamada.
-          insertion=("    move-object/from16 v0, v15\n"
-                     "    move/from16 v1, v17\n"
-                     "    invoke-static {v0, v1}, Lcom/nextv/weatherclock/WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V\n")
-          method=method[:line_start]+insertion+method[line_start:]
-          if method.count(target)!=1:
-              raise SystemExit("A chamada original do bloco Home não foi preservada.")
+          # This is the IconButton invocation whose content register is loaded
+          # from LFb/a;->b(), i.e. lambda-02. Preserve it byte-for-byte.
+          wrapper="invoke-static/range {v4 .. v18}, Ll4/z;->a("
+          if method.count(wrapper)!=1:
+              raise SystemExit(f"Esperava uma chamada IconButton no bloco Home; encontrei {method.count(wrapper)}")
+          call=method.index(wrapper)
+          line_end=method.index("\\n", call)
+          original_call=method[call:line_end]
+          if "Ll4/z;->a(" not in original_call:
+              raise SystemExit("A chamada IconButton não foi identificada.")
+          # Compose's current composer and changed-flags registers at this site.
+          # WeatherClockSlot contains an AndroidView(ImageView) with transparent background.
+          insertion=(
+              "\\n\\n"
+              "    # WeatherClock ImageView: transparent, no IconButton/container\\n"
+              "    move-object/from16 v0, v15\\n"
+              "    move/from16 v1, v17\\n"
+              "    invoke-static {v0, v1}, Lcom/nextv/weatherclock/WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V"
+          )
+          method=method[:line_end]+insertion+method[line_end:]
+          if method.count(wrapper)!=1 or method[method.index(wrapper):method.index(wrapper)+len(original_call)]!=original_call:
+              raise SystemExit("A chamada original do lambda-02/IconButton foi alterada.")
+          if method.count("WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V")!=1:
+              raise SystemExit("A chamada WeatherClock não foi inserida exatamente uma vez.")
           smali.write_text(s[:start]+method+s[end:],encoding="utf-8")
-          print("WeatherClock adicionado como chamada irmã; chamada original preservada. Nenhuma instrução de lambda-01/lambda2 foi substituída.")
+          print("WeatherClock ImageView inserida imediatamente após o IconButton de lambda-02; lambda-02 preservado.")
           PY
       - name: Inject DEX, build, align, sign and verify
         env:
