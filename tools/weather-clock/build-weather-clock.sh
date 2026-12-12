@@ -24,7 +24,6 @@ cat > "$WORK/build.gradle.kts" <<'GRADLE'
 plugins {
     id("com.android.application") version "8.5.2" apply false
     id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "1.9.24" apply false
 }
 GRADLE
 
@@ -32,12 +31,13 @@ cat > "$WORK/app/build.gradle.kts" <<'GRADLE'
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
     namespace = "com.nextv.weatherclock"
     compileSdk = 35
     defaultConfig { minSdk = 23 }
+    buildFeatures { compose = true }
+    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 }
 kotlin { jvmToolchain(17) }
 dependencies {
