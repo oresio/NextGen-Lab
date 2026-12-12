@@ -66,11 +66,11 @@ jobs:
           call=method.find(target,pos)
           if call<0 or call-pos>1800:
               raise SystemExit("Não encontrei a chamada original de composição do bloco Home.")
-          line_start=method.rfind("\\n",0,call)+1
+          line_start=method.rfind("\n",0,call)+1
           # Inserir imediatamente antes da chamada original; não substituir nem editar essa chamada.
-          insertion=("    move-object/from16 v0, v15\\n"
-                     "    move/from16 v1, v17\\n"
-                     "    invoke-static {v0, v1}, Lcom/nextv/weatherclock/WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V\\n")
+          insertion=("    move-object/from16 v0, v15\n"
+                     "    move/from16 v1, v17\n"
+                     "    invoke-static {v0, v1}, Lcom/nextv/weatherclock/WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V\n")
           method=method[:line_start]+insertion+method[line_start:]
           if method.count(target)!=1:
               raise SystemExit("A chamada original do bloco Home não foi preservada.")
