@@ -83,7 +83,8 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/rebuilt.apk"
           cp "$RUNNER_TEMP/rebuilt.apk" "$RUNNER_TEMP/with-weather.apk"
-          (cd "$RUNNER_TEMP/weather-clock-dex" && zip -q "$RUNNER_TEMP/with-weather.apk" classes.dex)
+          cp "$RUNNER_TEMP/weather-clock-dex/classes.dex" "$RUNNER_TEMP/classes9.dex"
+          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/with-weather.apk" classes9.dex)
           mv "$RUNNER_TEMP/with-weather.apk" "$RUNNER_TEMP/unsigned.apk"
           BT="$ANDROID_HOME/build-tools/35.0.0"
           "$BT/zipalign" -f -p 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
