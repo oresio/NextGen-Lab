@@ -103,25 +103,36 @@ fun WeatherClock(
 
     val reading = weather
     if (reading != null) {
-        Row(
+        WeatherClockDisplay(
+            temperature = String.format(Locale.getDefault(), "%.0f°", reading.temperatureC),
+            weatherCode = reading.code,
+            time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(now)),
             modifier = modifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Text(
-                text = String.format(Locale.getDefault(), "%.0f°", reading.temperatureC),
-                color = textColor,
-                fontSize = 15.sp,
-                maxLines = 1
-            )
-            WeatherOutlineIcon(code = reading.code, tint = textColor)
-            Text(
-                text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(now)),
-                color = textColor,
-                fontSize = 15.sp,
-                maxLines = 1
-            )
-        }
+            textColor = textColor
+        )
+    }
+}
+ 
+/**
+ * Pure presentation layer. This is the only visual output used by WeatherClock
+ * and can be previewed independently from IP lookup and network refresh.
+ */
+@Composable
+fun WeatherClockDisplay(
+    temperature: String,
+    weatherCode: Int,
+    time: String,
+    modifier: Modifier = Modifier,
+    textColor: Color = Color.White
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(temperature, color = textColor, fontSize = 15.sp, maxLines = 1)
+        WeatherOutlineIcon(code = weatherCode, tint = textColor)
+        Text(time, color = textColor, fontSize = 15.sp, maxLines = 1)
     }
 }
 
