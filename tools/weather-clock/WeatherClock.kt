@@ -35,14 +35,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Home-only, non-interactive weather/clock content intended to replace the
- * lambda-01 artwork. It deliberately exposes no clickable/focusable modifier.
+ * dedicated Home weather/clock slot. It deliberately exposes no clickable/focusable modifier.
  *
  * Required app permission: android.permission.INTERNET.
  * Approximate location is resolved from the public IP; no device location API
  * or location permission is used.
  */
 @Composable
-fun WeatherClock() {
+fun WeatherClockSlot() {
     val context = LocalContext.current
     val modifier = Modifier
     val textColor = Color.White
@@ -114,7 +114,7 @@ fun WeatherClock() {
 }
  
 /**
- * Pure presentation layer. This is the only visual output used by WeatherClock
+ * Pure presentation layer. This is the only visual output used by WeatherClockSlot
  * and can be previewed independently from IP lookup and network refresh.
  */
 @Composable
