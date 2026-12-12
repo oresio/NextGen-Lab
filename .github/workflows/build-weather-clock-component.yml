@@ -27,6 +27,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NexTV-WeatherClock-component-AAR
-          path: /tmp/weather-clock-build/app/build/outputs/aar/app-release.aar
+          path: ${{ runner.temp }}/weather-clock-build/app/build/outputs/aar/app-release.aar
           if-no-files-found: error
           retention-days: 14
