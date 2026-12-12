@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.wrapContentSize
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -44,8 +46,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 fun WeatherClockSlot() {
     val context = LocalContext.current
-    val modifier = Modifier
-    val textColor = Color.White
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var weather by remember { mutableStateOf<WeatherReading?>(null) }
 
@@ -102,17 +102,108 @@ fun WeatherClockSlot() {
     }
 
     val reading = weather
-    if (reading != null) {
-        WeatherClockDisplay(
-            temperature = String.format(Locale.getDefault(), "%.0f°", reading.temperatureC),
-            weatherCode = reading.code,
-            time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(now)),
-            modifier = modifier,
-            textColor = textColor
-        )
+    val time = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(now))
+    AndroidView(
+        modifier = Modifier.wrapContentSize(),
+        factory = { viewContext ->
+            android.widget.ImageView(viewContext).apply {
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                adjustViewBounds = true
+            }
+        },
+        update = { imageView ->
+            if (reading == null) {
+                imageView.setImageDrawable(null)
+            } else {
+                imageView.setImageBitmap(renderWeatherClockBitmap(
+                    imageView.resources.displayMetrics.density,
+                    String.format(Locale.getDefault(), "%.0f°", reading.temperatureC),
+                    reading.code,
+                    time
+                ))
+            }
+        }
+    )
+}
+
+/** Draws the complete WeatherClock output directly into an ImageView bitmap. */
+private fun renderWeatherClockBitmap(
+    density: Float,
+    temperature: String,
+    weatherCode: Int,
+    time: String
+): android.graphics.Bitmap {
+    val scale = density.coerceAtLeast(1f)
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 15f * scale
+        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+    }
+    val iconSize = 23f * scale
+    val gap = 7f * scale
+    val textHeight = 19f * scale
+    val width = (text.measureText(temperature) + gap + iconSize + gap + text.measureText(time) + 2f * scale).toInt().coerceAtLeast(1)
+    val height = (26f * scale).toInt().coerceAtLeast(1)
+    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val baseline = (textHeight + 2f * scale)
+    var x = 1f * scale
+    canvas.drawText(temperature, x, baseline, text)
+    x += text.measureText(temperature) + gap
+    drawWeatherGlyph(canvas, x, 2f * scale, iconSize, weatherCode, scale)
+    x += iconSize + gap
+    canvas.drawText(time, x, baseline, text)
+    return bitmap
+}
+
+private fun drawWeatherGlyph(
+    canvas: android.graphics.Canvas,
+    left: Float,
+    top: Float,
+    size: Float,
+    code: Int,
+    scale: Float
+) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 1.5f * scale
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    val path = android.graphics.Path().apply {
+        moveTo(left + size * .18f, top + size * .72f)
+        cubicTo(left + size * .04f, top + size * .72f, left + size * .04f, top + size * .48f, left + size * .20f, top + size * .44f)
+        cubicTo(left + size * .22f, top + size * .19f, left + size * .52f, top + size * .12f, left + size * .65f, top + size * .34f)
+        cubicTo(left + size * .88f, top + size * .29f, left + size * .98f, top + size * .48f, left + size * .88f, top + size * .64f)
+    }
+    canvas.drawPath(path, paint)
+    when (code) {
+        0, 1 -> {
+            canvas.drawLine(left + size * .78f, top + size * .10f, left + size * .91f, top + size * .02f, paint)
+            canvas.drawLine(left + size * .91f, top + size * .10f, left + size * .98f, top + size * .22f, paint)
+        }
+        in 51..67, in 80..82 -> {
+            canvas.drawLine(left + size * .35f, top + size * .82f, left + size * .30f, top + size * .98f, paint)
+            canvas.drawLine(left + size * .66f, top + size * .82f, left + size * .61f, top + size * .98f, paint)
+        }
+        in 71..77, 85, 86 -> {
+            canvas.drawLine(left + size * .35f, top + size * .82f, left + size * .35f, top + size * .96f, paint)
+            canvas.drawLine(left + size * .62f, top + size * .82f, left + size * .62f, top + size * .96f, paint)
+        }
+        95, 96, 99 -> {
+            val bolt = android.graphics.Path().apply {
+                moveTo(left + size * .57f, top + size * .72f)
+                lineTo(left + size * .43f, top + size * .91f)
+                lineTo(left + size * .55f, top + size * .91f)
+                lineTo(left + size * .48f, top + size)
+            }
+            canvas.drawPath(bolt, paint)
+        }
     }
 }
- 
+
 /**
  * Pure presentation layer. This is the only visual output used by WeatherClockSlot
  * and can be previewed independently from IP lookup and network refresh.
