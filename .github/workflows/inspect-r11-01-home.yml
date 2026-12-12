@@ -1,4 +1,4 @@
-name: Inspect NexTV r11_01 home composition
+name: Inspect NexTV r11_01 home composition and lambda callsites
 on:
   push:
     branches: [work/nextv-r11-01-home-weather-clock]
@@ -35,6 +35,7 @@ jobs:
           find "$D/res" -maxdepth 4 -type f | sort > "$O/resources.txt"
           cp "$D/AndroidManifest.xml" "$O/"
           find "$D/smali"* -maxdepth 2 -type d | sort > "$O/smali-packages.txt"
+          grep -RniE 'Button|ImageView|lambda-01|lambda2|Function[0-9]' "$O/Fb" > "$O/lambda-ui-references.txt" || true
       - uses: actions/upload-artifact@v4
         with:
           name: NexTV_r11_01_home_composition_inspection
