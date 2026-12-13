@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -49,8 +50,10 @@ jobs:
         run: |
           set -euo pipefail
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
-          curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
-          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          curl -fL --retry 4 -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16696566106/zip -o "$RUNNER_TEMP/r11_04-reference.zip"
+          unzip -p "$RUNNER_TEMP/r11_04-reference.zip" NexTV_3.5.0_r11_01.apk > "$RUNNER_TEMP/base.apk"
+          echo "76b336430630c99435c51b990967ce836ed325f5929da65ed397754f28dae165  $RUNNER_TEMP/base.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
           python3 - <<'PY'
           from pathlib import Path
@@ -71,6 +74,15 @@ jobs:
           if "WeatherClock;->setActivity" not in a:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
+
+          # r11.04 already contains the native overlay and its approved layout.
+          # Remove only the previous tab-triggered pulse calls; keep the existing
+          # hide calls for detail/player transitions. Settings lambda-02 is now
+          # the sole show trigger across every tab.
+          home=root/"smali/Fb/t$b.smali"
+          h=home.read_text(encoding="utf-8")
+          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n","")
+          home.write_text(h,encoding="utf-8")
 
           # WeatherClock follows the exact Settings button composable:
           # RootNavBarKt.lambda-2 (LFb/a$b;->a), not a navigation tab.
@@ -134,6 +146,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
@@ -141,10 +154,12 @@ jobs:
           java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/rebuilt.apk"
           cp "$RUNNER_TEMP/rebuilt.apk" "$RUNNER_TEMP/with-weather.apk"
           cp "$RUNNER_TEMP/weather-clock-dex/classes.dex" "$RUNNER_TEMP/classes9.dex"
-          if unzip -Z1 "$RUNNER_TEMP/base.apk" | grep -qx 'classes9.dex'; then
-            echo "Base APK already contains classes9.dex; refusing to overwrite." >&2
+          if ! unzip -Z1 "$RUNNER_TEMP/rebuilt.apk" | grep -qx 'classes9.dex'; then
+            echo "r11.04 base did not preserve its existing native WeatherClock DEX." >&2
             exit 1
           fi
+          cp "$RUNNER_TEMP/rebuilt.apk" "$RUNNER_TEMP/with-weather.apk"
+          zip -q -d "$RUNNER_TEMP/with-weather.apk" classes9.dex
           (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/with-weather.apk" classes9.dex)
           BT="$ANDROID_HOME/build-tools/35.0.0"
           "$BT/zipalign" -f -p 4 "$RUNNER_TEMP/with-weather.apk" "$RUNNER_TEMP/aligned.apk"
