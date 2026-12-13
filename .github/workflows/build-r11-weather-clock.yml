@@ -82,12 +82,12 @@ jobs:
           if 'RootNavBarKt.lambda-2.<anonymous> (RootNavBar.kt:77)' not in method:
               raise SystemExit("Expected Settings lambda-02 marker not found")
           if "WeatherClock;->pulse()V" not in method:
-              marker="    :cond_2\\n"
+              marker="    :cond_2\n"
               if method.count(marker)!=1:
                   raise SystemExit("Settings lambda composition body anchor not unique")
               method=method.replace(marker,marker+
-                  "\\n    # Settings lambda-02 body: WeatherClock follows Settings visibility\\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n",1)
+                  "\n    # Settings lambda-02 body: WeatherClock follows Settings visibility\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n",1)
           settings.write_text(s[:method_start]+method+s[method_end:],encoding="utf-8")
           print("WeatherClock activation is now tied to RootNavBarKt.lambda-2 (Settings).")
 
