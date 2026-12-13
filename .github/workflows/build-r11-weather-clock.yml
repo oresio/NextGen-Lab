@@ -72,35 +72,24 @@ jobs:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
 
-          # RootScreen AnimatedContent has four main-tab branches and one
-          # detail branch. Tie visibility to those exact branches: show only
-          # while the shared top menu (including Settings) is rendered.
-          home=root/"smali/Fb/t$b.smali"
-          h=home.read_text(encoding="utf-8")
-          start=h.index(".method public final a(")
-          end=h.index(".end method", start)+len(".end method")
-          method=h[start:end]
-          main_calls=[
-              "    invoke-static {v1, p1, p3, v0, p4}, Lvb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V",
-              "    invoke-static {v1, p1, p3, v0, p4}, Lwb/d;->b(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V",
-              "    invoke-static {v1, p1, p3, v0, p4}, Lxb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V",
-              "    invoke-static {v1, p3, v0, p4}, Lyb/g;->g(Landroidx/compose/ui/e;Lh0/l;II)V"
-          ]
-          for marker in main_calls:
-              if method.count(marker)!=1:
-                  raise SystemExit("Main tab branch callsite not unique: "+marker)
-              if "WeatherClock;->pulse()V" not in method[method.index(marker)-180:method.index(marker)]:
-                  method=method.replace(marker,
-                      "    # Show only while the shared main menu is rendered\\n"
-                      "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n\\n"+marker,1)
-          detail_call="    invoke-static/range {v0 .. v5}, LAb/g;->g(Landroidx/compose/ui/e;Lya/j;Lmd/j;Lh0/l;II)V"
-          if method.count(detail_call)!=1:
-              raise SystemExit("Detail branch callsite not unique")
-          if "WeatherClock;->hide()V" not in method[method.index(detail_call)-180:method.index(detail_call)]:
-              method=method.replace(detail_call,
-                  "    # Hide when the main menu is absent (details screen)\\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\\n\\n"+detail_call,1)
-          home.write_text(h[:start]+method+h[end:], encoding="utf-8")
+          # WeatherClock follows the exact Settings button composable:
+          # RootNavBarKt.lambda-2 (LFb/a$b;->a), not a navigation tab.
+          settings=root/"smali/Fb/a$b.smali"
+          s=settings.read_text(encoding="utf-8")
+          method_start=s.index(".method public final a(LF/h;Lh0/l;I)V")
+          method_end=s.index(".end method",method_start)+len(".end method")
+          method=s[method_start:method_end]
+          if 'RootNavBarKt.lambda-2.<anonymous> (RootNavBar.kt:77)' not in method:
+              raise SystemExit("Expected Settings lambda-02 marker not found")
+          if "WeatherClock;->pulse()V" not in method:
+              locals_line="    .locals 8"
+              if method.count(locals_line)!=1:
+                  raise SystemExit("Settings lambda locals directive not unique")
+              method=method.replace(locals_line,locals_line+
+                  "\\n\\n    # Settings lambda-02 is composed only while Settings button is visible\\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
+          settings.write_text(s[:method_start]+method+s[method_end:],encoding="utf-8")
+          print("WeatherClock activation is now tied to RootNavBarKt.lambda-2 (Settings).")
 
           # Player destinations are emitted by the playback route handler.
           # Hide at the exact methods that construct Player routes.
