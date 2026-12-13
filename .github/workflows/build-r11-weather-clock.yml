@@ -59,7 +59,7 @@ jobs:
           manifest=root/"AndroidManifest.xml"
           xml=manifest.read_text(encoding="utf-8")
           if "android.permission.INTERNET" not in xml:
-              xml=xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\\n    <application', 1)
+              xml=xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
           manifest.write_text(xml, encoding="utf-8")
 
           activity=root/"smali/fr/nextv/atv/foundation/TvActivity.smali"
@@ -67,7 +67,7 @@ jobs:
           anchor="    invoke-super {p0, p1}, Ld/j;->onCreate(Landroid/os/Bundle;)V"
           if a.count(anchor)!=1:
               raise SystemExit("TvActivity.onCreate anchor not unique")
-          call="\\n\\n    # Register Activity for native WeatherClock ImageView\\n    invoke-static {p0}, Lcom/nextv/weatherclock/WeatherClock;->setActivity(Landroid/app/Activity;)V"
+          call="\n\n    # Register Activity for native WeatherClock ImageView\n    invoke-static {p0}, Lcom/nextv/weatherclock/WeatherClock;->setActivity(Landroid/app/Activity;)V"
           if "WeatherClock;->setActivity" not in a:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
@@ -81,8 +81,8 @@ jobs:
           if method.count(target)!=1:
               raise SystemExit("Home lambda-02 IconButton call not uniquely identified")
           pos=method.index(target)
-          line_end=method.index("\\n",pos)
-          pulse="\\n\\n    # Native ImageView pulse; no Compose API or Composable invocation\\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V"
+          line_end=method.index("\n",pos)
+          pulse="\n\n    # Native ImageView pulse; no Compose API or Composable invocation\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V"
           if "WeatherClock;->pulse()V" not in method:
               method=method[:line_end]+pulse+method[line_end:]
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
