@@ -47,6 +47,8 @@ jobs:
           fi
           echo "Verified: native WeatherClock contains no Compose references."
       - name: Patch native ImageView into Home host without Compose APIs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
