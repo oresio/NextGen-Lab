@@ -75,7 +75,7 @@ public final class WeatherClock {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.END);
-                lp.setMargins(0, dp(activity, 38), dp(activity, 72), 0);
+                lp.setMargins(0, dp(activity, 32), dp(activity, 88), 0);
                 ((FrameLayout) content).addView(homeImage, lp);
             }
             homeImage.setVisibility(View.VISIBLE);
@@ -197,7 +197,7 @@ public final class WeatherClock {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     Math.max(1, (int)Math.ceil(width)), Math.max(1, (int)Math.ceil(height)),
                     Gravity.TOP | Gravity.END);
-            lp.setMargins(0, dp(image.getContext(), 38), dp(image.getContext(), 72), 0);
+            lp.setMargins(0, dp(image.getContext(), 32), dp(image.getContext(), 88), 0);
             image.setLayoutParams(lp);
         }
     }
