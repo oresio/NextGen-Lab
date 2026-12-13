@@ -72,21 +72,28 @@ jobs:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
 
-          home=root/"smali/Fb/j.smali"
+          # RootScreen dispatches Live, Catchup, Home and Search in LFb/t$b;->a.
+          # Hide for all tabs, then show only in the explicit Home branch.
+          home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
-          start=h.index(".method public static final g(")
+          start=h.index(".method public final a(")
           end=h.index(".end method", start)+len(".end method")
           method=h[start:end]
-          target="invoke-static/range {v4 .. v18}, Ll4/z;->a("
-          if method.count(target)!=1:
-              raise SystemExit("Home lambda-02 IconButton call not uniquely identified")
-          pos=method.index(target)
-          line_end=method.index("\n",pos)
-          pulse="\n\n    # Native ImageView pulse; no Compose API or Composable invocation\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V"
-          if "WeatherClock;->pulse()V" not in method:
-              method=method[:line_end]+pulse+method[line_end:]
+          if "WeatherClock;->hide()V" not in method:
+              marker="    invoke-static {}, Lh0/o;->M()Z"
+              if method.count(marker)!=1:
+                  raise SystemExit("RootScreen tab dispatcher entry anchor not unique")
+              method=method.replace(marker,
+                  "    # Hide native clock by default; Home branch below enables it\\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\\n\\n"+marker,1)
+          home_marker="    invoke-static {v1, p1, p3, v0, p4}, Lxb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V"
+          if method.count(home_marker)!=1:
+              raise SystemExit("Explicit Root.Tabs.Home invocation not unique")
+          method=method.replace(home_marker,
+              "    # Native transparent ImageView shown only for Root.Tabs.Home\\n"
+              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n\\n"+home_marker,1)
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
-          print("Native WeatherClock pulse attached after original lambda-02 IconButton; original call preserved.")
+          print("WeatherClock now follows explicit Root.Tabs.Home branch; lambda-02 untouched.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
