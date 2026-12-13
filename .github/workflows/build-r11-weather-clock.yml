@@ -82,12 +82,12 @@ jobs:
           if 'RootNavBarKt.lambda-2.<anonymous> (RootNavBar.kt:77)' not in method:
               raise SystemExit("Expected Settings lambda-02 marker not found")
           if "WeatherClock;->pulse()V" not in method:
-              locals_line="    .locals 8"
-              if method.count(locals_line)!=1:
-                  raise SystemExit("Settings lambda locals directive not unique")
-              method=method.replace(locals_line,locals_line+
-                  "\\n\\n    # Settings lambda-02 is composed only while Settings button is visible\\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
+              marker="    :cond_2\\n"
+              if method.count(marker)!=1:
+                  raise SystemExit("Settings lambda composition body anchor not unique")
+              method=method.replace(marker,marker+
+                  "\\n    # Settings lambda-02 body: WeatherClock follows Settings visibility\\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n",1)
           settings.write_text(s[:method_start]+method+s[method_end:],encoding="utf-8")
           print("WeatherClock activation is now tied to RootNavBarKt.lambda-2 (Settings).")
 
@@ -126,7 +126,7 @@ jobs:
               if changed:
                   candidate.write_text("".join(chunks), encoding="utf-8")
                   print("Added WeatherClock hide to Player route:", candidate)
-          print("WeatherClock now follows HomeScreen composition and hides on detail/player navigation; settings lambda-02 untouched.")
+          print("WeatherClock activation is tied to RootNavBarKt.lambda-2 (Settings); player routes hide it.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
