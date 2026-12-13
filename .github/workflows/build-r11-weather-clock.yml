@@ -49,5 +49,8 @@ jobs:
         with:
           name: NexTV_WeatherClock_native_no_compose
           path: |
+            ${{ runner.temp }}/weather-clock-dex/classes.dex
+            ${{ runner.temp }}/weather-clock-classes.jar
+            ${{ runner.temp }}/weather-clock-build/app/build/outputs/aar/app-release.aar
           if-no-files-found: error
           retention-days: 14
