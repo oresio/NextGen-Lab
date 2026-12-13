@@ -1,4 +1,4 @@
-name: Build NexTV 3.5.0 r11_01 weather clock
+name: Build native WeatherClock (no Compose)
 on:
   push:
     branches: [work/nextv-r11-01-home-weather-clock]
@@ -37,80 +37,17 @@ jobs:
           unzip -p "$AAR" classes.jar > "$RUNNER_TEMP/weather-clock-classes.jar"
           "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 23 --output "$RUNNER_TEMP/weather-clock-dex" "$RUNNER_TEMP/weather-clock-classes.jar"
           test -s "$RUNNER_TEMP/weather-clock-dex/classes.dex"
-      - name: Download and verify exact r10_01 base
+      - name: Verify native DEX has no Compose references
         run: |
           set -euo pipefail
-          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
-          curl -fL --retry 4 https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk -o "$RUNNER_TEMP/base.apk"
-          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/base.apk" | sha256sum -c -
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Add transparent WeatherClock ImageView beside lambda-02 in Home row
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import os
-          root=Path(os.environ["RUNNER_TEMP"])/"decoded"
-          smali=root/"smali/Fb/j.smali"
-          s=smali.read_text(encoding="utf-8")
-          start=s.index(".method public static final g(")
-          end=s.index(".end method", start)+len(".end method")
-          method=s[start:end]
-          # This is the IconButton invocation whose content register is loaded
-          # from LFb/a;->b(), i.e. lambda-02. Preserve it byte-for-byte.
-          wrapper="invoke-static/range {v4 .. v18}, Ll4/z;->a("
-          if method.count(wrapper)!=1:
-              raise SystemExit(f"Esperava uma chamada IconButton no bloco Home; encontrei {method.count(wrapper)}")
-          call=method.index(wrapper)
-          line_end=method.index("\n", call)
-          original_call=method[call:line_end]
-          if "Ll4/z;->a(" not in original_call:
-              raise SystemExit("A chamada IconButton não foi identificada.")
-          # Compose's current composer and changed-flags registers at this site.
-          # WeatherClockSlot contains an AndroidView(ImageView) with transparent background.
-          insertion=(
-              "\n\n"
-              "    # WeatherClock ImageView: transparent, no IconButton/container\n"
-              "    move-object/from16 v0, v15\n"
-              "    move/from16 v1, v17\n"
-              "    invoke-static {v0, v1}, Lcom/nextv/weatherclock/WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V"
-          )
-          method=method[:line_end]+insertion+method[line_end:]
-          if method.count(wrapper)!=1 or method[method.index(wrapper):method.index(wrapper)+len(original_call)]!=original_call:
-              raise SystemExit("A chamada original do lambda-02/IconButton foi alterada.")
-          if method.count("WeatherClockKt;->WeatherClockSlot(Lh0/l;I)V")!=1:
-              raise SystemExit("A chamada WeatherClock não foi inserida exatamente uma vez.")
-          smali.write_text(s[:start]+method+s[end:],encoding="utf-8")
-          print("WeatherClock ImageView inserida imediatamente após o IconButton de lambda-02; lambda-02 preservado.")
-          PY
-      - name: Inject DEX, build, align, sign and verify
-        env:
-          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          test -n "$SIGNING_KEYSTORE"
-          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
-          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/rebuilt.apk"
-          cp "$RUNNER_TEMP/rebuilt.apk" "$RUNNER_TEMP/with-weather.apk"
-          cp "$RUNNER_TEMP/weather-clock-dex/classes.dex" "$RUNNER_TEMP/classes9.dex"
-          (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/with-weather.apk" classes9.dex)
-          mv "$RUNNER_TEMP/with-weather.apk" "$RUNNER_TEMP/unsigned.apk"
-          BT="$ANDROID_HOME/build-tools/35.0.0"
-          "$BT/zipalign" -f -p 4 "$RUNNER_TEMP/unsigned.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --verbose "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk"
-          cert="$("$BT/apksigner" verify --print-certs "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
-          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | tee "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk.sha256"
+          if grep -R -a -E 'androidx/compose|Composable|Composer|AndroidView' "$RUNNER_TEMP/weather-clock-build/classes"; then
+            echo "Compose reference found in native WeatherClock" >&2
+            exit 1
+          fi
+          echo "Verified: native WeatherClock contains no Compose references."
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_3.5.0_r11_01_weather_clock
+          name: NexTV_WeatherClock_native_no_compose
           path: |
-            ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk
-            ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk.sha256
           if-no-files-found: error
           retention-days: 14
