@@ -89,10 +89,8 @@ jobs:
           detail_call="    invoke-static/range {v0 .. v5}, LAb/g;->g(Landroidx/compose/ui/e;Lya/j;Lmd/j;Lh0/l;II)V"
           if method.count(detail_call)!=1:
               raise SystemExit("Detail route callsite not unique")
-          if "WeatherClock;->hide()V" not in method:
-              method=method.replace(detail_call,
-                  "    # Hide only on the explicit detail route\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\n\n"+detail_call,1)
+          # LAb/g is the VOD category screen (Movies/Series), not details.
+          # Keep WeatherClock visible there because the Settings header remains.
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
 
           # Player destinations are emitted by the playback route handler.
