@@ -40,6 +40,8 @@ jobs:
           grep -Rni -C 18 'LFb/a;->a()' "$D"/smali* > "$O/lambda01-call-sites.txt" || true
           grep -Rni -C 18 'LFb/a;->b()' "$D"/smali* > "$O/lambda02-call-sites.txt" || true
           grep -Rni -C 8 'LFb/a\$a;' "$D"/smali* > "$O/lambda01-class-references.txt" || true
+          grep -Rni -C 16 -E 'Lla/(s|m);-><init>' "$D"/smali* > "$O/detail-player-call-sites.txt" || true
+          grep -Rni -C 12 -E 'Lla/(s|m);' "$D"/smali* > "$O/detail-player-route-references.txt" || true
       - uses: actions/upload-artifact@v4
         with:
           name: NexTV_r11_01_home_composition_inspection
