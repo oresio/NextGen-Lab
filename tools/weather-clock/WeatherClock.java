@@ -174,7 +174,7 @@ public final class WeatherClock {
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(Color.WHITE);
         text.setTextSize(15f * density);
-        text.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         float icon = 23f * density, gap = 7f * density;
         float width = text.measureText(state.temperature) + gap + icon + gap + text.measureText(time) + 2f * density;
         float height = 26f * density;
