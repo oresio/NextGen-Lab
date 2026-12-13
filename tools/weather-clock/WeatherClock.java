@@ -44,6 +44,13 @@ public final class WeatherClock {
 
     /** Called by TvActivity after it is created; contains no Compose references. */
     public static void setActivity(Activity activity) {
+        Activity previous = activityRef.get();
+        if (previous != activity && homeImage != null) {
+            if (homeImage.getParent() instanceof ViewGroup) {
+                ((ViewGroup) homeImage.getParent()).removeView(homeImage);
+            }
+            homeImage = null;
+        }
         activityRef = new WeakReference<>(activity);
     }
 
@@ -173,8 +180,18 @@ public final class WeatherClock {
         x += icon + gap;
         canvas.drawText(time, x, 21f * density, text);
         image.setImageBitmap(bitmap);
-        image.setLayoutParams(new android.view.ViewGroup.LayoutParams(
-                Math.max(1, (int)Math.ceil(width)), Math.max(1, (int)Math.ceil(height))));
+        ViewGroup.LayoutParams params = image.getLayoutParams();
+        if (params instanceof FrameLayout.LayoutParams) {
+            params.width = Math.max(1, (int)Math.ceil(width));
+            params.height = Math.max(1, (int)Math.ceil(height));
+            image.setLayoutParams(params);
+        } else {
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    Math.max(1, (int)Math.ceil(width)), Math.max(1, (int)Math.ceil(height)),
+                    Gravity.TOP | Gravity.END);
+            lp.setMargins(0, dp(image.getContext(), 14), dp(image.getContext(), 66), 0);
+            image.setLayoutParams(lp);
+        }
     }
 
     private static void drawWeather(Canvas canvas, float left, float top, float size, int code, float d) {
