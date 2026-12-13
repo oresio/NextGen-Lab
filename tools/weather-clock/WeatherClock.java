@@ -54,7 +54,15 @@ public final class WeatherClock {
         activityRef = new WeakReference<>(activity);
     }
 
-    /** Native entry point invoked from the existing Home row call site. */
+    /** Hide the overlay whenever RootScreen renders a non-Home tab. */
+    public static void hide() {
+        MAIN.post(() -> {
+            ImageView image = homeImage;
+            if (image != null) image.setVisibility(View.GONE);
+        });
+    }
+
+    /** Native entry point invoked only from the Home tab branch. */
     public static void pulse() {
         Activity activity = activityRef.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
