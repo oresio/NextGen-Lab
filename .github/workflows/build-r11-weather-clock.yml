@@ -86,14 +86,39 @@ jobs:
               method=method.replace(marker,
                   marker+"\n\n    # Hide native clock by default; Home branch below enables it\n"
                   "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V",1)
-          home_marker="    invoke-static {v1, p1, p3, v0, p4}, Lxb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V"
-          if method.count(home_marker)!=1:
-              raise SystemExit("Explicit Root.Tabs.Home invocation not unique")
-          method=method.replace(home_marker,
-              "    # Native transparent ImageView shown only for Root.Tabs.Home\n"
-              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n\n"+home_marker,1)
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
-          print("WeatherClock now follows explicit Root.Tabs.Home branch; lambda-02 untouched.")
+
+          # HomeScreen owns the actual Home surface. Attach/show from its entry,
+          # not from the tab dispatcher, so returning from details/player restores it.
+          home_screen=root/"smali/xb/g.smali"
+          hs=home_screen.read_text(encoding="utf-8")
+          hs_start=hs.index(".method public static final g(")
+          hs_end=hs.index(".end method", hs_start)+len(".end method")
+          hs_method=hs[hs_start:hs_end]
+          hs_anchor="    .locals 9"
+          if hs_method.count(hs_anchor)!=1:
+              raise SystemExit("HomeScreen method locals anchor not unique")
+          if "WeatherClock;->pulse()V" not in hs_method:
+              hs_method=hs_method.replace(hs_anchor,
+                  hs_anchor+"\n\n    # Show native clock only while HomeScreen is composed\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
+          home_screen.write_text(hs[:hs_start]+hs_method+hs[hs_end:], encoding="utf-8")
+
+          # Detail/player navigation events leave Home; hide the activity overlay.
+          nav=root/"smali/ya/e$e$a.smali"
+          ns=nav.read_text(encoding="utf-8")
+          ns_start=ns.index(".method public final h(Lya/j$a;Lxf/e;)Ljava/lang/Object;")
+          ns_end=ns.index(".end method", ns_start)+len(".end method")
+          ns_method=ns[ns_start:ns_end]
+          ns_anchor="    .locals 8"
+          if ns_method.count(ns_anchor)!=1:
+              raise SystemExit("Home navigation event handler locals anchor not unique")
+          if "WeatherClock;->hide()V" not in ns_method:
+              ns_method=ns_method.replace(ns_anchor,
+                  ns_anchor+"\n\n    # Hide overlay as soon as Home opens a detail/player route\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V",1)
+          nav.write_text(ns[:ns_start]+ns_method+ns[ns_end:], encoding="utf-8")
+          print("WeatherClock now follows HomeScreen composition and hides on navigation events; settings lambda-02 untouched.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
