@@ -72,39 +72,35 @@ jobs:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
 
-          # RootScreen dispatches Live, Catchup, Home and Search in LFb/t$b;->a.
-          # Hide for all tabs, then show only in the explicit Home branch.
+          # RootScreen dispatches all four main tabs plus a detail route.
+          # The Settings control is part of the shared main header, so show the
+          # clock on every main tab and hide it only in the detail/player branch.
           home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
           start=h.index(".method public final a(")
           end=h.index(".end method", start)+len(".end method")
           method=h[start:end]
-          if "WeatherClock;->hide()V" not in method:
-              marker="    .locals 6"
-              if marker not in method:
-                  raise SystemExit("RootScreen tab dispatcher locals anchor not found")
+          main_calls=[
+              "    invoke-static {v1, p1, p3, v0, p4}, Lvb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V",
+              "    invoke-static {v1, p1, p3, v0, p4}, Lwb/d;->b(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V",
+              "    invoke-static {v1, p1, p3, v0, p4}, Lxb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V",
+              "    invoke-static {v1, p3, v0, p4}, Lyb/g;->g(Landroidx/compose/ui/e;Lh0/l;II)V"
+          ]
+          for marker in main_calls:
+              if method.count(marker)!=1:
+                  raise SystemExit("Main tab content callsite not unique: "+marker)
               method=method.replace(marker,
-                  marker+"\n\n    # Hide native clock by default; Home branch below enables it\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V",1)
+                  "    # Show clock whenever shared Settings header is present\\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n\\n"+marker,1)
+          detail_call="    invoke-static/range {v0 .. v5}, LAb/g;->g(Landroidx/compose/ui/e;Lya/j;Lmd/j;Lh0/l;II)V"
+          if method.count(detail_call)!=1:
+              raise SystemExit("Detail route callsite not unique")
+          method=method.replace(detail_call,
+              "    # Hide clock on detail/player screens without Settings header\\n"
+              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\\n\\n"+detail_call,1)
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
 
-          # HomeScreen owns the actual Home surface. Attach/show from its entry,
-          # not from the tab dispatcher, so returning from details/player restores it.
-          home_screen=root/"smali/xb/g.smali"
-          hs=home_screen.read_text(encoding="utf-8")
-          hs_start=hs.index(".method public static final g(")
-          hs_end=hs.index(".end method", hs_start)+len(".end method")
-          hs_method=hs[hs_start:hs_end]
-          hs_anchor="    .locals 9"
-          if hs_method.count(hs_anchor)!=1:
-              raise SystemExit("HomeScreen method locals anchor not unique")
-          if "WeatherClock;->pulse()V" not in hs_method:
-              hs_method=hs_method.replace(hs_anchor,
-                  hs_anchor+"\n\n    # Show native clock only while HomeScreen is composed\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
-          home_screen.write_text(hs[:hs_start]+hs_method+hs[hs_end:], encoding="utf-8")
-
-          # Detail/player navigation events leave Home; hide the activity overlay.
+          # Keep the existing route-event hide for player navigation.
           nav=root/"smali/ya/e$e$a.smali"
           ns=nav.read_text(encoding="utf-8")
           ns_start=ns.index(".method public final h(Lya/j$a;Lxf/e;)Ljava/lang/Object;")
@@ -115,7 +111,7 @@ jobs:
               raise SystemExit("Home navigation event handler locals anchor not unique")
           if "WeatherClock;->hide()V" not in ns_method:
               ns_method=ns_method.replace(ns_anchor,
-                  ns_anchor+"\n\n    # Hide overlay as soon as Home opens a detail/player route\n"
+                  ns_anchor+"\\n\\n    # Hide overlay on detail/player navigation\\n"
                   "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V",1)
           nav.write_text(ns[:ns_start]+ns_method+ns[ns_end:], encoding="utf-8")
 
