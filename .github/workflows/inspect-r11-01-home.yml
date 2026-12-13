@@ -35,6 +35,7 @@ jobs:
           find "$D/res" -maxdepth 4 -type f | sort > "$O/resources.txt"
           cp "$D/AndroidManifest.xml" "$O/"
           find "$D/smali"* -maxdepth 2 -type d | sort > "$O/smali-packages.txt"
+          find "$D"/smali* -type f \( -name 'TvActivity.smali' -o -name 'TvApplication.smali' \) -print -exec cp --parents {} "$O/" \;
           grep -RniE 'Button|ImageView|lambda-01|lambda2|Function[0-9]' "$O/Fb" > "$O/lambda-ui-references.txt" || true
           grep -Rni -C 18 'LFb/a;->a()' "$D"/smali* > "$O/lambda01-call-sites.txt" || true
           grep -Rni -C 18 'LFb/a;->b()' "$D"/smali* > "$O/lambda02-call-sites.txt" || true
