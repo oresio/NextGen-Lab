@@ -56,7 +56,7 @@ public final class WeatherClock {
         clock.run();
         refreshWeather(app, image, state);
         image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewAttachedToWindow(View v) { MAIN.removeCallbacks(clock); clock.run(); }
             @Override public void onViewDetachedFromWindow(View v) { MAIN.removeCallbacks(clock); }
         });
         return image;
