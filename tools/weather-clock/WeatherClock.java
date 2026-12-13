@@ -1,6 +1,11 @@
 package com.nextv.weatherclock;
 
+import android.app.Activity;
 import android.content.Context;
+import android.widget.FrameLayout;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import java.lang.ref.WeakReference;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -34,6 +39,39 @@ public final class WeatherClock {
     private static final long CLOCK_REFRESH_MS = 1000L;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile WeakReference<Activity> activityRef = new WeakReference<>(null);
+    private static volatile ImageView homeImage;
+
+    /** Called by TvActivity after it is created; contains no Compose references. */
+    public static void setActivity(Activity activity) {
+        activityRef = new WeakReference<>(activity);
+    }
+
+    /** Native entry point invoked from the existing Home row call site. */
+    public static void pulse() {
+        Activity activity = activityRef.get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        MAIN.post(() -> {
+            if (activityRef.get() != activity || activity.isFinishing()) return;
+            ViewGroup content = activity.findViewById(android.R.id.content);
+            if (!(content instanceof FrameLayout)) return;
+            if (homeImage == null) homeImage = create(activity);
+            if (homeImage.getParent() == null) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP | Gravity.END);
+                lp.setMargins(0, dp(activity, 14), dp(activity, 66), 0);
+                ((FrameLayout) content).addView(homeImage, lp);
+            }
+            homeImage.setVisibility(View.VISIBLE);
+            homeImage.bringToFront();
+        });
+    }
+
+    private static int dp(Context context, int value) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                context.getResources().getDisplayMetrics());
+    }
 
     private WeatherClock() {}
 
@@ -46,6 +84,7 @@ public final class WeatherClock {
         image.setFocusable(false);
         image.setClickable(false);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        image.setTag("nextv_weather_clock_native");
         final State state = new State();
         final Runnable clock = new Runnable() {
             @Override public void run() {
