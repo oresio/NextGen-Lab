@@ -90,14 +90,14 @@ jobs:
               if method.count(marker)!=1:
                   raise SystemExit("Main tab content callsite not unique: "+marker)
               method=method.replace(marker,
-                  "    # Show clock whenever shared Settings header is present\\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n\\n"+marker,1)
+                  "    # Show clock whenever shared Settings header is present\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n\n"+marker,1)
           detail_call="    invoke-static/range {v0 .. v5}, LAb/g;->g(Landroidx/compose/ui/e;Lya/j;Lmd/j;Lh0/l;II)V"
           if method.count(detail_call)!=1:
               raise SystemExit("Detail route callsite not unique")
           method=method.replace(detail_call,
-              "    # Hide clock on detail/player screens without Settings header\\n"
-              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\\n\\n"+detail_call,1)
+              "    # Hide clock on detail/player screens without Settings header\n"
+              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\n\n"+detail_call,1)
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
 
           # Keep the existing route-event hide for player navigation.
@@ -111,7 +111,7 @@ jobs:
               raise SystemExit("Home navigation event handler locals anchor not unique")
           if "WeatherClock;->hide()V" not in ns_method:
               ns_method=ns_method.replace(ns_anchor,
-                  ns_anchor+"\\n\\n    # Hide overlay on detail/player navigation\\n"
+                  ns_anchor+"\n\n    # Hide overlay on detail/player navigation\n"
                   "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V",1)
           nav.write_text(ns[:ns_start]+ns_method+ns[ns_end:], encoding="utf-8")
 
