@@ -84,14 +84,14 @@ jobs:
               if method.count(marker)!=1:
                   raise SystemExit("RootScreen tab dispatcher entry anchor not unique")
               method=method.replace(marker,
-                  "    # Hide native clock by default; Home branch below enables it\\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\\n\\n"+marker,1)
+                  "    # Hide native clock by default; Home branch below enables it\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V\n\n"+marker,1)
           home_marker="    invoke-static {v1, p1, p3, v0, p4}, Lxb/g;->g(Landroidx/compose/ui/e;Lya/j;Lh0/l;II)V"
           if method.count(home_marker)!=1:
               raise SystemExit("Explicit Root.Tabs.Home invocation not unique")
           method=method.replace(home_marker,
-              "    # Native transparent ImageView shown only for Root.Tabs.Home\\n"
-              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n\\n"+home_marker,1)
+              "    # Native transparent ImageView shown only for Root.Tabs.Home\n"
+              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n\n"+home_marker,1)
           home.write_text(h[:start]+method+h[end:], encoding="utf-8")
           print("WeatherClock now follows explicit Root.Tabs.Home branch; lambda-02 untouched.")
           PY
