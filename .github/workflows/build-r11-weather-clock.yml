@@ -28,7 +28,7 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
-      - name: Compile WeatherClock and create DEX
+      - name: Compile native WeatherClock and create DEX
         run: |
           set -euo pipefail
           bash tools/weather-clock/build-weather-clock.sh
@@ -37,8 +37,6 @@ jobs:
           unzip -p "$AAR" classes.jar > "$RUNNER_TEMP/weather-clock-classes.jar"
           "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 23 --output "$RUNNER_TEMP/weather-clock-dex" "$RUNNER_TEMP/weather-clock-classes.jar"
           test -s "$RUNNER_TEMP/weather-clock-dex/classes.dex"
-          javap -classpath "$RUNNER_TEMP/weather-clock-classes.jar" -p -s com.nextv.weatherclock.WeatherClockKt > "$RUNNER_TEMP/weather-clock-signatures.txt"
-          grep -F 'descriptor: (Landroidx/compose/runtime/Composer;I)V' "$RUNNER_TEMP/weather-clock-signatures.txt"
       - name: Download and verify exact r10_01 base
         run: |
           set -euo pipefail
@@ -114,6 +112,5 @@ jobs:
           path: |
             ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk
             ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk.sha256
-            ${{ runner.temp }}/weather-clock-signatures.txt
           if-no-files-found: error
           retention-days: 14
