@@ -118,7 +118,43 @@ jobs:
                   ns_anchor+"\n\n    # Hide overlay as soon as Home opens a detail/player route\n"
                   "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V",1)
           nav.write_text(ns[:ns_start]+ns_method+ns[ns_end:], encoding="utf-8")
-          print("WeatherClock now follows HomeScreen composition and hides on navigation events; settings lambda-02 untouched.")
+
+          # Player destinations are emitted by the playback route handler.
+          # Hide at the exact methods that construct Player routes.
+          for candidate in root.glob("smali*/**/*.smali"):
+              if candidate.name in ("m.smali", "m$a.smali") and candidate.parent.name == "la":
+                  continue
+              text=candidate.read_text(encoding="utf-8")
+              if "Lla/m;-><init>(LXc/m;)V" not in text:
+                  continue
+              cursor=0
+              changed=False
+              chunks=[]
+              while True:
+                  method_start=text.find(".method ", cursor)
+                  if method_start < 0:
+                      chunks.append(text[cursor:])
+                      break
+                  chunks.append(text[cursor:method_start])
+                  method_end=text.find(".end method", method_start)
+                  if method_end < 0:
+                      raise SystemExit("Unterminated Smali method while patching Player route")
+                  method_end += len(".end method")
+                  block=text[method_start:method_end]
+                  if "Lla/m;-><init>(LXc/m;)V" in block and "WeatherClock;->hide()V" not in block:
+                      import re
+                      match=re.search(r"(?m)^    \.locals [0-9]+$", block)
+                      if not match:
+                          raise SystemExit("Player route method locals directive missing: "+str(candidate))
+                      insert="\n\n    # Hide Home WeatherClock before opening the native player\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V"
+                      block=block[:match.end()]+insert+block[match.end():]
+                      changed=True
+                  chunks.append(block)
+                  cursor=method_end
+              if changed:
+                  candidate.write_text("".join(chunks), encoding="utf-8")
+                  print("Added WeatherClock hide to Player route:", candidate)
+          print("WeatherClock now follows HomeScreen composition and hides on detail/player navigation; settings lambda-02 untouched.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
