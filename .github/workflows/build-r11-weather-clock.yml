@@ -46,7 +46,7 @@ jobs:
             exit 1
           fi
           echo "Verified: native WeatherClock contains no Compose references."
-      - name: Patch native ImageView into Home host without Compose APIs
+      - name: Patch Home host with Compose text smoke test
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -59,35 +59,32 @@ jobs:
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/decoded"
           python3 - <<'PY'
           from pathlib import Path
-          import os
+          import os, re
           root=Path(os.environ["RUNNER_TEMP"])/"decoded"
           manifest=root/"AndroidManifest.xml"
           xml=manifest.read_text(encoding="utf-8")
           if "android.permission.INTERNET" not in xml:
-              xml=xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
+              xml=xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\\n    <application', 1)
           manifest.write_text(xml, encoding="utf-8")
 
+          # Keep the native Activity registration and hide calls from the
+          # existing WeatherClock integration; the visible smoke test itself
+          # is a Compose BasicText call in lambda-01.
           activity=root/"smali/fr/nextv/atv/foundation/TvActivity.smali"
           a=activity.read_text(encoding="utf-8")
           anchor="    invoke-super {p0, p1}, Ld/j;->onCreate(Landroid/os/Bundle;)V"
           if a.count(anchor)!=1:
               raise SystemExit("TvActivity.onCreate anchor not unique")
-          call="\n\n    # Register Activity for native WeatherClock ImageView\n    invoke-static {p0}, Lcom/nextv/weatherclock/WeatherClock;->setActivity(Landroid/app/Activity;)V"
+          call="\\n\\n    # Register Activity for native WeatherClock ImageView\\n    invoke-static {p0}, Lcom/nextv/weatherclock/WeatherClock;->setActivity(Landroid/app/Activity;)V"
           if "WeatherClock;->setActivity" not in a:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
 
-          # r11.04 already contains the native overlay and its approved layout.
-          # Remove only legacy tab-triggered pulse calls. Keep the existing
-          # hide calls for detail/player transitions. The show trigger belongs
-          # exclusively to RootNavBarKt.lambda-1 (LFb/a$a;->a).
           home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
-          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
+          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n","")
           home.write_text(h,encoding="utf-8")
 
-          # lambda-01 is the intended host. Do not read or modify lambda-02
-          # (Settings button).
           nav=root/"smali/Fb/a$a.smali"
           n=nav.read_text(encoding="utf-8")
           method_start=n.index(".method public final a(LF/h;Lh0/l;I)V")
@@ -95,29 +92,36 @@ jobs:
           method=n[method_start:method_end]
           if 'RootNavBarKt.lambda-1.<anonymous> (RootNavBar.kt:56)' not in method:
               raise SystemExit("Expected RootNavBar lambda-01 marker not found")
-          # Replace the actual Lists-button drawing call, not an arbitrary
-          # composition label. lambda-01 previously rendered its content via
-          # Ll4/t0->b(String,...); now that exact call becomes WeatherClock.
-          # Remove the earlier misplaced pulse insertion if this is a rerun.
-          method=method.replace(
-              "    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\n"
-              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
+          if "LO/f;->d(Ljava/lang/String;Landroidx/compose/ui/e;Le1/Z;Lkotlin/jvm/functions/Function1;IZIILB0/w0;Lh0/l;II)V" in method:
+              raise SystemExit("Compose smoke test already patched")
           draw_calls=[line for line in method.splitlines()
-                       if "invoke-static" in line and "Ll4/t0;->b(" in line]
+                       if "invoke-static/range" in line and "Ll4/t0;->b(" in line]
           if len(draw_calls)!=1:
-              raise SystemExit("Expected exactly one Lists-button draw call in lambda-01; found "+str(len(draw_calls))+"; matches="+repr(draw_calls))
-          method=method.replace(draw_calls[0],
-              "    # Replace Lists-button drawing with the native WeatherClock overlay\n"
-              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
-          if "Ll4/t0;->b(" in method:
-              raise SystemExit("Lists-button drawing call remains in lambda-01")
-          if method.count("WeatherClock;->pulse()V")!=1:
-              raise SystemExit("lambda-01 must contain exactly one WeatherClock pulse call")
+              raise SystemExit("Expected exactly one Lists-button BasicText call in lambda-01; found "+str(len(draw_calls)))
+          replacement="""    # Compose BasicText smoke test: cloud + temperature + fixed time.
+              # BasicText$default: defaults for modifier/style/layout/overflow/wrapping/lines/brush.
+              const-string v0, "☁  --°   20:30"
+              const/4 v1, 0x0
+              const/4 v2, 0x0
+              const/4 v3, 0x0
+              const/4 v4, 0x0
+              const/4 v5, 0x0
+              const/4 v6, 0x0
+              const/4 v7, 0x0
+              const/4 v8, 0x0
+              move-object/from16 v9, v26
+              const/16 v10, 0x1fe
+              const/4 v11, 0x0
+              invoke-static/range {v0 .. v11}, LO/f;->d(Ljava/lang/String;Landroidx/compose/ui/e;Le1/Z;Lkotlin/jvm/functions/Function1;IZIILB0/w0;Lh0/l;II)V"""
+          method=method.replace(draw_calls[0], replacement, 1)
+          if "Ll4/t0;->b(" in method or "LO/f;->d(" not in method:
+              raise SystemExit("Compose smoke test replacement did not apply cleanly")
+          if "Fb/a$b.smali" in str(nav):
+              raise SystemExit("Settings lambda must never be patched")
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
-          print("Replaced the Lists-button renderer with WeatherClock.pulse() in lambda-01. lambda-02 (Settings) is untouched.")
+          print("Inserted BasicText$default smoke test in lambda-01 only; lambda-02 untouched.")
 
-          # Player destinations are emitted by the playback route handler.
-          # Hide at the exact methods that construct Player routes.
+          # Preserve hide-on-player behavior from the previous integration.
           for candidate in root.glob("smali*/**/*.smali"):
               if candidate.name in ("m.smali", "m$a.smali") and candidate.parent.name == "la":
                   continue
@@ -139,11 +143,10 @@ jobs:
                   method_end += len(".end method")
                   block=text[method_start:method_end]
                   if "Lla/m;-><init>(LXc/m;)V" in block and "WeatherClock;->hide()V" not in block:
-                      import re
                       match=re.search(r"(?m)^    \.locals [0-9]+$", block)
                       if not match:
                           raise SystemExit("Player route method locals directive missing: "+str(candidate))
-                      insert="\n\n    # Hide Home WeatherClock before opening the native player\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V"
+                      insert="\\n\\n    # Hide Home WeatherClock before opening the native player\\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V"
                       block=block[:match.end()]+insert+block[match.end():]
                       changed=True
                   chunks.append(block)
@@ -151,7 +154,7 @@ jobs:
               if changed:
                   candidate.write_text("".join(chunks), encoding="utf-8")
                   print("Added WeatherClock hide to Player route:", candidate)
-          print("WeatherClock activation is tied exclusively to RootNavBarKt.lambda-1; lambda-02 (Settings) remains untouched. Player routes hide it.")
+          print("Compose smoke test is confined to lambda-01; lambda-02 (Settings) remains untouched.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
@@ -171,7 +174,6 @@ jobs:
             echo "r11.04 base did not preserve its existing native WeatherClock DEX." >&2
             exit 1
           fi
-          cp "$RUNNER_TEMP/rebuilt.apk" "$RUNNER_TEMP/with-weather.apk"
           zip -q -d "$RUNNER_TEMP/with-weather.apk" classes9.dex
           (cd "$RUNNER_TEMP" && zip -q "$RUNNER_TEMP/with-weather.apk" classes9.dex)
           BT="$ANDROID_HOME/build-tools/35.0.0"
@@ -184,11 +186,10 @@ jobs:
           sha256sum "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | tee "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_WeatherClock_native_no_compose
+          name: NexTV_Compose_smoke_test
           path: |
             ${{ runner.temp }}/weather-clock-dex/classes.dex
             ${{ runner.temp }}/weather-clock-classes.jar
-            ${{ runner.temp }}/weather-clock-build/app/build/outputs/aar/app-release.aar
             ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk
             ${{ runner.temp }}/NexTV_3.5.0_r11_01.apk.sha256
           if-no-files-found: error
