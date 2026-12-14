@@ -102,10 +102,10 @@ jobs:
           method=method.replace(
               "    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\n"
               "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
-          import re
-          draw_calls=re.findall(r"(?m)^    invoke-static/range .*Ll4/t0;->b\\(.*$",method)
+          draw_calls=[line for line in method.splitlines()
+                       if "invoke-static" in line and "Ll4/t0;->b(" in line]
           if len(draw_calls)!=1:
-              raise SystemExit("Expected exactly one Lists-button draw call in lambda-01; found "+str(len(draw_calls)))
+              raise SystemExit("Expected exactly one Lists-button draw call in lambda-01; found "+str(len(draw_calls))+"; matches="+repr(draw_calls))
           method=method.replace(draw_calls[0],
               "    # Replace Lists-button drawing with the native WeatherClock overlay\n"
               "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
