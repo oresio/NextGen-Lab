@@ -147,7 +147,7 @@ jobs:
                   target = ("LE9/d;->a(LH9/b;)Z" in line or
                             "Lma/b;->b(LE9/d;Lla/a;Lma/g;Lkotlin/jvm/functions/Function0;)LC9/j;" in line)
                   if target:
-                      match = re.search(r"invoke-interface(?:/range)? \\{([^}]+)\\}", line)
+                      match = re.search(r"invoke-interface(?:/range)? \{([^}]+)\\}", line)
                       if not match:
                           raise SystemExit("Cannot read navigation dispatch registers in " + str(candidate))
                       registers = [x.strip() for x in match.group(1).split(",")]
@@ -155,7 +155,7 @@ jobs:
                           raise SystemExit("Navigation dispatch has no destination register in " + str(candidate))
                       destination_register = registers[1]
                       out.append("    invoke-static {" + destination_register +
-                                 "}, Lcom/nextv/weatherclock/WeatherClock;->onNavigation(Ljava/lang/Object;)V\\n")
+                                 "}, Lcom/nextv/weatherclock/WeatherClock;->onNavigation(Ljava/lang/Object;)V\n")
                       dispatch_hooks += 1
                       changed = True
                   out.append(line)
