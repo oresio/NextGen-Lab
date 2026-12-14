@@ -83,7 +83,7 @@ jobs:
           # exclusively to RootNavBarKt.lambda-1 (LFb/a$a;->a).
           home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
-          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n","")
+          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
           home.write_text(h,encoding="utf-8")
 
           # lambda-01 is the intended host. Do not read or modify lambda-02
@@ -96,12 +96,12 @@ jobs:
           if 'RootNavBarKt.lambda-1.<anonymous> (RootNavBar.kt:56)' not in method:
               raise SystemExit("Expected RootNavBar lambda-01 marker not found")
           if "WeatherClock;->pulse()V" not in method:
-              marker="    :cond_2\\n"
+              marker="    :cond_2\n"
               if method.count(marker)!=1:
                   raise SystemExit("lambda-01 composition body anchor not unique")
               method=method.replace(marker,marker+
-                  "\\n    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n",1)
+                  "\n    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n",1)
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
           print("WeatherClock activation is tied exclusively to RootNavBarKt.lambda-1; lambda-02 (Settings) is untouched.")
 
@@ -140,7 +140,7 @@ jobs:
               if changed:
                   candidate.write_text("".join(chunks), encoding="utf-8")
                   print("Added WeatherClock hide to Player route:", candidate)
-          print("WeatherClock activation is tied to RootNavBarKt.lambda-2 (Settings); player routes hide it.")
+          print("WeatherClock activation is tied exclusively to RootNavBarKt.lambda-1; lambda-02 (Settings) remains untouched. Player routes hide it.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
