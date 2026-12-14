@@ -141,46 +141,17 @@ jobs:
                       if "Lla/m;-><init>(LXc/m;)V" in block:
                           out.write(block+"\n")
           # Include route model definitions so destinations can be classified.
-          for pattern in ("smali*/Xc/*.smali", "smali*/la/m.smali", "smali*/la/m$a.smali"):
+          for pattern in ("smali*/Xc/*.smali", "smali*/la/*.smali"):
               for candidate in sorted(root.glob(pattern)):
                   with report.open("a", encoding="utf-8") as out:
                       out.write("\n\n===== ROUTE MODEL "+str(candidate.relative_to(root))+" =====\n")
                       out.write(candidate.read_text(encoding="utf-8")+"\n")
           print("Route diagnostic written:", report)
 
-          # Preserve hide-on-player behavior from the previous integration.
-          for candidate in root.glob("smali*/**/*.smali"):
-              if candidate.name in ("m.smali", "m$a.smali") and candidate.parent.name == "la":
-                  continue
-              text=candidate.read_text(encoding="utf-8")
-              if "Lla/m;-><init>(LXc/m;)V" not in text:
-                  continue
-              cursor=0
-              changed=False
-              chunks=[]
-              while True:
-                  method_start=text.find(".method ", cursor)
-                  if method_start < 0:
-                      chunks.append(text[cursor:])
-                      break
-                  chunks.append(text[cursor:method_start])
-                  method_end=text.find(".end method", method_start)
-                  if method_end < 0:
-                      raise SystemExit("Unterminated Smali method while patching Player route")
-                  method_end += len(".end method")
-                  block=text[method_start:method_end]
-                  if "Lla/m;-><init>(LXc/m;)V" in block and "WeatherClock;->hide()V" not in block:
-                      match=re.search(r"(?m)^    \.locals [0-9]+$", block)
-                      if not match:
-                          raise SystemExit("Player route method locals directive missing: "+str(candidate))
-                      insert="\n\n    # Hide Home WeatherClock before opening the native player\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V"
-                      block=block[:match.end()]+insert+block[match.end():]
-                      changed=True
-                  chunks.append(block)
-                  cursor=method_end
-              if changed:
-                  candidate.write_text("".join(chunks), encoding="utf-8")
-                  print("Added WeatherClock hide to Player route:", candidate)
+          # Do not infer visibility from route-constructor presence.
+          # The diagnostic artifact now includes every la/* route model so
+          # Player, Details and catalogue destinations can be distinguished.
+          # No route hide hooks are injected until that classification is verified.
           print("Native WeatherClock overlay is confined to lambda-01; lambda-02 (Settings) remains untouched.")
           PY
       - name: Build, align, sign and verify NexTV APK
@@ -219,7 +190,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_WeatherClock_native_fix
+          name: NexTV_WeatherClock_PENDING_route_validation
           path: |
             ${{ runner.temp }}/weather-clock-dex/classes.dex
             ${{ runner.temp }}/weather-clock-classes.jar
