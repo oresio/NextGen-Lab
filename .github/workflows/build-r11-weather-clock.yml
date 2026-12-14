@@ -1,4 +1,4 @@
-name: Build native WeatherClock (no Compose)
+name: Build native WeatherClock overlay
 on:
   push:
     branches: [work/nextv-r11-01-home-weather-clock]
@@ -46,7 +46,7 @@ jobs:
             exit 1
           fi
           echo "Verified: native WeatherClock contains no Compose references."
-      - name: Patch Home host with Compose text smoke test
+      - name: Patch Home host with native WeatherClock overlay
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
@@ -105,7 +105,6 @@ jobs:
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
           print("Native WeatherClock pulse inserted in lambda-01 only; lambda-02 untouched.")
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
-          print("Inserted BasicText$default smoke test in lambda-01 only; lambda-02 untouched.")
 
           # Preserve hide-on-player behavior from the previous integration.
           for candidate in root.glob("smali*/**/*.smali"):
@@ -140,7 +139,7 @@ jobs:
               if changed:
                   candidate.write_text("".join(chunks), encoding="utf-8")
                   print("Added WeatherClock hide to Player route:", candidate)
-          print("Compose smoke test is confined to lambda-01; lambda-02 (Settings) remains untouched.")
+          print("Native WeatherClock overlay is confined to lambda-01; lambda-02 (Settings) remains untouched.")
           PY
       - name: Build, align, sign and verify NexTV APK
         env:
@@ -172,7 +171,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | tee "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_Compose_smoke_test
+          name: NexTV_WeatherClock_native_fix
           path: |
             ${{ runner.temp }}/weather-clock-dex/classes.dex
             ${{ runner.temp }}/weather-clock-classes.jar
