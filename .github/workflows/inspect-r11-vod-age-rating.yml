@@ -1,0 +1,62 @@
+name: Inspect r11 VOD metadata and age certification
+on:
+  push:
+    branches: [work/nextv-r11-age-rating-inspection]
+    paths:
+      - 'tools/nextv350-patches/AGE_RATING_INSPECTION_TRIGGER.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install inspection tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip python3
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Download exact latest r11 release APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
+          echo 'bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk' | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
+      - name: Extract exact model and metadata methods
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          ROOT="$RUNNER_TEMP/decoded"
+          {
+            for cls in md/c md/d md/f md/h md/j md/k tc/j Kb/k; do
+              FILE="$(find "$ROOT"/smali* -path "*/$cls.smali" -print -quit)"
+              if [ -n "$FILE" ]; then
+                echo "===== $cls : $FILE ====="
+                grep -nE '^\.field |^\.method ' "$FILE" || true
+                case "$cls" in
+                  md/c|md/d|md/f|md/h|md/j|md/k)
+                    sed -n '1,1000p' "$FILE"
+                    ;;
+                  tc/j)
+                    grep -n -E -C 12 'class|Loaded|S\(\)|getValue|rating|genre|date|age|certif|content' "$FILE" || true
+                    ;;
+                  Kb/k)
+                    grep -n -E -C 20 'S\(\)|rating|genre|date|metadata|caption|append|invoke' "$FILE" || true
+                    ;;
+                esac
+              else
+                echo "===== MISSING $cls ====="
+              fi
+            done
+            echo '===== REFS TO AGE / CERTIFICATION / CONTENT RATING ====='
+            grep -R -n -i -E 'certification|content.rating|age.rating|ageRating|parental|maturity|tv.ma|pg.13|rated.r|classification|classifica|rating' "$ROOT"/smali* 2>/dev/null | head -600 || true
+          } > reports/vod-metadata-age-rating.txt
+          sha256sum "$RUNNER_TEMP/r11.apk" > reports/r11.sha256
+          echo "Inspected exact published release NexTv-3.5.0-r11."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_VOD_metadata_age_rating_inspection
+          path: reports/
+          retention-days: 14
