@@ -95,15 +95,26 @@ jobs:
           method=n[method_start:method_end]
           if 'RootNavBarKt.lambda-1.<anonymous> (RootNavBar.kt:56)' not in method:
               raise SystemExit("Expected RootNavBar lambda-01 marker not found")
-          if "WeatherClock;->pulse()V" not in method:
-              marker="    :cond_2\n"
-              if method.count(marker)!=1:
-                  raise SystemExit("lambda-01 composition body anchor not unique")
-              method=method.replace(marker,marker+
-                  "\n    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n",1)
+          # Replace the actual Lists-button drawing call, not an arbitrary
+          # composition label. lambda-01 previously rendered its content via
+          # Ll4/t0->b(String,...); now that exact call becomes WeatherClock.
+          # Remove the earlier misplaced pulse insertion if this is a rerun.
+          method=method.replace(
+              "    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\n"
+              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
+          import re
+          draw_calls=re.findall(r"(?m)^    invoke-static/range .*Ll4/t0;->b\\(.*$",method)
+          if len(draw_calls)!=1:
+              raise SystemExit("Expected exactly one Lists-button draw call in lambda-01; found "+str(len(draw_calls)))
+          method=method.replace(draw_calls[0],
+              "    # Replace Lists-button drawing with the native WeatherClock overlay\n"
+              "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
+          if "Ll4/t0;->b(" in method:
+              raise SystemExit("Lists-button drawing call remains in lambda-01")
+          if method.count("WeatherClock;->pulse()V")!=1:
+              raise SystemExit("lambda-01 must contain exactly one WeatherClock pulse call")
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
-          print("WeatherClock activation is tied exclusively to RootNavBarKt.lambda-1; lambda-02 (Settings) is untouched.")
+          print("Replaced the Lists-button renderer with WeatherClock.pulse() in lambda-01. lambda-02 (Settings) is untouched.")
 
           # Player destinations are emitted by the playback route handler.
           # Hide at the exact methods that construct Player routes.
