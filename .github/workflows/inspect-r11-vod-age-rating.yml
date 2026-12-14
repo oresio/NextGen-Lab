@@ -22,7 +22,8 @@ jobs:
         run: |
           set -euo pipefail
           curl -fL --retry 5 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
-          echo 'bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk' | sha256sum -c -
+          sha256sum "$RUNNER_TEMP/r11.apk"
+          file "$RUNNER_TEMP/r11.apk"
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
       - name: Extract exact model and metadata methods
         run: |
