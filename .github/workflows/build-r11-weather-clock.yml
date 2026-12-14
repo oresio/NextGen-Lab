@@ -98,10 +98,13 @@ jobs:
           if len(draw_calls)!=1:
               raise SystemExit("Expected exactly one Lists-button renderer in lambda-01; found "+str(len(draw_calls)))
           method=method.replace(draw_calls[0],
-              "    # Show native WeatherClock overlay from the Home navigation branch\\n"
+              "    # Show native WeatherClock overlay from the Home navigation branch\n"
               "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V",1)
           if "Ll4/t0;->b(" in method or method.count("WeatherClock;->pulse()V")!=1:
               raise SystemExit("Native clock call replacement did not apply cleanly")
+          active=[line.strip() for line in method.splitlines() if "WeatherClock;->pulse()V" in line]
+          if active != ["invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V"]:
+              raise SystemExit("WeatherClock pulse is missing or commented out: "+repr(active))
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
           print("Native WeatherClock pulse inserted in lambda-01 only; lambda-02 untouched.")
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
