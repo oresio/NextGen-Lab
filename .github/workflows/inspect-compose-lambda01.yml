@@ -1,0 +1,54 @@
+name: Inspect NexTV Compose lambda for WeatherClock experiment
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download base APK and decode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          curl -fL --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16696566106/zip -o base.zip
+          unzip -p base.zip NexTV_3.5.0_r11_01.apk > base.apk
+          echo "76b336430630c99435c51b990967ce836ed325f5929da65ed397754f28dae165  base.apk" | sha256sum -c -
+          java -jar apktool.jar d -f base.apk -o decoded
+      - name: Extract Compose ABI and lambda call graph
+        run: |
+          set -euo pipefail
+          mkdir -p report
+          cp decoded/smali/Fb/a\$a.smali report/lambda-01.smali
+          cp decoded/smali/Fb/a\$b.smali report/lambda-02-reference-only.smali
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("decoded")
+          out=[]
+          for p in root.glob("smali*/**/*.smali"):
+              try: s=p.read_text(errors="ignore")
+              except: continue
+              if "Lh0/l;" not in s: continue
+              methods=[]
+              for m in re.finditer(r"(?ms)^\.method .*?^\.end method",s):
+                  block=m.group(0)
+                  if "Lh0/l;" in block and ("invoke-static" in block or "invoke-interface" in block):
+                      methods.append(block[:1800])
+              if methods:
+                  out.append("\n### "+str(p)+"\n"+"\n".join(methods[:4]))
+          Path("report/composer-callers.txt").write_text("\n".join(out[:300]))
+          # Record exact Compose runtime class and metadata strings from DEX.
+          PY
+          for f in decoded/classes*.dex; do
+            [ -f "$f" ] && strings "$f"
+          done | grep -Ei 'Composable|Composer|TextKt|RowKt|CompositionLocal|remember|androidx.compose' | sort -u > report/compose-strings.txt || true
+          grep -n -E 'invoke-|Ll4/t0;->b|Lh0/l;' report/lambda-01.smali > report/lambda-01-call-sites.txt
+          sha256sum base.apk > report/base-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexTV-compose-lambda01-diagnostic
+          path: report/
+          retention-days: 7
