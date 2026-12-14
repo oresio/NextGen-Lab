@@ -54,6 +54,19 @@ public final class WeatherClock {
         });
     }
 
+    /**
+     * Apply the same visibility rule as the Home navigation menu.
+     * The obfuscated app route models are la.h (Details) and la.m (Player).
+     * Catalogue/category routes are deliberately left unchanged.
+     */
+    public static void onNavigation(Object destination) {
+        if (destination == null) return;
+        String route = destination.getClass().getName();
+        if ("la.h".equals(route) || "la.m".equals(route)) {
+            hide();
+        }
+    }
+
     /** Called from the Home navigation composition. */
     public static void pulse() {
         Activity activity = activityRef.get();
