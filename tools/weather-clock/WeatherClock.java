@@ -31,6 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
+ * Experimental Compose ABI inspection marker; runtime behavior remains unchanged.
  * Native Android-only WeatherClock. No Compose classes or Compose runtime.
  * Creates the transparent ImageView that the host UI can insert into its View hierarchy.
  */
