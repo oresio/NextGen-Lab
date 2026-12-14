@@ -68,16 +68,24 @@ public final class WeatherClock {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         MAIN.post(() -> {
             if (activityRef.get() != activity || activity.isFinishing()) return;
-            ViewGroup content = activity.findViewById(android.R.id.content);
-            if (!(content instanceof FrameLayout)) return;
+            // Attach to the window decor, not the Compose content container.
+            // This guarantees the native overlay is a top-level sibling above Compose.
+            View decor = activity.getWindow().getDecorView();
+            if (!(decor instanceof FrameLayout)) return;
+            FrameLayout host = (FrameLayout) decor;
             if (homeImage == null) homeImage = create(activity);
-            if (homeImage.getParent() == null) {
+            if (homeImage.getParent() != host) {
+                if (homeImage.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) homeImage.getParent()).removeView(homeImage);
+                }
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.END);
                 lp.setMargins(0, dp(activity, 32), dp(activity, 88), 0);
-                ((FrameLayout) content).addView(homeImage, lp);
+                host.addView(homeImage, lp);
             }
+            homeImage.setElevation(dp(activity, 24));
+            homeImage.setTranslationZ(dp(activity, 24));
             homeImage.setVisibility(View.VISIBLE);
             homeImage.bringToFront();
         });
