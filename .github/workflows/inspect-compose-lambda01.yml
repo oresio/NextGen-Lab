@@ -1,5 +1,8 @@
 name: Inspect NexTV Compose lambda for WeatherClock experiment
 on:
+  push:
+    branches: [experiment/weatherclock-compose-lambda01]
+    paths: ['.github/workflows/inspect-compose-lambda01.yml']
   workflow_dispatch:
 permissions:
   contents: read
