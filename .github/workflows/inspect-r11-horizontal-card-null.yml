@@ -1,0 +1,56 @@
+name: Inspect r11 horizontal card image selector
+
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-r11-horizontal-card-null.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode exact NexTv r11
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk curl
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
+      - name: Trace image selectors and card rendering call sites
+        run: |
+          set -euo pipefail
+          python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/report.txt" <<'PY'
+          from pathlib import Path
+          import re, sys
+          root, out = Path(sys.argv[1]), Path(sys.argv[2])
+          patterns = [
+              re.compile(r'ge/L;->'),
+              re.compile(r'iso_639_1|iso639|poster_path|backdrop_path|posterPath|backdropPath'),
+              re.compile(r'append_to_response|/images|images\?'),
+              re.compile(r'\.method .*'),
+          ]
+          hits = []
+          for f in root.glob('smali*/**/*.smali'):
+              try: lines=f.read_text(errors='ignore').splitlines()
+              except: continue
+              current=''
+              for i,line in enumerate(lines):
+                  if line.startswith('.method '): current=line
+                  if any(p.search(line) for p in patterns[:3]):
+                      lo=max(0,i-18); hi=min(len(lines),i+19)
+                      hits.append(f'\n===== {f.relative_to(root)}:{i+1} | {current} =====\n'+'\n'.join(f'{j+1}: {lines[j]}' for j in range(lo,hi)))
+          out.write_text('\n'.join(hits), encoding='utf-8')
+          print(f'Collected {len(hits)} selector/API contexts; report bytes={out.stat().st_size}')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-horizontal-card-image-trace
+          path: ${{ runner.temp }}/report.txt
+          retention-days: 7
