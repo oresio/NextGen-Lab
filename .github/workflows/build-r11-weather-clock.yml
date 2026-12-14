@@ -78,32 +78,32 @@ jobs:
           activity.write_text(a, encoding="utf-8")
 
           # r11.04 already contains the native overlay and its approved layout.
-          # Remove only the previous tab-triggered pulse calls; keep the existing
-          # hide calls for detail/player transitions. Settings lambda-02 is now
-          # the sole show trigger across every tab.
+          # Remove only legacy tab-triggered pulse calls. Keep the existing
+          # hide calls for detail/player transitions. The show trigger belongs
+          # exclusively to RootNavBarKt.lambda-1 (LFb/a$a;->a).
           home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
           h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n","")
           home.write_text(h,encoding="utf-8")
 
-          # WeatherClock follows the exact Settings button composable:
-          # RootNavBarKt.lambda-2 (LFb/a$b;->a), not a navigation tab.
-          settings=root/"smali/Fb/a$b.smali"
-          s=settings.read_text(encoding="utf-8")
-          method_start=s.index(".method public final a(LF/h;Lh0/l;I)V")
-          method_end=s.index(".end method",method_start)+len(".end method")
-          method=s[method_start:method_end]
-          if 'RootNavBarKt.lambda-2.<anonymous> (RootNavBar.kt:77)' not in method:
-              raise SystemExit("Expected Settings lambda-02 marker not found")
+          # lambda-01 is the intended host. Do not read or modify lambda-02
+          # (Settings button).
+          nav=root/"smali/Fb/a$a.smali"
+          n=nav.read_text(encoding="utf-8")
+          method_start=n.index(".method public final a(LF/h;Lh0/l;I)V")
+          method_end=n.index(".end method",method_start)+len(".end method")
+          method=n[method_start:method_end]
+          if 'RootNavBarKt.lambda-1.<anonymous> (RootNavBar.kt:56)' not in method:
+              raise SystemExit("Expected RootNavBar lambda-01 marker not found")
           if "WeatherClock;->pulse()V" not in method:
-              marker="    :cond_2\n"
+              marker="    :cond_2\\n"
               if method.count(marker)!=1:
-                  raise SystemExit("Settings lambda composition body anchor not unique")
+                  raise SystemExit("lambda-01 composition body anchor not unique")
               method=method.replace(marker,marker+
-                  "\n    # Settings lambda-02 body: WeatherClock follows Settings visibility\n"
-                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n",1)
-          settings.write_text(s[:method_start]+method+s[method_end:],encoding="utf-8")
-          print("WeatherClock activation is now tied to RootNavBarKt.lambda-2 (Settings).")
+                  "\\n    # RootNavBar lambda-01: show WeatherClock with the main navigation bar\\n"
+                  "    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n",1)
+          nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
+          print("WeatherClock activation is tied exclusively to RootNavBarKt.lambda-1; lambda-02 (Settings) is untouched.")
 
           # Player destinations are emitted by the playback route handler.
           # Hide at the exact methods that construct Player routes.
