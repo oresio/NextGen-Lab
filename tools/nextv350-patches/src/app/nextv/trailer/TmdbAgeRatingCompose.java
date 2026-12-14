@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
  */
 public final class TmdbAgeRatingCompose {
     private static final String TAG = "NexTvAgeRating";
-    private static final String NO_RATING = "\u0000";
+    private static final String NO_RATING = "__NO_PT_RATING__";
     private static final Map<String, Object> STATES = new ConcurrentHashMap<String, Object>();
     private static final Map<String, Boolean> IN_FLIGHT = new ConcurrentHashMap<String, Boolean>();
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
