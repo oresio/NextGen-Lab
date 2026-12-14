@@ -128,6 +128,20 @@ jobs:
           print("Native WeatherClock pulse inserted in lambda-01 only; lambda-02 untouched.")
           nav.write_text(n[:method_start]+method+n[method_end:],encoding="utf-8")
 
+          # Emit exact route-constructor contexts before changing visibility rules.
+          report=Path(os.environ["RUNNER_TEMP"])/"weather-clock-route-diagnostic.txt"
+          with report.open("w", encoding="utf-8") as out:
+              for candidate in sorted(root.glob("smali*/**/*.smali")):
+                  source=candidate.read_text(encoding="utf-8")
+                  if "Lla/m;-><init>(LXc/m;)V" not in source:
+                      continue
+                  out.write("\\n\\n===== "+str(candidate.relative_to(root))+" =====\\n")
+                  for match in re.finditer(r"(?ms)^\\.method .*?^\\.end method", source):
+                      block=match.group(0)
+                      if "Lla/m;-><init>(LXc/m;)V" in block:
+                          out.write(block+"\\n")
+          print("Route diagnostic written:", report)
+
           # Preserve hide-on-player behavior from the previous integration.
           for candidate in root.glob("smali*/**/*.smali"):
               if candidate.name in ("m.smali", "m$a.smali") and candidate.parent.name == "la":
@@ -191,6 +205,12 @@ jobs:
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           unzip -t "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" >/dev/null
           sha256sum "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk" | tee "$RUNNER_TEMP/NexTV_3.5.0_r11_01.apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_WeatherClock_route_diagnostic
+          path: ${{ runner.temp }}/weather-clock-route-diagnostic.txt
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: NexTV_WeatherClock_native_fix
