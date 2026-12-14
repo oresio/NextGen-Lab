@@ -1,6 +1,9 @@
 name: Inspect r11 TMDB ID and genre resolution paths
 
 on:
+  push:
+    paths:
+      - '.github/workflows/inspect-r11-tmdb-resolver.yml'
   workflow_dispatch:
 
 permissions:
