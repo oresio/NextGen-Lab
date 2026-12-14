@@ -1,0 +1,45 @@
+name: Inspect r11 VOD metadata model for age-rating lookup
+
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-r11-age-rating-model.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install apktool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk curl unzip
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+      - name: Decode exact r11 and inspect VOD model fields
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
+          mkdir -p reports
+          for cls in md/c md/d md/f md/h md/j md/k; do
+            file="$RUNNER_TEMP/decoded/smali/$cls.smali"
+            if [ -f "$file" ]; then
+              echo "===== $cls fields + methods =====" >> reports/vod-models.txt
+              grep -E '^\.field |^\.method ' "$file" >> reports/vod-models.txt || true
+              echo "===== $cls complete source =====" >> reports/vod-models.txt
+              cat "$file" >> reports/vod-models.txt
+            fi
+          done
+          echo "===== References to VOD model title/date/genre/rating/visual methods =====" >> reports/vod-models.txt
+          grep -R -n -E 'Lmd/[cd];->(i0|X|x|[A-Za-z0-9_]+)\(' "$RUNNER_TEMP/decoded/smali"* 2>/dev/null | head -500 >> reports/vod-models.txt || true
+          echo "APK SHA: $(sha256sum "$RUNNER_TEMP/r11.apk" | awk '{print $1}')" > reports/base.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-vod-model-inspection
+          path: reports/**
+          retention-days: 7
