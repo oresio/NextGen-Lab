@@ -237,8 +237,11 @@ public final class TmdbAgeRatingCompose {
                     || wanted.equals(normalizeTitle(original));
             if (!titleMatch) continue;
             String date = item.optString("release_date", item.optString("first_air_date", ""));
-            boolean yearMatch = year <= 0 || (date.length() >= 4 && date.substring(0, 4).equals(String.valueOf(year)));
-            int score = 100 + (yearMatch ? 50 : 0);
+            boolean hasCandidateYear = date.length() >= 4;
+            boolean yearMatch = year <= 0 || !hasCandidateYear
+                    || date.substring(0, 4).equals(String.valueOf(year));
+            if (!yearMatch) continue;
+            int score = 100 + (year > 0 && hasCandidateYear ? 50 : 0);
             if (score > bestScore) { best = item; bestScore = score; }
         }
         if (best == null) return null;
