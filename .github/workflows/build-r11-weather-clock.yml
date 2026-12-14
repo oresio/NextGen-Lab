@@ -1,7 +1,7 @@
 name: Build native WeatherClock (no Compose)
 on:
   push:
-    branches: [work/nextv-r11-01-home-weather-clock]
+    branches: [work/nextv-r11-01-home-weather-clock, experiment/weatherclock-compose-lambda01]
     paths:
       - 'tools/weather-clock/**'
       - '.github/workflows/build-r11-weather-clock.yml'
@@ -29,6 +29,36 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
+      - name: Inspect existing Compose ABI for lambda-01
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 4 -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16696566106/zip -o "$RUNNER_TEMP/base.zip"
+          unzip -p "$RUNNER_TEMP/base.zip" NexTV_3.5.0_r11_01.apk > "$RUNNER_TEMP/base.apk"
+          echo "76b336430630c99435c51b990967ce836ed325f5929da65ed397754f28dae165  $RUNNER_TEMP/base.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/base.apk" -o "$RUNNER_TEMP/compose-inspect"
+          mkdir -p "$RUNNER_TEMP/compose-report"
+          cp "$RUNNER_TEMP/compose-inspect/smali/Fb/a\$a.smali" "$RUNNER_TEMP/compose-report/lambda-01.smali"
+          cp "$RUNNER_TEMP/compose-inspect/smali/Fb/a\$b.smali" "$RUNNER_TEMP/compose-report/lambda-02-reference-only.smali"
+          grep -n -E 'invoke-|Ll4/t0;->b|Lh0/l;' "$RUNNER_TEMP/compose-report/lambda-01.smali" > "$RUNNER_TEMP/compose-report/lambda-01-call-sites.txt"
+          for dex in "$RUNNER_TEMP"/compose-inspect/classes*.dex; do
+            [ -f "$dex" ] && strings "$dex"
+          done | grep -Ei 'Composable|Composer|TextKt|RowKt|CompositionLocal|remember|androidx.compose' | sort -u > "$RUNNER_TEMP/compose-report/compose-strings.txt" || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, os
+          root=Path(os.environ["RUNNER_TEMP"])/"compose-inspect"
+          out=[]
+          for p in root.glob("smali*/**/*.smali"):
+              s=p.read_text(errors="ignore")
+              if "Lh0/l;" not in s: continue
+              for m in re.finditer(r"(?ms)^\\.method .*?^\\.end method",s):
+                  block=m.group(0)
+                  if "Lh0/l;" in block and ("invoke-static" in block or "invoke-interface" in block):
+                      out.append("\\n### "+str(p)+"\\n"+block[:2500])
+          (Path(os.environ["RUNNER_TEMP"])/"compose-report/composer-callers.txt").write_text("\\n".join(out[:400]))
+          PY
+          echo "Compose ABI inspection completed."
       - name: Compile native WeatherClock and create DEX
         run: |
           set -euo pipefail
