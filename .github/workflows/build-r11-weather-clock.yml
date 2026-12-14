@@ -82,7 +82,7 @@ jobs:
 
           # Trigger the overlay from the Activity lifecycle as well as lambda-01.
           # This removes any dependency on Compose invoking the Lists-button lambda.
-          resume=re.search(r"(?ms)^\\.method[^\\n]* onResume\\(\\)V\\n.*?^\\.end method", a)
+          resume=re.search(r"(?ms)^\.method[^\n]* onResume\(\)V\n.*?^\.end method", a)
           pulse="    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V"
           if resume:
               block=resume.group(0)
@@ -90,10 +90,10 @@ jobs:
                   super_call="    invoke-super {p0}, Ld/j;->onResume()V"
                   if block.count(super_call)!=1:
                       raise SystemExit("TvActivity.onResume super call not unique")
-                  block=block.replace(super_call, super_call+"\\n"+pulse, 1)
+                  block=block.replace(super_call, super_call+"\n"+pulse, 1)
                   a=a[:resume.start()]+block+a[resume.end():]
           else:
-              a += "\\n\\n.method protected onResume()V\\n    .locals 0\\n    invoke-super {p0}, Ld/j;->onResume()V\\n"+pulse+"\\n    return-void\\n.end method\\n"
+              a += "\n\n.method protected onResume()V\n    .locals 0\n    invoke-super {p0}, Ld/j;->onResume()V\n"+pulse+"\n    return-void\n.end method\n"
           activity.write_text(a, encoding="utf-8")
 
           home=root/"smali/Fb/t$b.smali"
