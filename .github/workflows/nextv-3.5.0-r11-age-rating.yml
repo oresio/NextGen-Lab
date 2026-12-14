@@ -60,6 +60,21 @@ jobs:
           grep -R -q 'TmdbAgeRatingCompose;->maybeRenderAgeRating' "$RUNNER_TEMP/decoded"/smali*
           echo "r11 CaptionView patched; no trailer, image, layout or player source changed."
 
+      - name: Inspect TMDB search and VOD metadata resolution paths
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tmdb-inspection"
+          grep -R -n -E 'Lmd/c;-><init>|Lmd/d;-><init>|/search/movie|/search/tv|genre_ids|/genre/movie/list|/genre/tv/list|api.themoviedb.org/3|release_dates|content_ratings' "$RUNNER_TEMP/decoded"/smali* > "$RUNNER_TEMP/tmdb-inspection/tmdb-paths.txt" || true
+          grep -R -n -E 'Lmd/[cd];->(d|P|Z|getName|i0|X)\\(' "$RUNNER_TEMP/decoded"/smali* > "$RUNNER_TEMP/tmdb-inspection/vod-model-usage.txt" || true
+          echo "TMDB search/genre/API matches: $(wc -l < "$RUNNER_TEMP/tmdb-inspection/tmdb-paths.txt")"
+          echo "VOD model usage matches: $(wc -l < "$RUNNER_TEMP/tmdb-inspection/vod-model-usage.txt")"
+      - name: Upload TMDB resolver inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: r11-tmdb-resolution-paths
+          path: ${{ runner.temp }}/tmdb-inspection/**
+          retention-days: 7
+
       - name: Compile age-rating resolver and create a separate DEX
         run: |
           set -euo pipefail
