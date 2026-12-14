@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/inspect-r11-age-rating-model.yml'
+      - 'tools/nextv350-patches/AGE_RATING_INSPECTION_TRIGGER.txt'
   workflow_dispatch:
 
 permissions:
