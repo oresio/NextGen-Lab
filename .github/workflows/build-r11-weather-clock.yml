@@ -140,6 +140,12 @@ jobs:
                       block=match.group(0)
                       if "Lla/m;-><init>(LXc/m;)V" in block:
                           out.write(block+"\n")
+          # Include route model definitions so destinations can be classified.
+          for pattern in ("smali*/Xc/*.smali", "smali*/la/m.smali", "smali*/la/m$a.smali"):
+              for candidate in sorted(root.glob(pattern)):
+                  with report.open("a", encoding="utf-8") as out:
+                      out.write("\\n\\n===== ROUTE MODEL "+str(candidate.relative_to(root))+" =====\\n")
+                      out.write(candidate.read_text(encoding="utf-8")+"\\n")
           print("Route diagnostic written:", report)
 
           # Preserve hide-on-player behavior from the previous integration.
