@@ -27,12 +27,14 @@ jobs:
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
           mkdir -p reports
           for cls in md/c md/d md/f md/h md/j md/k; do
-            file="$RUNNER_TEMP/decoded/smali/$cls.smali"
-            if [ -f "$file" ]; then
-              echo "===== $cls fields + methods =====" >> reports/vod-models.txt
+            file="$(find "$RUNNER_TEMP/decoded" -path "*/$cls.smali" -print -quit)"
+            if [ -n "$file" ]; then
+              echo "===== $cls fields + methods ($file) =====" >> reports/vod-models.txt
               grep -E '^\.field |^\.method ' "$file" >> reports/vod-models.txt || true
               echo "===== $cls complete source =====" >> reports/vod-models.txt
               cat "$file" >> reports/vod-models.txt
+            else
+              echo "MISSING $cls" >> reports/vod-models.txt
             fi
           done
           echo "===== References to VOD model title/date/genre/rating/visual methods =====" >> reports/vod-models.txt
