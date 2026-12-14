@@ -64,7 +64,7 @@ jobs:
           manifest=root/"AndroidManifest.xml"
           xml=manifest.read_text(encoding="utf-8")
           if "android.permission.INTERNET" not in xml:
-              xml=xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\\n    <application', 1)
+              xml=xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
           manifest.write_text(xml, encoding="utf-8")
 
           # Keep the native Activity registration and hide calls from the
@@ -75,14 +75,14 @@ jobs:
           anchor="    invoke-super {p0, p1}, Ld/j;->onCreate(Landroid/os/Bundle;)V"
           if a.count(anchor)!=1:
               raise SystemExit("TvActivity.onCreate anchor not unique")
-          call="\\n\\n    # Register Activity for native WeatherClock ImageView\\n    invoke-static {p0}, Lcom/nextv/weatherclock/WeatherClock;->setActivity(Landroid/app/Activity;)V"
+          call="\n\n    # Register Activity for native WeatherClock ImageView\n    invoke-static {p0}, Lcom/nextv/weatherclock/WeatherClock;->setActivity(Landroid/app/Activity;)V"
           if "WeatherClock;->setActivity" not in a:
               a=a.replace(anchor, anchor+call, 1)
           activity.write_text(a, encoding="utf-8")
 
           home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
-          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\\n","")
+          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
           home.write_text(h,encoding="utf-8")
 
           nav=root/"smali/Fb/a$a.smali"
@@ -109,7 +109,7 @@ jobs:
               const/4 v6, 0x0
               const/4 v7, 0x0
               const/4 v8, 0x0
-              move-object/from16 v9, v26
+              move-object/from16 v9, p1
               const/16 v10, 0x1fe
               const/4 v11, 0x0
               invoke-static/range {v0 .. v11}, LO/f;->d(Ljava/lang/String;Landroidx/compose/ui/e;Le1/Z;Lkotlin/jvm/functions/Function1;IZIILB0/w0;Lh0/l;II)V"""
@@ -146,7 +146,7 @@ jobs:
                       match=re.search(r"(?m)^    \.locals [0-9]+$", block)
                       if not match:
                           raise SystemExit("Player route method locals directive missing: "+str(candidate))
-                      insert="\\n\\n    # Hide Home WeatherClock before opening the native player\\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V"
+                      insert="\n\n    # Hide Home WeatherClock before opening the native player\n    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->hide()V"
                       block=block[:match.end()]+insert+block[match.end():]
                       changed=True
                   chunks.append(block)
