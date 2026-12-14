@@ -150,10 +150,18 @@ jobs:
                       match = re.search(r"invoke-interface(?:/range)? \{([^}]+)\}", line)
                       if not match:
                           raise SystemExit("Cannot read navigation dispatch registers in " + str(candidate))
-                      registers = [x.strip() for x in match.group(1).split(",")]
-                      if len(registers) < 2:
-                          raise SystemExit("Navigation dispatch has no destination register in " + str(candidate))
-                      destination_register = registers[1]
+                      route_offset = 2 if "Lma/b;->b(" in line else 1
+                      register_text = match.group(1).strip()
+                      if ".." in register_text:
+                          range_match = re.fullmatch(r"([vp])(\\d+)\\s*\\.\\.\\s*([vp])(\\d+)", register_text)
+                          if not range_match or range_match.group(1) != range_match.group(3):
+                              raise SystemExit("Cannot decode register range in " + str(candidate))
+                          destination_register = range_match.group(1) + str(int(range_match.group(2)) + route_offset)
+                      else:
+                          registers = [x.strip() for x in register_text.split(",")]
+                          if len(registers) <= route_offset:
+                              raise SystemExit("Navigation dispatch has no destination register in " + str(candidate))
+                          destination_register = registers[route_offset]
                       out.append("    invoke-static {" + destination_register +
                                  "}, Lcom/nextv/weatherclock/WeatherClock;->onNavigation(Ljava/lang/Object;)V\n")
                       dispatch_hooks += 1
