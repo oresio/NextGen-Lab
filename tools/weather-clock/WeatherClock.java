@@ -17,9 +17,7 @@ import android.os.Looper;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.ImageView;
-
 import org.json.JSONObject;
-
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -30,10 +28,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Native Android-only WeatherClock. No Compose classes or Compose runtime.
- * Creates the transparent ImageView that the host UI can insert into its View hierarchy.
- */
+/** Native Android WeatherClock overlay. No Compose dependency. */
 public final class WeatherClock {
     private static final long WEATHER_REFRESH_MS = 30L * 60L * 1000L;
     private static final long CLOCK_REFRESH_MS = 1000L;
@@ -42,19 +37,16 @@ public final class WeatherClock {
     private static volatile WeakReference<Activity> activityRef = new WeakReference<>(null);
     private static volatile ImageView homeImage;
 
-    /** Called by TvActivity after it is created; contains no Compose references. */
     public static void setActivity(Activity activity) {
         Activity previous = activityRef.get();
         if (previous != activity && homeImage != null) {
-            if (homeImage.getParent() instanceof ViewGroup) {
+            if (homeImage.getParent() instanceof ViewGroup)
                 ((ViewGroup) homeImage.getParent()).removeView(homeImage);
-            }
             homeImage = null;
         }
         activityRef = new WeakReference<>(activity);
     }
 
-    /** Hide the overlay whenever RootScreen renders a non-Home tab. */
     public static void hide() {
         MAIN.post(() -> {
             ImageView image = homeImage;
@@ -62,22 +54,19 @@ public final class WeatherClock {
         });
     }
 
-    /** Native entry point invoked only from the Home tab branch. */
+    /** Called from the Home navigation composition. */
     public static void pulse() {
         Activity activity = activityRef.get();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         MAIN.post(() -> {
             if (activityRef.get() != activity || activity.isFinishing()) return;
-            // Attach to the window decor, not the Compose content container.
-            // This guarantees the native overlay is a top-level sibling above Compose.
             View decor = activity.getWindow().getDecorView();
             if (!(decor instanceof FrameLayout)) return;
             FrameLayout host = (FrameLayout) decor;
             if (homeImage == null) homeImage = create(activity);
             if (homeImage.getParent() != host) {
-                if (homeImage.getParent() instanceof ViewGroup) {
+                if (homeImage.getParent() instanceof ViewGroup)
                     ((ViewGroup) homeImage.getParent()).removeView(homeImage);
-                }
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.END);
@@ -98,7 +87,7 @@ public final class WeatherClock {
 
     private WeatherClock() {}
 
-    public static ImageView create(Context context) {
+    private static ImageView create(Context context) {
         final Context app = context.getApplicationContext();
         final ImageView image = new ImageView(context);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -118,8 +107,13 @@ public final class WeatherClock {
         clock.run();
         refreshWeather(app, image, state);
         image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { MAIN.removeCallbacks(clock); clock.run(); }
-            @Override public void onViewDetachedFromWindow(View v) { MAIN.removeCallbacks(clock); }
+            @Override public void onViewAttachedToWindow(View v) {
+                MAIN.removeCallbacks(clock);
+                clock.run();
+            }
+            @Override public void onViewDetachedFromWindow(View v) {
+                MAIN.removeCallbacks(clock);
+            }
         });
         return image;
     }
@@ -131,8 +125,8 @@ public final class WeatherClock {
                 double lat = location.optDouble("latitude", Double.NaN);
                 double lon = location.optDouble("longitude", Double.NaN);
                 if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
-                    String endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
-                            "&longitude=" + lon + "&current=temperature_2m,weather_code";
+                    String endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
+                            + "&longitude=" + lon + "&current=temperature_2m,weather_code";
                     JSONObject current = request(endpoint).optJSONObject("current");
                     if (current != null) {
                         double temp = current.optDouble("temperature_2m", Double.NaN);
@@ -140,12 +134,11 @@ public final class WeatherClock {
                         if (!Double.isNaN(temp) && code >= 0) {
                             state.temperature = String.format(Locale.getDefault(), "%.0f°", temp);
                             state.code = code;
-                            state.available = true;
                         }
                     }
                 }
             } catch (Exception ignored) {
-                // Keep the last reading; the view remains transparent if no reading exists.
+                // Clock remains visible; weather is optional.
             }
             MAIN.post(() -> render(image, state));
             MAIN.postDelayed(() -> refreshWeather(context, image, state), WEATHER_REFRESH_MS);
@@ -172,26 +165,24 @@ public final class WeatherClock {
     }
 
     private static void render(ImageView image, State state) {
-        if (!state.available || image.getWidth() == 0 && image.getParent() == null) {
-            // Keep a small transparent footprint until the first weather result arrives.
-            if (!state.available) image.setImageDrawable(null);
-            return;
-        }
+        if (image.getWidth() == 0 && image.getParent() == null) return;
         float density = image.getResources().getDisplayMetrics().density;
         String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
+        String temperature = state.temperature;
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(Color.WHITE);
         text.setTextSize(15f * density);
         text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         float icon = 23f * density, gap = 7f * density;
-        float width = text.measureText(state.temperature) + gap + icon + gap + text.measureText(time) + 2f * density;
+        float width = text.measureText(temperature) + gap + icon + gap
+                + text.measureText(time) + 2f * density;
         float height = 26f * density;
         Bitmap bitmap = Bitmap.createBitmap(Math.max(1, (int)Math.ceil(width)),
                 Math.max(1, (int)Math.ceil(height)), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         float x = density;
-        canvas.drawText(state.temperature, x, 21f * density, text);
-        x += text.measureText(state.temperature) + gap;
+        canvas.drawText(temperature, x, 21f * density, text);
+        x += text.measureText(temperature) + gap;
         drawWeather(canvas, x, 2f * density, icon, state.code, density);
         x += icon + gap;
         canvas.drawText(time, x, 21f * density, text);
@@ -203,8 +194,8 @@ public final class WeatherClock {
             image.setLayoutParams(params);
         } else {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    Math.max(1, (int)Math.ceil(width)), Math.max(1, (int)Math.ceil(height)),
-                    Gravity.TOP | Gravity.END);
+                Math.max(1, (int)Math.ceil(width)), Math.max(1, (int)Math.ceil(height)),
+                Gravity.TOP | Gravity.END);
             lp.setMargins(0, dp(image.getContext(), 32), dp(image.getContext(), 88), 0);
             image.setLayoutParams(lp);
         }
@@ -243,8 +234,7 @@ public final class WeatherClock {
     }
 
     private static final class State {
-        volatile boolean available;
-        volatile String temperature = "";
+        volatile String temperature = "--°";
         volatile int code = -1;
     }
 }
