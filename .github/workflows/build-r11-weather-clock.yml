@@ -98,8 +98,11 @@ jobs:
 
           home=root/"smali/Fb/t$b.smali"
           h=home.read_text(encoding="utf-8")
-          h=h.replace("    invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V\n","")
+          tab_pulses=h.count("invoke-static {}, Lcom/nextv/weatherclock/WeatherClock;->pulse()V")
+          if tab_pulses == 0:
+              raise SystemExit("Base navigation callbacks contain no WeatherClock pulse hooks; refusing a VOD-invisible build")
           home.write_text(h,encoding="utf-8")
+          print("Preserved WeatherClock pulse hooks in navigation callbacks:", tab_pulses)
 
           nav=root/"smali/Fb/a$a.smali"
           n=nav.read_text(encoding="utf-8")
