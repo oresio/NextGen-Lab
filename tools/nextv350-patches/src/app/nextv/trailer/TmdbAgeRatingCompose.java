@@ -253,8 +253,11 @@ public final class TmdbAgeRatingCompose {
     static String normalizeTitle(String title) {
         if (title == null) return "";
         String value = title.trim();
-        String articles = "(?iu)^(?:the|a|an|o|os|as|um|uma|uns|umas|el|la|los|las|un|una|le|les|der|die|das|ein|eine|il|lo|gli|i)\\s+";
-        while (value.matches("(?iu)^(?:the|a|an|o|os|as|um|uma|uns|umas|el|la|los|las|un|una|le|les|der|die|das|ein|eine|il|lo|gli|i)\\s+.*")) {
+        // The IPTV title can include the release year, e.g. "Matrix (1999)".
+        // Keep the year in the dedicated year field; never send it as part of the title query.
+        value = value.replaceFirst("(?iu)\\\\s*[\\\\[(]\\\\s*(?:18|19|20|21)\\\\d{2}\\\\s*[\\\\])]\\\\s*$", "").trim();
+        String articles = "(?iu)^(?:the|a|an|o|os|as|um|uma|uns|umas|el|la|los|las|un|una|le|les|der|die|das|ein|eine|il|lo|gli|i)\\\\s+";
+        while (value.matches("(?iu)^(?:the|a|an|o|os|as|um|uma|uns|umas|el|la|los|las|un|una|le|les|der|die|das|ein|eine|il|lo|gli|i)\\\\s+.*")) {
             value = value.replaceFirst(articles, "").trim();
         }
         return value;
