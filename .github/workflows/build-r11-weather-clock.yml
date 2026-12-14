@@ -135,11 +135,11 @@ jobs:
                   source=candidate.read_text(encoding="utf-8")
                   if "Lla/m;-><init>(LXc/m;)V" not in source:
                       continue
-                  out.write("\\n\\n===== "+str(candidate.relative_to(root))+" =====\\n")
-                  for match in re.finditer(r"(?ms)^\\.method .*?^\\.end method", source):
+                  out.write("\n\n===== "+str(candidate.relative_to(root))+" =====\n")
+                  for match in re.finditer(r"(?ms)^\.method .*?^\.end method", source):
                       block=match.group(0)
                       if "Lla/m;-><init>(LXc/m;)V" in block:
-                          out.write(block+"\\n")
+                          out.write(block+"\n")
           print("Route diagnostic written:", report)
 
           # Preserve hide-on-player behavior from the previous integration.
