@@ -1,0 +1,36 @@
+name: Inspect r11 TMDB ID and genre resolution paths
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode exact r11 APK
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk curl
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          curl -fL --retry 3 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
+      - name: Locate VOD model constructors and TMDB metadata endpoints
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          DECODED="$RUNNER_TEMP/decoded"
+          grep -R -n -E 'Lmd/c;-><init>|Lmd/d;-><init>|/search/movie|/search/tv|genre_ids|/genre/movie/list|/genre/tv/list|api.themoviedb.org/3|release_dates|content_ratings' "$DECODED"/smali* > reports/tmdb-paths.txt || true
+          grep -R -n -E 'Lmd/[cd];->(d|P|Z|getName|i0|X)\(' "$DECODED"/smali* > reports/vod-model-usage.txt || true
+          echo "Search results: $(wc -l < reports/tmdb-paths.txt)"
+          echo "Model usage results: $(wc -l < reports/vod-model-usage.txt)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-tmdb-resolution-paths
+          path: reports/**
+          retention-days: 7
