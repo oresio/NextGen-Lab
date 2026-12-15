@@ -53,7 +53,7 @@ jobs:
           for f in all_files:
               try: text = f.read_text(errors='ignore')
               except Exception: continue
-              if 'LXc/t;' in text or 'LXc/t$' in text:
+              if any(token in text for token in ('LXc/t;', 'LXc/w;', 'Lmd/c;', 'Lmd/d;', 'Lge/q;', 'Lge/B;')):
                   card_refs.append(f)
           for f in sorted(set(card_refs)):
               full.append(f"\n===== FULL CARD MODEL REFERENCE {f.relative_to(root)} =====\n"+f.read_text(errors='ignore'))
