@@ -1,0 +1,63 @@
+name: NexTV r11 - JADX source inspection
+
+on:
+  push:
+    paths:
+      - '.github/workflows/nextv-r11-jadx-inspect.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install Java and utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl unzip
+          java -version
+
+      - name: Download JADX
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          mkdir -p "$RUNNER_TEMP/jadx"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --version
+
+      - name: Download verified r11 APK from preparation artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/oresio/NextGen-Lab/actions/artifacts/16931717874/zip -o "$RUNNER_TEMP/r11-smali.zip"
+          unzip -p "$RUNNER_TEMP/r11-smali.zip" '_temp/NexTv_3.5.0_r11.apk' > "$RUNNER_TEMP/NexTv_3.5.0_r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/NexTv_3.5.0_r11.apk" | sha256sum -c -
+
+      - name: Decompile r11 DEX to Java
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code --deobf -d "$RUNNER_TEMP/r11-java" "$RUNNER_TEMP/NexTv_3.5.0_r11.apk"
+          mkdir -p reports
+          find "$RUNNER_TEMP/r11-java" -type f -name '*.java' | sort > reports/java-files.txt
+          grep -RniE 'LivePlayerScreen|LivePlayerScreenPresenter|LiveTvPlaybackControls|channelLogo|channel_logo|picon|currentChannel|channelName' "$RUNNER_TEMP/r11-java" --include='*.java' > reports/live-player-java-search.txt || true
+          echo "Java files: $(wc -l < reports/java-files.txt)" | tee reports/summary.txt
+          cat reports/live-player-java-search.txt >> reports/summary.txt
+
+      - name: Upload JADX source and focused reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTV-r11-jadx-java-inspection
+          path: |
+            ${{ runner.temp }}/r11-java/sources/fr/nextv/atv/scenes/main/live_player
+            ${{ runner.temp }}/r11-java/sources/fr/nextv/atv/scenes/live
+            ${{ runner.temp }}/r11-java/sources
+            reports/**
+          if-no-files-found: warn
+          compression-level: 6
+          retention-days: 14
