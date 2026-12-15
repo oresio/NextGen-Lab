@@ -40,6 +40,8 @@ jobs:
               re.compile(r'LXc/v;'),
               re.compile(r'LQd/w;->'),
               re.compile(r'LPd/e;'),
+              re.compile(r'LPd/c;'),
+              re.compile(r'LCd/k;->c'),
               re.compile(r'LCd/l;->c'),
               re.compile(r'Lia/a;'),
               re.compile(r'Lge/x;->'),
@@ -66,7 +68,7 @@ jobs:
           for f in files:
               try: text = f.read_text(errors='ignore')
               except Exception: continue
-              if 'implements LPd/e;' in text or 'implements LCd/l;' in text or 'LCd/l;->c(Ljava/util/List;' in text:
+              if 'implements LPd/e;' in text or 'implements LPd/c;' in text or 'implements LCd/l;' in text or 'implements LCd/k;' in text or 'LCd/l;->c(Ljava/util/List;' in text or 'LCd/k;->c(Ljava/util/List;' in text:
                   report.append(f"\\n===== FULL RECOMMENDATION REPOSITORY IMPLEMENTATION {f.relative_to(root)} =====\\n"+text)
           # Include every implementation of the actual card presentation model.
           for f in files:
@@ -75,7 +77,7 @@ jobs:
               if 'implements Lia/a;' in text or 'Lia/a;->getTitle()Ljava/lang/String;' in text:
                   report.append(f"\\n===== FULL CARD PRESENTATION IMPLEMENTATION {f.relative_to(root)} =====\\n"+text)
           # Full implementations of the exact detail-card title path and its item model.
-          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','Ca/m$e.smali','Ca/m$e$b.smali','Ca/m$e$c.smali','Ca/m$e$b$a.smali','Ca/m$e$c$a.smali','Pd/e.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
+          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','Ca/m$e.smali','Ca/m$e$b.smali','Ca/m$e$c.smali','Ca/m$e$b$a.smali','Ca/m$e$c$a.smali','Pd/e.smali','Pd/c.smali','Pd/a.smali','Pd/b.smali','Pd/d.smali','Pd/g.smali','Cd/k.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
               for f in root.glob('smali*/'+rel):
                   report.append(f"\\n===== FULL TARGET CLASS {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
           out.write_text("\n".join(report), encoding="utf-8")
