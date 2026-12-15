@@ -55,7 +55,7 @@ jobs:
               for f in root.glob('smali*/'+rel):
                   full.append(f"\n===== FULL KNOWN CLASS {f.relative_to(root)} =====\n"+f.read_text(errors='ignore'))
           out.write_text("\n".join(hits)+''.join(full), encoding='utf-8')
-          print(f"Scanned {len(all_files)} smali files; term classes={len(classes)}; excerpts={len(hits)}; model/card references={len(refs)}; report bytes={out.stat().st_size}")
+          print(f"Scanned {len(all_files)} smali files; term classes={len(classes)}; excerpts={len(hits)}; known model/card classes included; report bytes={out.stat().st_size}")
           print("\n".join(str(f.relative_to(root)) for f in sorted(classes)))
           PY
       - uses: actions/upload-artifact@v4
