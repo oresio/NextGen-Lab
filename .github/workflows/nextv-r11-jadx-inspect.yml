@@ -63,3 +63,5 @@ jobs:
           retention-days: 14
 
 # Trigger JADX inspection job.
+
+# Re-run with tolerant JADX error handling.
