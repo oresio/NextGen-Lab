@@ -223,6 +223,6 @@ if "LXc/t;->e()Ljava/lang/String;" not in helper_text:
     raise SystemExit("TMDB title getter missing")
 if "md/c;->c(" not in helper_text or "md/d;->c(" not in helper_text:
     raise SystemExit("Movie/series copy fallback missing")
-if "LPd/f$g;->d:Ljava/util/List;" not in cont_text:
+if ".field public d:Ljava/util/List;" not in cont_text:
     raise SystemExit("Continuation storage field missing")
 print("OK: central repository now preserves TMDB title as fallback for movie and series cards")
