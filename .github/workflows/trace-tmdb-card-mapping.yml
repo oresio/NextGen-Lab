@@ -36,6 +36,9 @@ jobs:
           patterns = [
               re.compile(r'Lge/[pA];->'),
               re.compile(r'LCa/q;'),
+              re.compile(r'LCa/l;->'),
+              re.compile(r'LXc/v;'),
+              re.compile(r'LQd/w;->'),
               re.compile(r'Lge/x;->'),
               re.compile(r'Lge/(t|F);->'),
               re.compile(r'Lmd/[cd];-><init>|Lha/a|Lsc/l'),
@@ -57,7 +60,7 @@ jobs:
                   report.append(f"\n--- line {i+1} ---")
                   report.extend(f"{j+1}: {lines[j]}" for j in range(lo,hi))
           # Full implementations of the exact detail-card title path and its item model.
-          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','fa/j.smali','md/c.smali','md/d.smali','mc/d.smali']:
+          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
               for f in root.glob('smali*/'+rel):
                   report.append(f"\\n===== FULL TARGET CLASS {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
           out.write_text("\n".join(report), encoding="utf-8")
