@@ -1,4 +1,4 @@
-name: Inspect r11 horizontal card image selector
+name: Inspect r11 recommendation and similar cards
 
 on:
   push:
@@ -23,43 +23,43 @@ jobs:
           curl -fL --retry 3 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
-      - name: Trace image selectors and card rendering call sites
-        env:
-          TRACE_TARGET: horizontal-card-only
+      - name: Trace recommendations, similar items and card title binding
         run: |
           set -euo pipefail
-          python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/report.txt" <<'PY'
+          python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/recommendation-card-trace.txt" <<'PY'
           from pathlib import Path
           import re, sys
           root, out = Path(sys.argv[1]), Path(sys.argv[2])
-          patterns = [
-              re.compile(r'ge/L;->'),
-              re.compile(r'iso_639_1|iso639|poster_path|backdrop_path|posterPath|backdropPath'),
-              re.compile(r'append_to_response|/images|images\?'),
-              re.compile(r'\.method .*'),
-          ]
-          hits = []
-          for f in root.glob('smali*/**/*.smali'):
-              try: lines=f.read_text(errors='ignore').splitlines()
-              except: continue
-              current=''
-              for i,line in enumerate(lines):
-                  if line.startswith('.method '): current=line
-                  if any(p.search(line) for p in patterns[:3]):
-                      lo=max(0,i-18); hi=min(len(lines),i+19)
-                      hits.append(f'\n===== {f.relative_to(root)}:{i+1} | {current} =====\n'+'\n'.join(f'{j+1}: {lines[j]}' for j in range(lo,hi)))
-          # Include complete relevant classes so the exact null/selector call can be mapped to the card UI.
-          selected = ['ge/L.smali','ge/t.smali','ge/F.smali','ge/w.smali','ge/q.smali','ge/B.smali','ge/J.smali','Rc/g$c.smali','Sc/g.smali','md/c.smali','md/d.smali']
+          terms = re.compile(r'recommend|similar|related|suggested|recommendations|similares|recomendad', re.I)
+          selectors = re.compile(r'ge/L;->|iso_639_1|poster_path|backdrop_path|title|name|original_title|original_name|media_type', re.I)
+          all_files = list(root.glob('smali*/**/*.smali'))
+          hits, classes = [], set()
+          for f in all_files:
+              try: lines = f.read_text(errors='ignore').splitlines()
+              except Exception: continue
+              current = ''
+              for i, line in enumerate(lines):
+                  if line.startswith('.class '): current = line
+                  if terms.search(line):
+                      classes.add(f)
+                      lo, hi = max(0, i-28), min(len(lines), i+45)
+                      hits.append(f"\n===== TERM {f.relative_to(root)}:{i+1} | {current} =====\n" + "\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi)))
           full = []
-          for rel in selected:
-              matches = list(root.glob('smali*/'+rel))
-              for f in matches:
-                  full.append(f"\\n\\n===== FULL {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
-          out.write_text('\\n'.join(hits)+''.join(full), encoding='utf-8')
-          print(f'Collected {len(hits)} selector/API contexts and {len(full)} full classes; report bytes={out.stat().st_size}')
+          for f in sorted(classes):
+              try:
+                  text = f.read_text(errors='ignore')
+                  full.append(f"\n===== FULL TERM CLASS {f.relative_to(root)} =====\n{text}")
+              except Exception: pass
+          # Include known model, mapper and selector classes even if names are obfuscated.
+          for rel in ['ge/L.smali','ge/t.smali','ge/F.smali','ge/n.smali','ge/w.smali','ge/q.smali','ge/B.smali','ge/J.smali','Rc/g$c.smali','Sc/g.smali','md/c.smali','md/d.smali']:
+              for f in root.glob('smali*/'+rel):
+                  full.append(f"\n===== FULL KNOWN CLASS {f.relative_to(root)} =====\n"+f.read_text(errors='ignore'))
+          out.write_text("\n".join(hits)+''.join(full), encoding='utf-8')
+          print(f"Scanned {len(all_files)} smali files; term classes={len(classes)}; excerpts={len(hits)}; report bytes={out.stat().st_size}")
+          print("\n".join(str(f.relative_to(root)) for f in sorted(classes)))
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: r11-horizontal-card-image-trace
-          path: ${{ runner.temp }}/report.txt
+          name: r11-recommendation-similar-card-trace
+          path: ${{ runner.temp }}/recommendation-card-trace.txt
           retention-days: 7
