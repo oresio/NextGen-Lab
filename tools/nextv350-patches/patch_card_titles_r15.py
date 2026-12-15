@@ -59,7 +59,7 @@ helper_text = r""".class public final LQd/CardTitleFallback;
 .source "SourceFile"
 
 .method public static final a(Lmd/f;Ljava/util/List;)Lmd/f;
-    .locals 21
+    .locals 29
 
     if-eqz p0, :return_item
     if-eqz p1, :return_item
@@ -131,7 +131,15 @@ helper_text = r""".class public final LQd/CardTitleFallback;
     const/4 v18, 0x0
     const/4 v19, 0x0
     const/4 v20, 0x0
-    invoke-static/range {v10 .. v20}, Lmd/c;->c(Lmd/c;Lgd/b;Lgd/b;LXc/r;Ldh/b;LXc/w;LXc/g;LXc/u;Lmd/h;Ljava/util/Set;ZLmd/k;Lxh/n;Lxh/m;LXc/l;Lmd/b;Ljava/util/Set;ILjava/lang/Object;)Lmd/c;
+    const/4 v21, 0x0
+    const/4 v22, 0x0
+    const/4 v23, 0x0
+    const/4 v24, 0x0
+    const/4 v25, 0x0
+    const/4 v26, 0x0
+    const v27, 0xffef
+    const/4 v28, 0x0
+    invoke-static/range {v10 .. v28}, Lmd/c;->c(Lmd/c;Lgd/b;Lgd/b;LXc/r;Ldh/b;LXc/w;LXc/g;LXc/u;Lmd/h;Ljava/util/Set;ZLmd/k;Lxh/n;Lxh/m;LXc/l;Lmd/b;Ljava/util/Set;ILjava/lang/Object;)Lmd/c;
     move-result-object v2
     return-object v2
 
@@ -151,7 +159,15 @@ helper_text = r""".class public final LQd/CardTitleFallback;
     const/4 v18, 0x0
     const/4 v19, 0x0
     const/4 v20, 0x0
-    invoke-static/range {v10 .. v20}, Lmd/d;->c(Lmd/d;Lgd/b;Lgd/b;LXc/r;Ldh/b;LXc/w;LXc/g;LXc/u;Lmd/h;Ljava/util/Set;ZLmd/k;Lxh/n;Lxh/m;Lmd/b;LXc/l;Ljava/util/List;ILjava/lang/Object;)Lmd/d;
+    const/4 v21, 0x0
+    const/4 v22, 0x0
+    const/4 v23, 0x0
+    const/4 v24, 0x0
+    const/4 v25, 0x0
+    const/4 v26, 0x0
+    const v27, 0xffef
+    const/4 v28, 0x0
+    invoke-static/range {v10 .. v28}, Lmd/d;->c(Lmd/d;Lgd/b;Lgd/b;LXc/r;Ldh/b;LXc/w;LXc/g;LXc/u;Lmd/h;Ljava/util/Set;ZLmd/k;Lxh/n;Lxh/m;Lmd/b;LXc/l;Ljava/util/List;ILjava/lang/Object;)Lmd/d;
     move-result-object v2
     return-object v2
 
