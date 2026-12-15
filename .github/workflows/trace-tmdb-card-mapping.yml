@@ -77,7 +77,7 @@ jobs:
               if 'implements Lia/a;' in text or 'Lia/a;->getTitle()Ljava/lang/String;' in text:
                   report.append(f"\\n===== FULL CARD PRESENTATION IMPLEMENTATION {f.relative_to(root)} =====\\n"+text)
           # Full implementations of the exact detail-card title path and its item model.
-          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','Ca/m$e.smali','Ca/m$e$b.smali','Ca/m$e$c.smali','Ca/m$e$b$a.smali','Ca/m$e$c$a.smali','Pd/e.smali','Pd/c.smali','Pd/a.smali','Pd/b.smali','Pd/d.smali','Pd/g.smali','Cd/k.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
+          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','Ca/m$e.smali','Ca/m$e$b.smali','Ca/m$e$c.smali','Ca/m$e$b$a.smali','Ca/m$e$c$a.smali','Pd/e.smali','Pd/c.smali','Pd/a.smali','Pd/b.smali','Pd/d.smali','Pd/g.smali','Cd/k.smali','Pc/j$i.smali','Pc/o$g.smali','Pc/j$g.smali','Pc/o$e.smali','Hc/a.smali','fr/nextv/database/room/databases/DataRoom.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
               for f in root.glob('smali*/'+rel):
                   report.append(f"\\n===== FULL TARGET CLASS {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
           out.write_text("\n".join(report), encoding="utf-8")
