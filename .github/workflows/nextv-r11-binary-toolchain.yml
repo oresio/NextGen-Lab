@@ -90,3 +90,5 @@ jobs:
           if-no-files-found: error
           compression-level: 6
           retention-days: 14
+
+# Trigger toolchain retry after fixing PATH initialization.
