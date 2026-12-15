@@ -1,10 +1,10 @@
-name: NexTv 3.5.0 r11 - horizontal card poster selector
+name: NexTv 3.5.0 r11 - horizontal card landscape backdrop language
 
 on:
   push:
     paths:
-      - '.github/workflows/nextv-r11-horizontal-card-poster.yml'
-      - 'tools/nextv350-patches/patch_horizontal_card_poster.py'
+      - '.github/workflows/nextv-r11-horizontal-card-backdrop.yml'
+      - 'tools/nextv350-patches/patch_horizontal_card_backdrop.py'
   workflow_dispatch:
 
 permissions:
@@ -50,13 +50,13 @@ jobs:
           apksigner verify --verbose "$RUNNER_TEMP/r11.apk"
           apksigner verify --print-certs "$RUNNER_TEMP/r11.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1 > "$RUNNER_TEMP/base-cert.txt"
 
-      - name: Patch only horizontal movie-card poster selector
+      - name: Patch only horizontal movie-card landscape backdrop selector
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
           python3 tools/nextv350-patches/patch_horizontal_card_poster.py "$RUNNER_TEMP/decoded"
           grep -n -B 4 -A 2 'invoke-static {v6, v7}, Lge/L;->c(Ljava/util/List;Z)Ljava/lang/String;' "$RUNNER_TEMP/decoded"/smali*/ge/t.smali
-          echo "No banner, details, backdrop, series, trailer, player or layout files changed."
+          echo "No banner, details, poster, series, trailer, player or layout files changed."
 
       - name: Rebuild and align APK
         run: |
@@ -97,10 +97,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="NexTv-3.5.0-r13-horizontal-card-poster-test"
-          notes="Build experimental baseada exatamente na NexTv 3.5.0 r11. Altera apenas o seletor de idioma do poster não localizado usado nos cards horizontais de filmes, de false para true. Mantém o seletor de backdrop, séries, banner, detalhes, trailers, player, layout e restantes componentes sem alterações. Requer validação visual em dispositivo."
+          tag="NexTv-3.5.0-r14-horizontal-card-backdrop-test"
+          notes="Build experimental baseada exatamente na NexTv 3.5.0 r11. Altera apenas o seletor de idioma do backdrop não localizado usado como imagem landscape nos cards horizontais de filmes, de false para true. Mantém o seletor de poster, séries, banner, detalhes, trailers, player, layout e restantes componentes sem alterações. Requer validação visual em dispositivo."
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "NexTv 3.5.0 r13 - horizontal card poster (teste)" --notes "$notes" --prerelease
+            gh release edit "$tag" --title "NexTv 3.5.0 r14 - horizontal card backdrop (teste)" --notes "$notes" --prerelease
             gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk.sha256" --clobber
           else
             gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk.sha256" \
