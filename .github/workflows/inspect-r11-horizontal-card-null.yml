@@ -68,5 +68,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: r11-recommendation-similar-card-trace
-          path: \${{ runner.temp }}/recommendation-card-trace.txt
+          path: ${{ runner.temp }}/recommendation-card-trace.txt
           retention-days: 7
