@@ -77,17 +77,10 @@ jobs:
               if 'implements Lia/a;' in text or 'Lia/a;->getTitle()Ljava/lang/String;' in text:
                   report.append(f"\\n===== FULL CARD PRESENTATION IMPLEMENTATION {f.relative_to(root)} =====\\n"+text)
           # Full implementations of the exact detail-card title path and its item model.
-          for rel in ['Xc/d.smali','Qc/c.smali','Qc/d.smali','Oc/c.smali','Oc/d.smali','Sc/d.smali','Sc/c.smali','Qc/f.smali','ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','Ca/m$e.smali','Ca/m$e$b.smali','Ca/m$e$c.smali','Ca/m$e$b$a.smali','Ca/m$e$c$a.smali','Pd/e.smali','Pd/f.smali','Pd/f$g.smali','Pd/c.smali','Pd/a.smali','Pd/b.smali','Pd/d.smali','Pd/g.smali','Cd/k.smali','Pc/j$i.smali','Pc/o$g.smali','Pc/j$g.smali','Pc/o$e.smali','Hc/a.smali','fr/nextv/database/room/databases/DataRoom.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
+          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','Ca/l.smali','Ca/m.smali','Ca/m$a.smali','Ca/m$e.smali','Ca/m$e$b.smali','Ca/m$e$c.smali','Ca/m$e$b$a.smali','Ca/m$e$c$a.smali','Pd/e.smali','Pd/f.smali','Pd/f$g.smali','Pd/c.smali','Pd/a.smali','Pd/b.smali','Pd/d.smali','Pd/g.smali','Cd/k.smali','Pc/j$i.smali','Pc/o$g.smali','Pc/j$g.smali','Pc/o$e.smali','Hc/a.smali','fr/nextv/database/room/databases/DataRoom.smali','fa/j.smali','Xc/v.smali','md/f.smali','Qd/w.smali','Sc/g.smali','Qc/o.smali','Qc/k.smali','md/c.smali','md/d.smali','mc/d.smali']:
               for f in root.glob('smali*/'+rel):
                   report.append(f"\\n===== FULL TARGET CLASS {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
-          # Trace the concrete image DTO and every mapper/provider that carries its path.
-          for f in files:
-              try: text = f.read_text(errors='ignore')
-              except Exception: continue
-              if ('LQc/c;' in text or 'LOc/c;' in text or 'LOc/d;' in text or
-                  'implements LSc/d;' in text or 'implements LSc/c;' in text):
-                  report.append(f"\\n===== IMAGE DTO / PATH PROVIDER {f.relative_to(root)} =====\\n"+text)
-          out.write_text("\\n".join(report), encoding="utf-8")
+          out.write_text("\n".join(report), encoding="utf-8")
           print(f"Scanned {len(files)} smali files; {count} classes matched; report bytes={out.stat().st_size}")
           print("\n".join(x for x in report if x.startswith('===== CLASS ')))
           PY
