@@ -37,7 +37,7 @@ jobs:
               re.compile(r'Lge/[pA];->'),
               re.compile(r'Lge/x;->'),
               re.compile(r'Lge/(t|F);->'),
-              re.compile(r'Lmd/[cd];-><init>'),
+              re.compile(r'Lmd/[cd];-><init>|Lha/a;|Lha/a\\$|Lsc/l;|Lsc/l\\$'),
               re.compile(r'LXc/w;-><init>'),
               re.compile(r'getRecommendations|getSimilar|recommendations|similar'),
           ]
@@ -62,5 +62,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: r11-tmdb-card-mapping
-          path: \${{ runner.temp }}/tmdb-card-mapping.txt
+          path: ${{ runner.temp }}/tmdb-card-mapping.txt
           retention-days: 7
