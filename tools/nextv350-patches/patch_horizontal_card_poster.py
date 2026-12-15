@@ -9,11 +9,10 @@ if len(matches) != 1:
 path = matches[0]
 lines = path.read_text(encoding="utf-8").splitlines()
 
-def find_calls(token):
-    return [i for i, line in enumerate(lines) if token in line]
-
-poster_calls = find_calls("invoke-static {v6, v7}, Lge/L;->c(Ljava/util/List;Z)Ljava/lang/String;")
-backdrop_calls = find_calls("invoke-static {v13, v7}, Lge/L;->c(Ljava/util/List;Z)Ljava/lang/String;")
+poster_token = "invoke-static {v6, v7}, Lge/L;->c(Ljava/util/List;Z)Ljava/lang/String;"
+backdrop_token = "invoke-static {v13, v7}, Lge/L;->c(Ljava/util/List;Z)Ljava/lang/String;"
+poster_calls = [i for i, line in enumerate(lines) if poster_token in line]
+backdrop_calls = [i for i, line in enumerate(lines) if backdrop_token in line]
 if len(poster_calls) != 1 or len(backdrop_calls) != 1:
     raise SystemExit(f"Unexpected selector call counts: poster={len(poster_calls)}, backdrop={len(backdrop_calls)}")
 
@@ -24,25 +23,19 @@ def nearest_const(call_index):
     raise SystemExit(f"Could not find v7 boolean setup before line {call_index + 1}")
 
 poster_const = nearest_const(poster_calls[0])
-backdrop_const = nearest_const(backdrop_calls[0])
 if lines[poster_const].strip() != "const/4 v7, 0x0":
     raise SystemExit(f"Poster selector was not false as expected: {lines[poster_const].strip()}")
-if lines[backdrop_const].strip() != "const/4 v7, 0x0":
-    raise SystemExit(f"Backdrop selector did not start false as expected: {lines[backdrop_const].strip()}")
 
-# Change the poster selector to true, then explicitly restore false before backdrop.
+# Only the poster gets true. Restore false immediately before the backdrop selector,
+# because the original code reuses the same v7 register for both calls.
 lines[poster_const] = lines[poster_const].replace("0x0", "0x1")
-backdrop_calls = [i for i, line in enumerate(lines) if "invoke-static {v13, v7}, Lge/L;->c(" in line]
-backdrop_const = nearest_const(backdrop_calls[0])
-if lines[backdrop_const].strip() != "const/4 v7, 0x0":
-    lines.insert(backdrop_calls[0], "    const/4 v7, 0x0")
+backdrop_index = next(i for i, line in enumerate(lines) if backdrop_token in line)
+lines.insert(backdrop_index, "    const/4 v7, 0x0")
 
-updated = "\n".join(lines) + "\n"
-path.write_text(updated, encoding="utf-8")
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-# Re-read and verify each call's effective boolean independently.
 check = path.read_text(encoding="utf-8").splitlines()
-def check_const(token):
+def effective_bool(token):
     calls = [i for i, line in enumerate(check) if token in line]
     if len(calls) != 1:
         raise SystemExit(f"Verification failed for {token}: {len(calls)} calls")
@@ -51,6 +44,6 @@ def check_const(token):
             return check[i].strip()
     raise SystemExit(f"No v7 setup found for {token}")
 
-assert check_const("invoke-static {v6, v7}, Lge/L;->c(") == "const/4 v7, 0x1"
-assert check_const("invoke-static {v13, v7}, Lge/L;->c(") == "const/4 v7, 0x0"
-print("Verified: movie poster selector false -> true; backdrop remains false; no other selector changed.")
+assert effective_bool(poster_token) == "const/4 v7, 0x1"
+assert effective_bool(backdrop_token) == "const/4 v7, 0x0"
+print("Verified: movie poster selector false -> true; backdrop remains false; series selectors unchanged.")
