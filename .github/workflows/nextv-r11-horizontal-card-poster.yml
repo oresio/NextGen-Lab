@@ -77,19 +77,19 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" \
-            --out "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" "$RUNNER_TEMP/aligned.apk"
-          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk"
-          final_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+            --out "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk" "$RUNNER_TEMP/aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk"
+          final_cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$final_cert" = "$(cat "$RUNNER_TEMP/base-cert.txt")"
-          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" >/dev/null
-          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk.sha256"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk" >/dev/null
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTv_3.5.0_r11_horizontal_card_poster
+          name: NexTv_3.5.0_r11_horizontal_card_backdrop
           path: |
-            ${{ runner.temp }}/NexTv_3.5.0_r11_horizontal_card_poster.apk
-            ${{ runner.temp }}/NexTv_3.5.0_r11_horizontal_card_poster.apk.sha256
+            ${{ runner.temp }}/NexTv_3.5.0_r11_horizontal_card_backdrop.apk
+            ${{ runner.temp }}/NexTv_3.5.0_r11_horizontal_card_backdrop.apk.sha256
           retention-days: 30
 
       - name: Publish test release
@@ -101,8 +101,8 @@ jobs:
           notes="Build experimental baseada exatamente na NexTv 3.5.0 r11. Altera apenas o seletor de idioma do backdrop não localizado usado como imagem landscape nos cards horizontais de filmes, de false para true. Mantém o seletor de poster, séries, banner, detalhes, trailers, player, layout e restantes componentes sem alterações. Requer validação visual em dispositivo."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "NexTv 3.5.0 r14 - horizontal card backdrop (teste)" --notes "$notes" --prerelease
-            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk.sha256" --clobber
+            gh release upload "$tag" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk.sha256" --clobber
           else
-            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_poster.apk.sha256" \
-              --title "NexTv 3.5.0 r13 - horizontal card poster (teste)" --notes "$notes" --prerelease
+            gh release create "$tag" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk" "$RUNNER_TEMP/NexTv_3.5.0_r11_horizontal_card_backdrop.apk.sha256" \
+              --title "NexTv 3.5.0 r14 - horizontal card backdrop (teste)" --notes "$notes" --prerelease
           fi
