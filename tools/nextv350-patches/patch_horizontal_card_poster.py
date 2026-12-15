@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 
+# r11 horizontal movie cards: enable language-aware poster selection only.
 root = Path(sys.argv[1])
 matches = list(root.glob("smali*/ge/t.smali"))
 if len(matches) != 1:
