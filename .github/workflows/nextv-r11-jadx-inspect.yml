@@ -42,7 +42,7 @@ jobs:
       - name: Decompile r11 DEX to Java
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code --deobf -d "$RUNNER_TEMP/r11-java" "$RUNNER_TEMP/NexTv_3.5.0_r11.apk"
+          "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code --deobf --threads-count 2 -d "$RUNNER_TEMP/r11-java" "$RUNNER_TEMP/NexTv_3.5.0_r11.apk" || true
           mkdir -p reports
           find "$RUNNER_TEMP/r11-java" -type f -name '*.java' | sort > reports/java-files.txt
           grep -RniE 'LivePlayerScreen|LivePlayerScreenPresenter|LiveTvPlaybackControls|channelLogo|channel_logo|picon|currentChannel|channelName' "$RUNNER_TEMP/r11-java" --include='*.java' > reports/live-player-java-search.txt || true
