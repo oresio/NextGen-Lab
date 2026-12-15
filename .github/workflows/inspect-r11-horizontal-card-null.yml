@@ -24,6 +24,8 @@ jobs:
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
           java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
       - name: Trace image selectors and card rendering call sites
+        env:
+          TRACE_TARGET: horizontal-card-only
         run: |
           set -euo pipefail
           python3 - "$RUNNER_TEMP/decoded" "$RUNNER_TEMP/report.txt" <<'PY'
