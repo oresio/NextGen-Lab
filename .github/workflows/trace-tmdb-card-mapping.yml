@@ -55,6 +55,10 @@ jobs:
                   lo, hi = max(0,i-18), min(len(lines),i+24)
                   report.append(f"\n--- line {i+1} ---")
                   report.extend(f"{j+1}: {lines[j]}" for j in range(lo,hi))
+          # Full implementations of the exact detail-card title path and its item model.
+          for rel in ['ha/a$b.smali','ha/a$e.smali','sc/l.smali','mc/d$c.smali','lc/f.smali','Ca/q.smali','Kb/k$b$d.smali','Kb/k$b$e.smali','md/c.smali','md/d.smali']:
+              for f in root.glob('smali*/'+rel):
+                  report.append(f"\\n===== FULL TARGET CLASS {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
           out.write_text("\n".join(report), encoding="utf-8")
           print(f"Scanned {len(files)} smali files; {count} classes matched; report bytes={out.stat().st_size}")
           print("\n".join(x for x in report if x.startswith('===== CLASS ')))
