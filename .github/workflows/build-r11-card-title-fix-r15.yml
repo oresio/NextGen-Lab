@@ -64,10 +64,10 @@ jobs:
 
       - name: Sign and validate APK with the existing NexTV signing key
         env:
-          SIGNING_KEYSTORE: \${{ secrets.SIGNING_KEYSTORE }}
-          KEYSTORE_PASSWORD: \${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: \${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$SIGNING_KEYSTORE"
@@ -83,7 +83,7 @@ jobs:
 
       - name: Publish installable test release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           TAG="NexTv-3.5.0-r15-card-title-fix"
@@ -100,6 +100,6 @@ jobs:
         with:
           name: NexTv_3.5.0_r15_card_titles
           path: |
-            \${{ runner.temp }}/NexTv_3.5.0_r15_card_titles.apk
-            \${{ runner.temp }}/NexTv_3.5.0_r15_card_titles.apk.sha256
+            ${{ runner.temp }}/NexTv_3.5.0_r15_card_titles.apk
+            ${{ runner.temp }}/NexTv_3.5.0_r15_card_titles.apk.sha256
           retention-days: 30
