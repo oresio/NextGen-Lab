@@ -61,10 +61,12 @@ helper_text = r""".class public final LQd/CardTitleFallback;
 .method public static final a(Lmd/f;Ljava/util/List;)Lmd/f;
     .locals 29
 
-    if-eqz p0, :return_item
-    if-eqz p1, :return_item
+    move-object/from16 v14, p0
+    move-object/from16 v15, p1
+    if-eqz v14, :return_item
+    if-eqz v15, :return_item
 
-    invoke-interface {p0}, Lmd/f;->getName()LXc/w;
+    invoke-interface {v14}, Lmd/f;->getName()LXc/w;
     move-result-object v0
     if-eqz v0, :return_item
 
@@ -79,10 +81,10 @@ helper_text = r""".class public final LQd/CardTitleFallback;
     if-eqz v2, :return_item
 
     :find_item
-    invoke-interface {p0}, Lgd/a;->a()Lgd/b;
+    invoke-interface {v14}, Lgd/a;->a()Lgd/b;
     move-result-object v3
 
-    invoke-interface {p1}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    invoke-interface {v15}, Ljava/util/List;->iterator()Ljava/util/Iterator;
     move-result-object v4
 
     :item_loop
@@ -116,11 +118,11 @@ helper_text = r""".class public final LQd/CardTitleFallback;
     new-instance v9, LXc/w;
     invoke-direct {v9, v7, v8}, LXc/w;-><init>(Ljava/lang/String;Ljava/lang/String;)V
 
-    instance-of v2, p0, Lmd/c;
+    instance-of v2, v14, Lmd/c;
     if-eqz v2, :try_series
 
-    check-cast p0, Lmd/c;
-    move-object v10, p0
+    check-cast v14, Lmd/c;
+    move-object v10, v14
     const/4 v11, 0x0
     const/4 v12, 0x0
     const/4 v13, 0x0
@@ -144,11 +146,11 @@ helper_text = r""".class public final LQd/CardTitleFallback;
     return-object v2
 
     :try_series
-    instance-of v2, p0, Lmd/d;
+    instance-of v2, v14, Lmd/d;
     if-eqz v2, :return_item
 
-    check-cast p0, Lmd/d;
-    move-object v10, p0
+    check-cast v14, Lmd/d;
+    move-object v10, v14
     const/4 v11, 0x0
     const/4 v12, 0x0
     const/4 v13, 0x0
@@ -172,7 +174,7 @@ helper_text = r""".class public final LQd/CardTitleFallback;
     return-object v2
 
     :return_item
-    return-object p0
+    return-object v14
 .end method
 
 .method public static final b(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
