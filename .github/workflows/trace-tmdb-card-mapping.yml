@@ -39,6 +39,8 @@ jobs:
               re.compile(r'LCa/l;->'),
               re.compile(r'LXc/v;'),
               re.compile(r'LQd/w;->'),
+              re.compile(r'LPd/e;'),
+              re.compile(r'LCd/l;->c'),
               re.compile(r'Lia/a;'),
               re.compile(r'Lge/x;->'),
               re.compile(r'Lge/(t|F);->'),
@@ -60,6 +62,12 @@ jobs:
                   lo, hi = max(0,i-18), min(len(lines),i+24)
                   report.append(f"\n--- line {i+1} ---")
                   report.extend(f"{j+1}: {lines[j]}" for j in range(lo,hi))
+          # Include the repository implementation that resolves recommendation IDs into VOD items.
+          for f in files:
+              try: text = f.read_text(errors='ignore')
+              except Exception: continue
+              if 'implements LPd/e;' in text or 'implements LCd/l;' in text or 'LCd/l;->c(Ljava/util/List;' in text:
+                  report.append(f"\\n===== FULL RECOMMENDATION REPOSITORY IMPLEMENTATION {f.relative_to(root)} =====\\n"+text)
           # Include every implementation of the actual card presentation model.
           for f in files:
               try: text = f.read_text(errors='ignore')
