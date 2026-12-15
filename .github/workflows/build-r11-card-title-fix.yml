@@ -1,0 +1,110 @@
+name: NexTV 3.5.0 - Fix movie and series card titles
+
+on:
+  push:
+    branches:
+      - test/r11-horizontal-card-null
+    paths:
+      - '.github/workflows/build-r11-card-title-fix.yml'
+      - 'tools/nextv350-patches/patch_card_titles.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android build tools and Apktool
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl unzip zip python3
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl --http1.1 -fL --retry 5 --retry-all-errors --retry-delay 2 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" --licenses >/dev/null || true
+          set -o pipefail
+          "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$RUNNER_TEMP/android-sdk" "platforms;android-35" "build-tools;35.0.0"
+          echo "$RUNNER_TEMP/android-sdk/build-tools/35.0.0" >> "$GITHUB_PATH"
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+
+      - name: Download and verify exact NexTV r11 base
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+          unzip -t "$RUNNER_TEMP/r11.apk" >/dev/null
+
+      - name: Patch only title display fallback in horizontal and detail cards
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/decoded"
+          python3 tools/nextv350-patches/patch_card_titles.py "$RUNNER_TEMP/decoded"
+          for target in \
+            "$RUNNER_TEMP/decoded/smali/Ma/g.smali" \
+            "$RUNNER_TEMP/decoded/smali_classes4/Da/f.smali" \
+            "$RUNNER_TEMP/decoded/smali_classes4/Ob/g\$g.smali"; do
+            grep -q 'LQd/w;->a(LXc/w;)Ljava/lang/String;' "$target"
+          done
+          test "$(grep -Rho 'LQd/w;->a(LXc/w;)Ljava/lang/String;' \
+            "$RUNNER_TEMP/decoded/smali/Ma/g.smali" \
+            "$RUNNER_TEMP/decoded/smali_classes4/Da/f.smali" \
+            "$RUNNER_TEMP/decoded/smali_classes4/Ob/g\$g.smali" | wc -l)" -eq 4
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" -o "$RUNNER_TEMP/card-title-fix-unsigned.apk"
+          unzip -t "$RUNNER_TEMP/card-title-fix-unsigned.apk" >/dev/null
+
+      - name: Sign and validate APK with the existing NexTV signing key
+        env:
+          SIGNING_KEYSTORE: \${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: \${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: \${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          zipalign -f -p 4 "$RUNNER_TEMP/card-title-fix-unsigned.apk" "$RUNNER_TEMP/card-title-fix-aligned.apk"
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk" "$RUNNER_TEMP/card-title-fix-aligned.apk"
+          apksigner verify --verbose "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk"
+          cert="$(apksigner verify --print-certs "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          unzip -t "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk" >/dev/null
+          aapt dump badging "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk" | head -n 1
+          sha256sum "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk" | tee "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk.sha256"
+
+      - name: Publish installable test release
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="NexTv-3.5.0-r14-card-title-fix"
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk" \
+            "$RUNNER_TEMP/NexTv_3.5.0_r14_card_titles.apk.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "NexTV 3.5.0 r14 - Card title fix" \
+            --notes "Fixes movie and series card titles by using the existing cleanName-first fallback when providerName is empty. Includes horizontal card list data and VOD detail/preview title display. Built from the exact NexTV r11 base; no poster selectors, banner, trailers, player, or layout dimensions changed." \
+            --prerelease
+
+      - name: Upload APK and checksum artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTv_3.5.0_r14_card_titles
+          path: |
+            \${{ runner.temp }}/NexTv_3.5.0_r14_card_titles.apk
+            \${{ runner.temp }}/NexTv_3.5.0_r14_card_titles.apk.sha256
+          retention-days: 30
