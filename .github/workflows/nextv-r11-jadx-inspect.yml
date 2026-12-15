@@ -61,3 +61,5 @@ jobs:
           if-no-files-found: warn
           compression-level: 6
           retention-days: 14
+
+# Trigger JADX inspection job.
