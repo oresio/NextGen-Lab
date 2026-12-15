@@ -48,8 +48,15 @@ jobs:
                   if any(p.search(line) for p in patterns[:3]):
                       lo=max(0,i-18); hi=min(len(lines),i+19)
                       hits.append(f'\n===== {f.relative_to(root)}:{i+1} | {current} =====\n'+'\n'.join(f'{j+1}: {lines[j]}' for j in range(lo,hi)))
-          out.write_text('\n'.join(hits), encoding='utf-8')
-          print(f'Collected {len(hits)} selector/API contexts; report bytes={out.stat().st_size}')
+          # Include complete relevant classes so the exact null/selector call can be mapped to the card UI.
+          selected = ['ge/L.smali','ge/t.smali','ge/F.smali','ge/w.smali','ge/q.smali','ge/B.smali','ge/J.smali','Rc/g$c.smali','Sc/g.smali','md/c.smali','md/d.smali']
+          full = []
+          for rel in selected:
+              matches = list(root.glob('smali*/'+rel))
+              for f in matches:
+                  full.append(f"\\n\\n===== FULL {f.relative_to(root)} =====\\n"+f.read_text(errors='ignore'))
+          out.write_text('\\n'.join(hits)+''.join(full), encoding='utf-8')
+          print(f'Collected {len(hits)} selector/API contexts and {len(full)} full classes; report bytes={out.stat().st_size}')
           PY
       - uses: actions/upload-artifact@v4
         with:
