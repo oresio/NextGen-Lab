@@ -50,6 +50,27 @@ jobs:
                   text = f.read_text(errors='ignore')
                   full.append(f"\n===== FULL TERM CLASS {f.relative_to(root)} =====\n{text}")
               except Exception: pass
+          # Trace the shared card-domain model and every class that constructs or consumes it.
+          card_refs = []
+          for f in all_files:
+              try: text = f.read_text(errors='ignore')
+              except Exception: continue
+              if 'LXc/t;' in text or 'LXc/t          for rel in ['ge/L.smali','ge/t.smali','ge/F.smali','ge/n.smali','ge/w.smali','ge/q.smali','ge/B.smali','ge/J.smali','ge/A.smali','ge/p.smali','ge/x.smali','ge/K.smali','ge/i.smali','ge/k.smali','ge/v.smali','Rc/g$c.smali','Sc/g.smali','md/c.smali','md/d.smali']:
+              for f in root.glob('smali*/'+rel):
+                  full.append(f"\n===== FULL KNOWN CLASS {f.relative_to(root)} =====\n"+f.read_text(errors='ignore'))
+          out.write_text("\n".join(hits)+''.join(full), encoding='utf-8')
+          print(f"Scanned {len(all_files)} smali files; term classes={len(classes)}; excerpts={len(hits)}; known model/card classes included; report bytes={out.stat().st_size}")
+          print("\n".join(str(f.relative_to(root)) for f in sorted(classes)))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-recommendation-similar-card-trace
+          path: ${{ runner.temp }}/recommendation-card-trace.txt
+          retention-days: 7
+ in text or 'LXc/t;' in text:
+                  card_refs.append(f)
+          for f in sorted(set(card_refs)):
+              full.append(f"\n===== FULL CARD MODEL REFERENCE {f.relative_to(root)} =====\n"+f.read_text(errors='ignore'))
           # Include known model, mapper, selector and TMDB result classes.
           for rel in ['ge/L.smali','ge/t.smali','ge/F.smali','ge/n.smali','ge/w.smali','ge/q.smali','ge/B.smali','ge/J.smali','ge/A.smali','ge/p.smali','ge/x.smali','ge/K.smali','ge/i.smali','ge/k.smali','ge/v.smali','Rc/g$c.smali','Sc/g.smali','md/c.smali','md/d.smali']:
               for f in root.glob('smali*/'+rel):
