@@ -1,0 +1,92 @@
+name: NexTV 3.5.0 r11 01 - remover toast inicial
+
+on:
+  push:
+    branches:
+      - fix/r11-remove-live-player-toast
+    paths:
+      - .github/workflows/r11-01-remove-live-toast.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android build tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install build tools and Apktool
+        shell: bash
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          curl -fsSL https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          chmod +x "$ANDROID_HOME/build-tools/35.0.0/zipalign" "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+      - name: Download exact r11 base APK
+        shell: bash
+        run: |
+          curl -fL "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o NexTv_3.5.0_r11.apk
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  NexTv_3.5.0_r11.apk" | sha256sum -c -
+
+      - name: Decode and remove only the initial live-player toast
+        shell: bash
+        run: |
+          java -jar apktool.jar d -f NexTv_3.5.0_r11.apk -o decoded
+          TARGET="decoded/smali_classes4/fr/nextv/player/ui/modifiers/a\$b\$a\$a.smali"
+          python3 - "$TARGET" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+          old = "    invoke-static {v0}, LQd/j;->C(Lkotlin/jvm/functions/Function0;)V"
+          new = "    nop    # toast inicial do player removido"
+          count = s.count(old)
+          if count != 1:
+              raise SystemExit(f"Patch abortado: esperava 1 chamada do toast, encontrei {count}")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          print("Patch aplicado: apenas a chamada do toast inicial foi neutralizada.")
+          PY
+
+      - name: Rebuild, align and sign with original NexTV key
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
+          java -jar apktool.jar b decoded -o NexTv_3.5.0_r11_01_unsigned.apk
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > signing.keystore
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 NexTv_3.5.0_r11_01_unsigned.apk NexTv_3.5.0_r11_01_aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks signing.keystore --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out NexTv_3.5.0_r11_01.apk NexTv_3.5.0_r11_01_aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs NexTv_3.5.0_r11_01.apk
+          cert="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs NexTv_3.5.0_r11_01.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          unzip -t NexTv_3.5.0_r11_01.apk >/dev/null
+          sha256sum NexTv_3.5.0_r11_01.apk
+          rm -f signing.keystore
+
+      - name: Upload APK artifact only
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_3.5.0_r11_01
+          path: NexTv_3.5.0_r11_01.apk
+          if-no-files-found: error
+          retention-days: 14
