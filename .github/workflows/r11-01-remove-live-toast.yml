@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - fix/r11-remove-live-player-toast
-    paths:
-      - .github/workflows/r11-01-remove-live-toast.yml
   workflow_dispatch:
 
 permissions:
