@@ -22,9 +22,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android build tools
-        uses: android-actions/setup-android@v3
-
       - name: Install build tools and Apktool
         shell: bash
         run: |
