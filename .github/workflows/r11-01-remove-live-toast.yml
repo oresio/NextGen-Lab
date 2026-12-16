@@ -1,4 +1,4 @@
-name: NexTV 3.5.0 r11 01 - toast invisível
+name: NexTV 3.5.0 r11 01 - ocultar toast de transmissão em directo
 
 on:
   push:
@@ -39,27 +39,45 @@ jobs:
           curl -fL "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o NexTv_3.5.0_r11.apk
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  NexTv_3.5.0_r11.apk" | sha256sum -c -
 
-      - name: Make the entire TvToastView permanently transparent
+      - name: Hide only the live broadcast toast message
         shell: bash
         run: |
           set -euo pipefail
           java -jar apktool.jar d -f NexTv_3.5.0_r11.apk -o decoded
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("decoded/smali/zc/A.smali")
+          p = Path("decoded/smali/zc/w.smali")
           s = p.read_text(encoding="utf-8")
-          marker = "    invoke-static {v3}, Lzc/A;->l(Lh0/r0;)Z\n\n    .line 231\n\n    .line 232\n\n    .line 233\n    move-result v3\n\n    .line 234\n\n    .line 235\n    if-eqz v3, :cond_d"
-          replacement = "    invoke-static {v3}, Lzc/A;->l(Lh0/r0;)Z\n\n    .line 231\n\n    .line 232\n\n    .line 233\n    move-result v3\n\n    .line 234\n\n    .line 235\n    goto :cond_d"
+          marker = """.method public a(Ljava/lang/String;)V
+              .locals 1
+
+              .line 1
+              const-string v0, "message"
+          """
+          replacement = """.method public a(Ljava/lang/String;)V
+              .locals 1
+
+              # Suppress only the initial "A transmitir em directo" notification.
+              const-string v0, "A transmitir em directo"
+              invoke-virtual {p1, v0}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
+              move-result v0
+              if-eqz v0, :continue_toast
+              return-void
+
+              :continue_toast
+              .line 1
+              const-string v0, "message"
+          """
           if s.count(marker) != 1:
-              raise SystemExit(f"TvToastView alpha gate not uniquely found: {s.count(marker)}")
+              raise SystemExit(f"Expected exactly one generic toast entry point; found {s.count(marker)}")
           s = s.replace(marker, replacement, 1)
           p.write_text(s, encoding="utf-8")
           check = p.read_text(encoding="utf-8")
-          if check.count("    goto :cond_d") < 1:
-              raise SystemExit("Forced zero-alpha branch was not written")
-          if "    if-eqz v3, :cond_d" in check:
-              raise SystemExit("Original visibility branch remains")
-          print("Confirmed: TvToastView now always animates to alpha 0.0; toast events and timing remain untouched.")
+          if check.count('const-string v0, "A transmitir em directo"') != 1:
+              raise SystemExit("Exact live-toast filter was not written exactly once")
+          if check.count("invoke-static {v0}, LQd/j;->C") != 1:
+              raise SystemExit("Original toast dispatch was unexpectedly changed")
+          print("Confirmed: only the exact live-broadcast message is suppressed; all other toast messages still use the original dispatch.")
           PY
 
       - name: Rebuild, align and sign with original NexTV key
