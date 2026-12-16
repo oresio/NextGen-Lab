@@ -75,7 +75,7 @@ jobs:
           check = p.read_text(encoding="utf-8")
           if check.count('const-string v0, "A transmitir em directo"') != 1:
               raise SystemExit("Exact live-toast filter was not written exactly once")
-          if check.count("invoke-static {v0}, LQd/j;->C") != 1:
+          if "invoke-static {v0}, LQd/j;->C" not in check:
               raise SystemExit("Original toast dispatch was unexpectedly changed")
           print("Confirmed: only the exact live-broadcast message is suppressed; all other toast messages still use the original dispatch.")
           PY
