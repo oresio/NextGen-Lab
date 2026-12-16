@@ -1,4 +1,4 @@
-name: NexTV 3.5.0 r11 01 - remover toast inicial
+name: NexTV 3.5.0 r11 01 - toast invisível
 
 on:
   push:
@@ -25,6 +25,7 @@ jobs:
       - name: Install build tools and Apktool
         shell: bash
         run: |
+          set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n1)"
           test -x "$SDKMANAGER"
@@ -34,26 +35,31 @@ jobs:
       - name: Download exact r11 base APK
         shell: bash
         run: |
+          set -euo pipefail
           curl -fL "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o NexTv_3.5.0_r11.apk
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  NexTv_3.5.0_r11.apk" | sha256sum -c -
 
-      - name: Decode and remove only the initial live-player toast
+      - name: Make the entire TvToastView permanently transparent
         shell: bash
         run: |
+          set -euo pipefail
           java -jar apktool.jar d -f NexTv_3.5.0_r11.apk -o decoded
-          TARGET="decoded/smali_classes4/fr/nextv/player/ui/modifiers/a\$b\$a\$a.smali"
-          python3 - "$TARGET" <<'PY'
-          import pathlib, sys
-          p = pathlib.Path(sys.argv[1])
-          s = p.read_text()
-          old = "    invoke-static {v0}, LQd/j;->C(Lkotlin/jvm/functions/Function0;)V"
-          new = "    nop    # toast inicial do player removido"
-          count = s.count(old)
-          if count != 1:
-              raise SystemExit(f"Patch abortado: esperava 1 chamada do toast, encontrei {count}")
-          s = s.replace(old, new, 1)
-          p.write_text(s)
-          print("Patch aplicado: apenas a chamada do toast inicial foi neutralizada.")
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("decoded/smali/zc/A.smali")
+          s = p.read_text(encoding="utf-8")
+          marker = "    invoke-static {v3}, Lzc/A;->l(Lh0/r0;)Z\n\n    .line 231\n\n    .line 232\n\n    .line 233\n    move-result v3\n\n    .line 234\n\n    .line 235\n    if-eqz v3, :cond_d"
+          replacement = "    invoke-static {v3}, Lzc/A;->l(Lh0/r0;)Z\n\n    .line 231\n\n    .line 232\n\n    .line 233\n    move-result v3\n\n    .line 234\n\n    .line 235\n    goto :cond_d"
+          if s.count(marker) != 1:
+              raise SystemExit(f"TvToastView alpha gate not uniquely found: {s.count(marker)}")
+          s = s.replace(marker, replacement, 1)
+          p.write_text(s, encoding="utf-8")
+          check = p.read_text(encoding="utf-8")
+          if check.count("    goto :cond_d") < 1:
+              raise SystemExit("Forced zero-alpha branch was not written")
+          if "    if-eqz v3, :cond_d" in check:
+              raise SystemExit("Original visibility branch remains")
+          print("Confirmed: TvToastView now always animates to alpha 0.0; toast events and timing remain untouched.")
           PY
 
       - name: Rebuild, align and sign with original NexTV key
