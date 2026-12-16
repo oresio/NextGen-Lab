@@ -25,7 +25,10 @@ jobs:
       - name: Install build tools and Apktool
         shell: bash
         run: |
-          sdkmanager "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n1)"
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" "build-tools;35.0.0"
           curl -fsSL https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
           chmod +x "$ANDROID_HOME/build-tools/35.0.0/zipalign" "$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
