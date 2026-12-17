@@ -53,6 +53,40 @@ jobs:
           } > ad-inventory.txt
           test -s ad-inventory.txt
           cat ad-inventory.txt
+
+      - name: Deep inspect ad strings, SDK classes and remote endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "=== Ad-related class/package paths ==="
+            find decoded/smali* -type f | grep -Ei '/[^/]*(admob|adsdk|adview|advert|applovin|unityads|ironsource|inmobi|vungle|startapp|chartboost|facebookads)[^/]*\\.smali
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_02_ad_inventory
+          path: ad-inventory.txt
+          if-no-files-found: error
+          retention-days: 14
+ || true
+            echo
+            echo "=== Advertising-related string constants ==="
+            grep -RInE '"[^"]{0,120}(admob|advertis|adsense|doubleclick|googlesyndication|adservice|applovin|unityads|ironsource|inmobi|vungle|startapp|chartboost|sponsor|promotion|banner_ad|interstitial|rewarded)[^"]{0,120}"' decoded/smali* decoded/res 2>/dev/null | head -n 1200 || true
+            echo
+            echo "=== Network URLs and API hosts referenced by app code ==="
+            grep -RhoE 'https?://[^" ]+' decoded/smali* decoded/res 2>/dev/null | sort -u | head -n 1000 || true
+            echo
+            echo "=== Ad-related resource names and values ==="
+            find decoded/res -type f | grep -Ei '(ad|advert|banner|promo|sponsor)' || true
+            grep -RInEi 'admob|advertis|adsense|doubleclick|sponsor|promotion|banner_ad|interstitial|rewarded' decoded/res 2>/dev/null | head -n 800 || true
+            echo
+            echo "=== Manifest ad-related identifiers ==="
+            grep -Ein 'AD_ID|adservices|ads|admob' decoded/AndroidManifest.xml || true
+            echo
+            echo "=== Google ad SDK package roots ==="
+            find decoded/smali* -type d | grep -E '/com/google/android/gms/ads|/com/google/ads|/com/facebook/ads|/com/applovin|/com/unity3d/ads' | head -n 200 || true
+          } >> ad-inventory.txt
+          cat ad-inventory.txt
+
       - name: Upload inspection report
         uses: actions/upload-artifact@v4
         with:
