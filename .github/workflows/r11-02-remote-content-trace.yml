@@ -1,0 +1,56 @@
+name: NexTV r11 02 - rastrear conteúdo remoto
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Apktool
+        run: curl -fsSL https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+      - name: Download verified r11 APK
+        run: |
+          set -euo pipefail
+          curl -fL "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o base.apk
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  base.apk" | sha256sum -c -
+      - name: Decompile and trace remote content paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -jar apktool.jar d -f base.apk -o decoded
+          mkdir -p report
+          {
+            echo "=== Companion host call sites ==="
+            grep -RIn -B 8 -A 12 -E 'companion\\.nextv\\.fr|/auth' decoded/smali* 2>/dev/null | head -n 1800 || true
+            echo
+            echo "=== Firebase Remote Config call sites ==="
+            grep -RIn -B 8 -A 12 -E 'firebase/config|remoteconfig|RemoteConfig|fetchAndActivate|fetch\\(' decoded/smali* 2>/dev/null | head -n 2400 || true
+            echo
+            echo "=== Firebase Realtime Database call sites ==="
+            grep -RIn -B 8 -A 12 -E 'firebasedatabase|FirebaseDatabase|getReference|addValueEventListener|ValueEventListener' decoded/smali* 2>/dev/null | head -n 1800 || true
+            echo
+            echo "=== WebView, browser and HTML content loaders ==="
+            grep -RIn -B 6 -A 10 -E 'WebView;|loadUrl|loadDataWithBaseURL|evaluateJavascript|WebChromeClient' decoded/smali* 2>/dev/null | head -n 1800 || true
+            echo
+            echo "=== Image and remote media loading call sites ==="
+            grep -RIn -B 5 -A 8 -E 'ImageLoader|Coil|Glide|Picasso|load\\(Ljava/lang/String;|setImageURI|setImageUrl|into\\(' decoded/smali* 2>/dev/null | head -n 1800 || true
+            echo
+            echo "=== Relevant string constants and configuration keys ==="
+            grep -RInE 'companion\\.nextv|firebase|remote.?config|promotion|promo|banner|sponsor|advert|admob|campaign|offer|subscription|vip|premium' decoded/smali* decoded/res 2>/dev/null | head -n 2400 || true
+            echo
+            echo "=== HTTP client and serialization classes ==="
+            find decoded/smali* -type f | grep -Ei '/(retrofit2|okhttp3|volley|firebase|coil|glide|picasso)/' | head -n 500 || true
+          } > report/remote-content-trace.txt
+          cat report/remote-content-trace.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_02_remote_content_trace
+          path: report/remote-content-trace.txt
+          if-no-files-found: error
+          retention-days: 14
