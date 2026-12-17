@@ -1,5 +1,8 @@
 name: NexTV r11 02 - rastrear conteúdo remoto
 on:
+  push:
+    branches:
+      - inspect/r11-02-ad-inventory
   workflow_dispatch:
 permissions:
   contents: read
