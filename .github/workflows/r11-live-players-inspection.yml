@@ -30,13 +30,13 @@ jobs:
           mkdir -p report/targets
           {
             echo "=== MPV symbols and native/player references ==="
-            grep -RIlE 'mpv|MPV|libmpv|org\.mpv' decoded/smali* 2>/dev/null | sort
+            (grep -RIlE 'mpv|MPV|libmpv|org\.mpv' decoded/smali* 2>/dev/null || true) | sort
             echo "=== ExoPlayer symbols and player listener references ==="
-            grep -RIlE 'ExoPlayer|SimpleExoPlayer|Player\$Listener|STATE_BUFFERING|PlaybackException|onPlayerError|onPlaybackStateChanged' decoded/smali* 2>/dev/null | sort
+            (grep -RIlE 'ExoPlayer|SimpleExoPlayer|Player\$Listener|STATE_BUFFERING|PlaybackException|onPlayerError|onPlaybackStateChanged' decoded/smali* 2>/dev/null || true) | sort
             echo "=== Live playback state, error, retry, and engine selection callsites ==="
-            grep -RIn -B 10 -A 18 -E 'mpv|MPV|STATE_BUFFERING|onPlayerError|onPlaybackStateChanged|PlaybackException|setMediaSource|prepare\(\)|\.play\(\)|retry|reconnect|buffering|player_type|player_engine' decoded/smali* 2>/dev/null | head -n 12000
+            (grep -RIn -B 10 -A 18 -E 'mpv|MPV|STATE_BUFFERING|onPlayerError|onPlaybackStateChanged|PlaybackException|setMediaSource|prepare\(\)|\.play\(\)|retry|reconnect|buffering|player_type|player_engine' decoded/smali* 2>/dev/null || true) | head -n 12000
           } > report/player-index.txt
-          grep -RIlE 'mpv|MPV|libmpv|org\.mpv|ExoPlayer|SimpleExoPlayer|Player\$Listener|STATE_BUFFERING|PlaybackException|onPlayerError|onPlaybackStateChanged' decoded/smali* 2>/dev/null | while read f; do
+          (grep -RIlE 'mpv|MPV|libmpv|org\.mpv|ExoPlayer|SimpleExoPlayer|Player\$Listener|STATE_BUFFERING|PlaybackException|onPlayerError|onPlaybackStateChanged' decoded/smali* 2>/dev/null || true) | while read f; do
             cp --parents "$f" report/targets/
           done
           cat report/player-index.txt
