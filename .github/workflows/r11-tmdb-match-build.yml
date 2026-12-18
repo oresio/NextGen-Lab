@@ -27,7 +27,10 @@ jobs:
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           curl -fL --retry 5 --retry-all-errors https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
-          printf '#!/usr/bin/env bash\\nexec java -jar "$RUNNER_TEMP/apktool.jar" "$@"\\n' > "$RUNNER_TEMP/apktool"
+          cat > "$RUNNER_TEMP/apktool" <<'APKTOOL_WRAPPER'
+          #!/usr/bin/env bash
+          exec java -jar "$RUNNER_TEMP/apktool.jar" "$@"
+          APKTOOL_WRAPPER
           chmod +x "$RUNNER_TEMP/apktool"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/apktool" --version
