@@ -25,6 +25,7 @@ jobs:
           set -o pipefail
           sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           curl -fL --retry 5 --retry-all-errors https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
           cat > "$RUNNER_TEMP/apktool" <<'APKTOOL_WRAPPER'
