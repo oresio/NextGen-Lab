@@ -1,0 +1,56 @@
+name: NexTV r11 - TMDB poster fallback audit
+
+on:
+  push:
+    paths:
+      - '.github/workflows/r11-tmdb-poster-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download and verify r11 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+      - name: Decompile with JADX
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code --deobf --threads-count 2 -d "$RUNNER_TEMP/java" "$RUNNER_TEMP/r11.apk" || true
+      - name: Locate TMDB image retrieval and poster rendering paths
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          find "$RUNNER_TEMP/java" -type f -name '*.java' | sort > reports/java-files.txt
+          grep -RniE 'image.tmdb.org|/images|poster_path|backdrop_path|posterPath|posterUrl|w500|original|include_image_language|append_to_response|tmdb' "$RUNNER_TEMP/java" --include='*.java' > reports/tmdb-image-hits.txt || true
+          grep -RniE 'Matrix|movie/603|603' "$RUNNER_TEMP/java" --include='*.java' > reports/matrix-hits.txt || true
+          {
+            echo "APK SHA256:"
+            sha256sum "$RUNNER_TEMP/r11.apk"
+            echo "Java files: $(wc -l < reports/java-files.txt)"
+            echo "TMDB image hits: $(wc -l < reports/tmdb-image-hits.txt)"
+            echo "Matrix hits: $(wc -l < reports/matrix-hits.txt)"
+          } | tee reports/summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_tmdb_poster_audit
+          path: |
+            ${{ runner.temp }}/java/sources
+            reports/**
+          if-no-files-found: warn
+          compression-level: 6
+          retention-days: 14
