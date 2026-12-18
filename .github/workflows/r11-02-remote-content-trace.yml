@@ -50,10 +50,28 @@ jobs:
             echo "=== HTTP client and serialization classes ==="
             find decoded/smali* -type f | grep -Ei '/(retrofit2|okhttp3|volley|firebase|coil|glide|picasso)/' | head -n 500 || true
           } > report/remote-content-trace.txt
+
+          echo "=== Custom WebView implementation and callers ===" >> report/remote-content-trace.txt
+          {
+            for f in decoded/smali*/ec/c.smali decoded/smali*/ec/a.smali decoded/smali*/ec/e.smali; do
+              if [ -f "$f" ]; then echo "===== $f ====="; cat "$f"; fi
+            done
+            grep -RIn -B 14 -A 24 -E 'Lec/c;->|Lec/e;->|Lec/c;|Lec/e;' decoded/smali* 2>/dev/null | head -n 4000 || true
+          } >> report/remote-content-trace.txt
+          echo "=== Offers/Premium resource definitions and references ===" >> report/remote-content-trace.txt
+          {
+            grep -RIn -B 4 -A 8 -E 'live_tv_warning_premium|snack_message_premium_livetv_exceed|offers_page_title|you_are_premium|see_offers|live_tv_full_screen_premium' decoded/res decoded/smali* 2>/dev/null | head -n 3000 || true
+            grep -n -E 'live_tv_warning_premium|snack_message_premium_livetv_exceed|offers_page_title|you_are_premium|see_offers|live_tv_full_screen_premium' decoded/res/values/public.xml 2>/dev/null || true
+          } >> report/remote-content-trace.txt
+          mkdir -p report/targeted
+          cp decoded/smali*/ec/c.smali decoded/smali*/ec/a.smali decoded/smali*/ec/e.smali report/targeted/ 2>/dev/null || true
+          cp decoded/res/values/strings.xml decoded/res/values/public.xml report/targeted/ 2>/dev/null || true
           cat report/remote-content-trace.txt
       - uses: actions/upload-artifact@v4
         with:
           name: NexTV_r11_02_remote_content_trace
-          path: report/remote-content-trace.txt
+          path: |
+            report/remote-content-trace.txt
+            report/targeted/
           if-no-files-found: error
           retention-days: 14
