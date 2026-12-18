@@ -1,0 +1,90 @@
+name: r11 TMDB match fix build
+on:
+  push:
+    branches: [fix/tmdb-poster-fallback-r11]
+    paths: [.github/workflows/r11-tmdb-match-build.yml]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apksigner zipalign
+          curl -fL https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o apktool
+          curl -fL https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
+          chmod +x apktool
+          sudo mv apktool /usr/local/bin/apktool
+          sudo mv apktool.jar /usr/local/bin/apktool.jar
+      - name: Decode and patch
+        run: |
+          curl -fL 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o r11.apk
+          echo 'bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk' | sha256sum -c -
+          apktool d -f r11.apk -o decoded
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("decoded/smali_classes4/ge/t.smali")
+          s=p.read_text()
+          old="""
+              if-ne v3, v5, :cond_9
+
+              .line 271
+              .line 272
+              new-instance p1, LXc/r$b;
+
+              .line 273
+              .line 274
+              invoke-static {p2}, Ltf/E;->m0(Ljava/util/List;)Ljava/lang/Object;
+
+              .line 275
+              .line 276
+              .line 277
+              move-result-object p2
+
+              .line 278
+              check-cast p2, Lge/q;
+
+              .line 279
+              .line 280
+              invoke-virtual {p2}, Lge/q;->b()J
+
+              .line 281
+              .line 282
+              .line 283
+              move-result-wide v0
+
+              .line 284
+              invoke-direct {p1, v0, v1}, LXc/r$b;-><init>(J)V
+
+              .line 285
+              .line 286
+              .line 287
+              return-object p1
+
+              .line 288
+              :cond_9
+          """
+          if old not in s:
+              raise SystemExit("Expected single-result fast-path not found; refusing unsafe patch")
+          s=s.replace(old, "\n              :cond_9\n", 1)
+          p.write_text(s)
+          PY
+          grep -n -A12 -B4 ':cond_9' decoded/smali_classes4/ge/t.smali | head -30
+      - name: Rebuild, align and sign test APK
+        run: |
+          apktool b decoded -o unsigned.apk
+          zipalign -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -v -keystore test-signing.jks -storepass changeit -keypass changeit -alias nextvtest -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Nextv Test,O=Nextv,C=PT'
+          apksigner sign --ks test-signing.jks --ks-pass pass:changeit --key-pass pass:changeit --out NexTV_r11_tmdb_match_fix_test.apk aligned.apk
+          apksigner verify --verbose NexTV_r11_tmdb_match_fix_test.apk
+          sha256sum NexTV_r11_tmdb_match_fix_test.apk > SHA256SUMS.txt
+          aapt dump badging NexTV_r11_tmdb_match_fix_test.apk | head -5 > APK_INFO.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r11_tmdb_match_fix_test
+          path: |
+            NexTV_r11_tmdb_match_fix_test.apk
+            SHA256SUMS.txt
+            APK_INFO.txt
