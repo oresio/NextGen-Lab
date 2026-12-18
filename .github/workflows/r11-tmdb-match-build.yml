@@ -9,19 +9,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Android build tools
+      - name: Install Android build tools and Apktool
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y apksigner zipalign
-          curl -fL https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o apktool
-          curl -fL https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
-          chmod +x apktool
-          sudo mv apktool /usr/local/bin/apktool
-          sudo mv apktool.jar /usr/local/bin/apktool.jar
+          sudo apt-get install -y openjdk-17-jdk curl unzip zip python3
+          mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
+          curl -fL --retry 5 --retry-all-errors https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
+          mv "$RUNNER_TEMP/android-sdk/cmdline-tools/cmdline-tools/"* "$RUNNER_TEMP/android-sdk/cmdline-tools/latest/"
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+          set -o pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          curl -fL --retry 5 --retry-all-errors https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          printf '#!/usr/bin/env bash\\nexec java -jar "$RUNNER_TEMP/apktool.jar" "$@"\\n' > "$RUNNER_TEMP/apktool"
+          chmod +x "$RUNNER_TEMP/apktool"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/apktool" --version
+          apksigner version
       - name: Decode and patch
         run: |
           curl -fL 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o r11.apk
           echo 'bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk' | sha256sum -c -
+          base_cert="$(apksigner verify --print-certs r11.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$base_cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           apktool d -f r11.apk -o decoded
           python3 - <<'PY'
           from pathlib import Path
@@ -93,7 +109,7 @@ jobs:
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           unzip -t NexTV_3.5.0_r16_tmdb_match_fix.apk >/dev/null
           sha256sum NexTV_3.5.0_r16_tmdb_match_fix.apk > SHA256SUMS.txt
-          aapt dump badging NexTV_3.5.0_r16_tmdb_match_fix.apk | head -5 > APK_INFO.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging NexTV_3.5.0_r16_tmdb_match_fix.apk | head -5 > APK_INFO.txt
       - uses: actions/upload-artifact@v4
         with:
           name: NexTV_3.5.0_r16_tmdb_match_fix
