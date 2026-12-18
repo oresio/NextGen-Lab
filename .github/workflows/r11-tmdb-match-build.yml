@@ -72,19 +72,32 @@ jobs:
           p.write_text(s)
           PY
           grep -n -A12 -B4 ':cond_9' decoded/smali_classes4/ge/t.smali | head -30
-      - name: Rebuild, align and sign test APK
+      - name: Rebuild, align and sign with the existing NexTV release key
+        env:
+          SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEYSTORE"
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
+          printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           apktool b decoded -o unsigned.apk
           zipalign -f 4 unsigned.apk aligned.apk
-          keytool -genkeypair -v -keystore test-signing.jks -storepass changeit -keypass changeit -alias nextvtest -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Nextv Test,O=Nextv,C=PT'
-          apksigner sign --ks test-signing.jks --ks-pass pass:changeit --key-pass pass:changeit --out NexTV_r11_tmdb_match_fix_test.apk aligned.apk
-          apksigner verify --verbose NexTV_r11_tmdb_match_fix_test.apk
-          sha256sum NexTV_r11_tmdb_match_fix_test.apk > SHA256SUMS.txt
-          aapt dump badging NexTV_r11_tmdb_match_fix_test.apk | head -5 > APK_INFO.txt
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out NexTV_3.5.0_r16_tmdb_match_fix.apk aligned.apk
+          apksigner verify --verbose NexTV_3.5.0_r16_tmdb_match_fix.apk
+          cert="$(apksigner verify --print-certs NexTV_3.5.0_r16_tmdb_match_fix.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
+          unzip -t NexTV_3.5.0_r16_tmdb_match_fix.apk >/dev/null
+          sha256sum NexTV_3.5.0_r16_tmdb_match_fix.apk > SHA256SUMS.txt
+          aapt dump badging NexTV_3.5.0_r16_tmdb_match_fix.apk | head -5 > APK_INFO.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_r11_tmdb_match_fix_test
+          name: NexTV_3.5.0_r16_tmdb_match_fix
           path: |
-            NexTV_r11_tmdb_match_fix_test.apk
+            NexTV_3.5.0_r16_tmdb_match_fix.apk
             SHA256SUMS.txt
             APK_INFO.txt
