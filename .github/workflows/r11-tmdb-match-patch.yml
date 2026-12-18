@@ -1,0 +1,35 @@
+name: r11 TMDB match patch validation
+on:
+  push:
+    branches: [fix/tmdb-poster-fallback-r11]
+    paths: [.github/workflows/r11-tmdb-match-patch.yml]
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and decode r11
+        run: |
+          curl -fL 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o r11.apk
+          echo 'bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk' | sha256sum -c -
+          curl -fL https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o apktool
+          curl -fL https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
+          chmod +x apktool
+          sudo mv apktool /usr/local/bin/apktool
+          sudo mv apktool.jar /usr/local/bin/apktool.jar
+          apktool d -f r11.apk -o decoded
+      - name: Capture relevant classes
+        run: |
+          mkdir -p relevant
+          cp decoded/smali_classes4/ge/t.smali relevant/ 2>/dev/null || true
+          cp decoded/smali_classes4/ge/r.smali relevant/ 2>/dev/null || true
+          cp decoded/smali_classes4/ge/p.smali relevant/ 2>/dev/null || true
+          cp decoded/smali_classes4/ge/n.smali relevant/ 2>/dev/null || true
+          grep -R -n -E 'Unable to find movie|results.size|primary_release_year|poster_path|append_to_response' decoded/smali_classes* > relevant/anchors.txt || true
+          cp decoded/apktool.yml relevant/
+          zip -qr r11-tmdb-relevant-smali.zip relevant
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-tmdb-relevant-smali
+          path: r11-tmdb-relevant-smali.zip
