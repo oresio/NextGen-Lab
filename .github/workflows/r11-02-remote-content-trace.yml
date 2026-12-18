@@ -66,6 +66,15 @@ jobs:
           mkdir -p report/targeted
           cp decoded/smali*/ec/c.smali decoded/smali*/ec/a.smali decoded/smali*/ec/e.smali report/targeted/ 2>/dev/null || true
           cp decoded/res/values/strings.xml decoded/res/values/public.xml report/targeted/ 2>/dev/null || true
+
+          echo "=== URL provider Lla/M and constructors/callers ===" >> report/remote-content-trace.txt
+          {
+            for f in decoded/smali*/la/M.smali; do
+              if [ -f "$f" ]; then echo "===== $f ====="; cat "$f"; fi
+            done
+            grep -RIn -B 16 -A 24 -E 'Lla/M;-><init>|Lla/M;->b\(\)Ljava/lang/String;|Lec/d;-><init>|Lec/d;->b\(' decoded/smali* 2>/dev/null | head -n 5000 || true
+          } >> report/remote-content-trace.txt
+          cp decoded/smali*/la/M.smali report/targeted/ 2>/dev/null || true
           cat report/remote-content-trace.txt
       - uses: actions/upload-artifact@v4
         with:
