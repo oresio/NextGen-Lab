@@ -48,7 +48,7 @@ jobs:
           import re
           p = Path("decoded/smali_classes4/ge/t.smali")
           s = p.read_text()
-          pattern = re.compile(r"(?m)^    if-ne v3, v5, :cond_9\\n.*?^    :cond_9\\n", re.S)
+          pattern = re.compile(r"(?m)^    if-ne v3, v5, :cond_9\n.*?^    :cond_9\n", re.S)
           matches = list(pattern.finditer(s))
           if len(matches) != 1:
               raise SystemExit(f"Esperava exatamente um fast-path TMDB, encontrei {len(matches)}; patch cancelado.")
@@ -56,7 +56,7 @@ jobs:
           required = ("new-instance p1, LXc/r$b;", "invoke-static {p2}, Ltf/E;->m0(Ljava/util/List;)Ljava/lang/Object;", "return-object p1")
           if not all(token in block for token in required):
               raise SystemExit("O bloco localizado não corresponde ao fast-path esperado; patch cancelado.")
-          s = s[:matches[0].start()] + "    :cond_9\\n" + s[matches[0].end():]
+          s = s[:matches[0].start()] + "    :cond_9\n" + s[matches[0].end():]
           p.write_text(s)
           print("Fast-path de resultado único removido; validação existente será aplicada a todos os resultados.")
           PY
