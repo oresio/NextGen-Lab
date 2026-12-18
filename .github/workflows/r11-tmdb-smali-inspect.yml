@@ -1,0 +1,36 @@
+name: r11 TMDB smali inspection
+on:
+  push:
+    branches: [fix/tmdb-poster-fallback-r11]
+    paths: [.github/workflows/r11-tmdb-smali-inspect.yml]
+  workflow_dispatch:
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download r11 APK
+        run: |
+          curl -fL 'https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk' -o r11.apk
+          echo 'bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk' | sha256sum -c -
+      - name: Decode APK
+        run: |
+          curl -fL https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o apktool
+          curl -fL https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
+          chmod +x apktool
+          sudo mv apktool /usr/local/bin/apktool
+          sudo mv apktool.jar /usr/local/bin/apktool.jar
+          apktool d -f r11.apk -o decoded
+      - name: Extract TMDB class and build metadata
+        run: |
+          find decoded -type f -name '*.smali' -print0 | xargs -0 grep -l 'TmdbMovieDetails;->getPosterPath' > posterpath_classes.txt || true
+          find decoded -type f -name '*.smali' -print0 | xargs -0 grep -l 'getPosters' > posters_classes.txt || true
+          cat posterpath_classes.txt
+          cat posters_classes.txt
+          while read f; do [ -z "$f" ] || { echo "===== $f"; grep -n -B100 -A140 'getPosters\|getPosterPath' "$f"; }; done < <(cat posters_classes.txt posterpath_classes.txt | sort -u) > tmdb_smali_context.txt
+          cp decoded/apktool.yml apktool.yml
+          zip -qr r11-tmdb-smali-inspection.zip tmdb_smali_context.txt posterpath_classes.txt posters_classes.txt apktool.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-tmdb-smali-inspection
+          path: r11-tmdb-smali-inspection.zip
