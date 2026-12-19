@@ -22,16 +22,22 @@ jobs:
           set -euo pipefail
           curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o r11.apk
           echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk" | sha256sum -c -
-      - name: Decode and collect detail/button call sites
+      - name: Decode, apply detail trailer patch, and audit button
         run: |
           set -euo pipefail
           curl -fL --retry 5 --retry-all-errors https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
           java -jar apktool.jar d -f r11.apk -o decoded
           mkdir -p report/classes
-          find decoded -path '*/Kb/k.smali' -o -path '*/app/nextv/trailer/*.smali' | while read -r f; do
+          find decoded \( -path '*/Kb/k.smali' -o -path '*/Ca/r.smali' -o -path '*/app/nextv/trailer/*.smali' \) | while read -r f; do
             cp --parents "$f" report/classes/
           done
           grep -RniE 'vnd\\.youtube|android\\.intent\\.action\\.VIEW|ACTION_VIEW|startActivity|Intent;-><init>' decoded/smali* --include='*.smali' > report/intent-hits.txt || true
+          python3 tools/nextv350-patches/patch_detail_trailer.py decoded
+          cp --parents $(find decoded -path '*/Kb/k.smali' -o -path '*/Ca/r.smali') report/classes/
+          grep -RniE 'startDetailsTrailer|vnd\\.youtube|android\\.intent\\.action\\.VIEW|startActivity' decoded/smali*/Ca/r.smali > report/patched-button-audit.txt || true
+          grep -q 'TrailerCompose;->startDetailsTrailer()V' decoded/smali*/Ca/r.smali
+          ! grep -q 'startActivity' decoded/smali*/Ca/r.smali
+          echo "PASS: Ca.r.a now routes to inline details player; no external activity launch remains." >> report/patched-button-audit.txt
           grep -RliE 'vnd\\.youtube|android\\.intent\\.action\\.VIEW' decoded/smali* --include='*.smali' | while read -r f; do
             cp --parents "$f" report/classes/
           done
