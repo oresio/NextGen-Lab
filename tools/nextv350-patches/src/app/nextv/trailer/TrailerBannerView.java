@@ -130,6 +130,7 @@ public final class TrailerBannerView extends FrameLayout {
         surface.setSurfaceTextureListener(surfaceCallback);
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         TrailerCompose.registerView(this);
+        if (manualStart) TrailerCompose.registerDetailsView(this);
         TrailerDiagnostics.log(context, "Inline ExoPlayer TextureView created in original hero slot; ownsBackdrop="
                 + (backdropImage != null));
         setBackdrop(imageUrl);
@@ -363,6 +364,7 @@ public final class TrailerBannerView extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        if (manualStart) TrailerCompose.unregisterDetailsView(this);
         main.removeCallbacks(autoplay);
         started = false; viewport.setVisibility(View.INVISIBLE);
         if (task != null) task.cancel(true);
