@@ -689,3 +689,15 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 - Teste local do script: sintaxe Python validada e fixture Smali com duas chamadas Coil passou; confirmou que as duas chamadas originais permanecem e que a ponte é inserida entre elas.
 - Commits na branch fix/tmdb-poster-fallback-r11: bridge 24efa5013f23ddd4c7f029a4845cebf504defcb8; patch Smali 68e3d9125494e5ff6cedefb58f53f00a072b305c.
 - Estado: alterações de código/patch preparadas na branch; ainda não reconstruídas numa APK nem testadas no Fire TV. Não incrementar release nem publicar APK até confirmar que o build integra o runtime app.nextv.trailer na r11, mantém a assinatura oficial e passa a validação de reprodução.
+
+
+### Correção da estratégia de composição dos detalhes — 2026-12-19
+
+- A primeira tentativa de adicionar a AndroidView como irmã da imagem foi descartada antes de qualquer build. O histórico técnico já demonstrava que Kb/k usa uma coluna vertical e que uma irmã após a primeira Coil não garante sobreposição.
+- A implementação final substitui apenas o primeiro nó Coil (backdrop) por uma única TrailerBannerView que contém ImageView de fundo + SurfaceView de vídeo. A segunda chamada Coil, correspondente ao cartaz, permanece intacta. Assim, imagem e vídeo partilham o mesmo nó/bounds; o cartaz e o restante conteúdo não são redesenhados.
+- TrailerBannerView recebeu um modo opcional renderBackdrop=true, mantendo o comportamento atual do banner inalterado. Nesse modo, descarrega o URL original para um ImageView CENTER_CROP por worker separado e mantém a superfície Media3 por cima, revelada apenas após a primeira frame.
+- TrailerCompose.backdrop usa state.P() e model.Q().getValue(), confirmados pelo probe histórico, e cria o modo details com a mesma pipeline Media3 1.6.1 e NexTv_trailer_extractor. A versão normal do banner continua a usar o construtor anterior, sem duplicar o backdrop.
+- patch_detail_trailer.py volta a substituir o primeiro Coil, em vez de inserir uma irmã; preserva exatamente a segunda chamada Coil do cartaz. O script foi validado com py_compile e fixture Smali de duas chamadas Coil.
+- A tentativa anterior de irmã, commits d11745a8 e 68e3d912, foi supersedida por esta abordagem e não deve ser usada para build.
+- Foi criado no main um workflow de auditoria específico para a APK r11, que será acionado pelas alterações desta branch. Vai recolher o call-site vnd.youtube/ACTION_VIEW, Kb/k.smali e a presença das classes Media3 antes de preparar o build. A auditoria é necessária porque o botão ainda pode conservar o encaminhamento externo; não declarar o erro resolvido até esse call-site ser identificado e substituído.
+- Estado atual: patch do backdrop e bridge preparados; ainda sem APK. Não alterar versão, não publicar release e não entregar build até remover o ACTION_VIEW externo, compilar o runtime na APK r11 e verificar a assinatura oficial.
