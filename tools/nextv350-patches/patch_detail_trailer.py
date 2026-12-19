@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replace only the details backdrop node with a single image+video AndroidView."""
+"""Replace the details backdrop with one image+video AndroidView; keep the foreground poster."""
 from pathlib import Path
 import sys
 
