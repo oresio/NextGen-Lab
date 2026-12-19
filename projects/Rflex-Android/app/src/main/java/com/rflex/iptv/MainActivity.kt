@@ -481,9 +481,9 @@ private fun SettingsScreen() {
         else -> listOf("Perfil activo", "Estado da subscrição", "Dispositivos ligados", "Gerir perfis", "Terminar sessão")
     }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionTitle("Definições")
-            sections.forEach { item ->
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { SectionTitle("Definições") }
+            items(sections) { item ->
                 Surface(onClick = {
                     selected = item
                     notice = if (item == "Adicionar lista IPTV") "Use a opção Adicionar lista no ecrã inicial para configurar o acesso." else ""
