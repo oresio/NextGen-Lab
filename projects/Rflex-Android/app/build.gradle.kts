@@ -4,6 +4,11 @@ plugins {
  id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
+ compileOptions {
+  sourceCompatibility = JavaVersion.VERSION_17
+  targetCompatibility = JavaVersion.VERSION_17
+ }
+
  namespace = "com.rflex.iptv"
  compileSdk = 36
  defaultConfig {
@@ -28,6 +33,9 @@ android {
    signingConfig = signingConfigs.getByName("release")
    isMinifyEnabled = false
   }
+ }
+ kotlinOptions {
+  jvmTarget = "17"
  }
  buildFeatures { compose = true; buildConfig = true }
 }
