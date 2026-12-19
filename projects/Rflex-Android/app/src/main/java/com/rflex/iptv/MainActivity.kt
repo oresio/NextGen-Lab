@@ -558,6 +558,7 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
     val serverFocus = remember { FocusRequester() }
     val userFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { nameFocus.requestFocus() }
     val epgUrl = remember(server, username, password) {
         val base = server.trim().trimEnd('/')
         if (base.isBlank() || username.isBlank() || password.isBlank()) ""
@@ -619,7 +620,7 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
     }
 }
 @Composable
-private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, focus: FocusRequester, next: FocusRequester?) {
+private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, focus: FocusRequester = FocusRequester(), next: FocusRequester? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Muted, fontSize = 14.sp)
         BasicTextField(
