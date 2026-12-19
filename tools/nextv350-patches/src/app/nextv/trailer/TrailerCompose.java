@@ -18,6 +18,13 @@ public final class TrailerCompose {
         ACTIVE_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(view);
     }
 
+    /** Called by the existing details Trailer button; never starts the Home hero. */
+    public static void startDetailsTrailer() {
+        TrailerBannerView view = activeView();
+        if (view != null) view.startTrailer();
+        else TrailerDiagnostics.log(null, "Trailer button pressed but no active details trailer view exists");
+    }
+
     private static TrailerBannerView activeView() {
         java.lang.ref.WeakReference<TrailerBannerView> reference = ACTIVE_VIEW;
         return reference == null ? null : reference.get();
