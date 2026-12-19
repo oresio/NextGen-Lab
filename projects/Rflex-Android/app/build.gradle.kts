@@ -13,6 +13,7 @@ android {
   versionCode = 100
   versionName = "0.01.00"
   buildConfigField("String", "TMDB_API_KEY", "\""+ (System.getenv("TMDB_API_KEY") ?: "") + "\"")
+  buildConfigField("String", "OMDB_API_KEY", "\""+ (System.getenv("OMDB_API_KEY") ?: "") + "\"")
  }
  signingConfigs {
   create("release") {
