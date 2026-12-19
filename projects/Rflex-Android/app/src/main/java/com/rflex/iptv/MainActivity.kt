@@ -527,26 +527,106 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
 
 @Composable
 private fun TvScreen() {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF)).background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xD9081B2B))), RoundedCornerShape(18.dp)).border(1.dp, Color(0x6679DDF5), RoundedCornerShape(18.dp)).padding(16.dp)) {
-            SectionTitle("Categorias")
-            listOf("Todos", "Desporto", "Notícias", "Entretenimento", "Cinema").forEach { Text(it, color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(vertical = 12.dp).focusable()) }
+    val context = LocalContext.current
+    var channels by remember { mutableStateOf<List<com.rflex.iptv.data.LiveChannel>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
+
+    LaunchedEffect(Unit) {
+        try {
+            val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            val account = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "",
+                prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "",
+                prefs.getString("list_name", "Lista") ?: "Lista"
+            )
+            if (account.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
+            else {
+                channels = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getLiveChannels(account) }
+                selected = channels.firstOrNull()
+                if (channels.isEmpty()) error = "A lista não devolveu canais de televisão."
+            }
+        } catch (e: Exception) {
+            error = e.message ?: "Não foi possível carregar os canais."
         }
-        Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        loading = false
+    }
+
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x5500D4FF))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
+            .padding(16.dp)) {
             SectionTitle("Canais")
-            listOf("SPORT TV 1 HD", "RTP 1 HD", "SIC HD", "TVI HD", "ELEVEN 1 HD", "CNN PORTUGAL").forEachIndexed { i, name ->
-                Surface(onClick = {}, color = Panel2, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0x775B8294))) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${i + 1}", color = Muted, modifier = Modifier.width(28.dp))
-                        TvChannelLogo(name)
-                        Spacer(Modifier.width(10.dp))
-                        Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            when {
+                loading -> Text("A carregar canais Xtream…", color = Muted)
+                error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8), fontSize = 15.sp)
+                else -> {
+                    Text("${channels.size} canais disponíveis", color = Muted, fontSize = 13.sp)
+                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(channels) { channel ->
+                            val active = selected?.streamId == channel.streamId
+                            Surface(onClick = { selected = channel },
+                                color = if (active) Blue.copy(alpha = 0.58f) else Panel2.copy(alpha = 0.68f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Cyan else Color(0x5579C8E5))) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    TvChannelLogo(channel.name, channel.streamIcon)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(channel.name, color = Color.White, fontSize = 15.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
-        Box(Modifier.weight(1.2f).fillMaxHeight().background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Cyan, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-            Text("PRÉ-VISUALIZAÇÃO TV / EPG", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1.25f).fillMaxHeight().shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x5500D4FF))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
+            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionTitle("Informação do canal")
+            if (selected == null) {
+                Text("Selecciona um canal da lista.", color = Muted)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TvChannelLogo(selected!!.name, selected!!.streamIcon, large = true)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(selected!!.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text("TV em directo", color = Cyan, fontSize = 14.sp)
+                    }
+                }
+                Text("O logótipo é obtido directamente do campo stream_icon fornecido pelo servidor Xtream.",
+                    color = Muted, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvChannelLogo(name: String, logoUrl: String, large: Boolean = false) {
+    val size = if (large) 92.dp else 54.dp
+    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp))
+        .background(Color(0xAA0A1B28))
+        .border(1.dp, Color(0x6679DDF5), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center) {
+        if (logoUrl.isNotBlank()) {
+            AsyncImage(model = logoUrl, contentDescription = "Logótipo $name",
+                modifier = Modifier.fillMaxSize().padding(5.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        } else {
+            Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
+                color = Cyan, fontSize = if (large) 27.sp else 17.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
