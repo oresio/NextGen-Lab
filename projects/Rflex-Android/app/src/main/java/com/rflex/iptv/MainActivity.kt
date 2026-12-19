@@ -64,7 +64,7 @@ private fun RflexLaunch() {
         }
     }
     if (showSplash) {
-        RflexSplash(hasList = hasList, onAddList = { openAddList = true })
+        RflexSplash(hasList = hasList, onAddList = { openAddList = true; showSplash = false })
     } else {
         RflexApp(initialPage = if (openAddList) "Adicionar lista" else "Início")
     }
