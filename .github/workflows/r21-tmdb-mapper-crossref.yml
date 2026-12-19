@@ -1,0 +1,38 @@
+name: r21 TMDB mapper cross-reference audit
+on:
+  push:
+    branches: [fix/tmdb-poster-fallback-r11]
+    paths: [.github/workflows/r21-tmdb-mapper-crossref.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download and verify unchanged r11
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o r11.apk
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk" | sha256sum -c -
+      - name: Decode and collect mapper cross-references
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o apktool
+          curl -fL --retry 5 --retry-all-errors https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
+          chmod +x apktool
+          sudo mv apktool /usr/local/bin/apktool
+          sudo mv apktool.jar /usr/local/bin/apktool.jar
+          apktool d -f r11.apk -o decoded
+          mkdir -p report/classes
+          grep -RIlE 'LRd/f\$b;|Lke/g;|LXc/r\$b;|Lmd/h\$b;|Known\\(value=|TmdbId' decoded/smali_classes* --include='*.smali' > report/mapper-files.txt || true
+          grep -RniE 'LRd/f\$b;|Lke/g;|LXc/r\$b;|Lmd/h\$b;|Known\\(value=|TmdbId|tmdb_id' decoded/smali_classes* --include='*.smali' > report/mapper-hits.txt || true
+          while IFS= read -r f; do [ -f "$f" ] && cp --parents "$f" report/classes/; done < report/mapper-files.txt
+          grep -RniE 'mv-tmdb_id|INSERT OR IGNORE INTO `movie`|UPDATE OR ABORT `movie`' decoded/smali_classes* --include='*.smali' > report/database-hits.txt || true
+          zip -qr r21-tmdb-mapper-crossref.zip report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r21_tmdb_mapper_crossref
+          path: r21-tmdb-mapper-crossref.zip
+          retention-days: 14
