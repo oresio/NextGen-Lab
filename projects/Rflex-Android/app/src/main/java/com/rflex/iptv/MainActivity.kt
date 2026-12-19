@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun RflexApp() {
     var page by remember { mutableStateOf("Início") }
+    var selectedContent by remember { mutableStateOf(featuredContent("Dune: Parte Dois")) }
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071521), Color(0xFF09283A), Night)))) {
             Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
@@ -51,12 +52,12 @@ private fun RflexApp() {
                 Spacer(Modifier.height(18.dp))
                 when (page) {
                     "TV" -> TvScreen()
-                    "Filmes" -> CatalogScreen("Filmes Populares", listOf("The Batman", "Oppenheimer", "Dune: Parte Dois", "Blade Runner 2049", "Interstellar", "Matrix"))
-                    "Séries" -> CatalogScreen("Séries em Alta", listOf("The Last of Us", "House of the Dragon", "Shogun", "Stranger Things", "The Boys", "Fallout"))
+                    "Filmes" -> CatalogScreen("Filmes Populares", listOf("The Batman", "Oppenheimer", "Dune: Parte Dois", "Blade Runner 2049", "Interstellar", "Matrix"), selectedContent.title) { selectedContent = featuredContent(it) }
+                    "Séries" -> CatalogScreen("Séries em Alta", listOf("The Last of Us", "House of the Dragon", "Shogun", "Stranger Things", "The Boys", "Fallout"), selectedContent.title) { selectedContent = featuredContent(it) }
                     "Pesquisar" -> SearchScreen()
                     "Perfil" -> SettingsScreen()
                     "Adicionar lista" -> AddListScreen()
-                    else -> HomeScreen()
+                    else -> HomeScreen(selectedContent) { selectedContent = it }
                 }
             }
         }
@@ -106,45 +107,57 @@ private fun SectionTitle(text: String) {
     }
 }
 
+private data class FeaturedContent(
+    val title: String, val logo: String, val year: String, val details: String,
+    val rating: String, val synopsis: String, val background: List<Color>
+)
+
+private fun featuredContent(title: String): FeaturedContent {
+    val items = mapOf(
+        "Dune: Parte Dois" to FeaturedContent("Dune: Parte Dois", "D U N E", "2024", "Ação   Ficção Científica   4K   Dolby Atmos", "TMDB  8.7     IMDb  8.6", "Paul Atreides une-se a Chani e aos Fremen numa jornada de vingança contra os conspiradores que destruíram a sua família.", listOf(Color(0xFF8A6948), Color(0xFF334B56), Color(0xFF071521))),
+        "The Batman" to FeaturedContent("The Batman", "THE BATMAN", "2022", "Crime   Drama   4K", "TMDB  7.8     IMDb  7.8", "Batman investiga a corrupção em Gotham e enfrenta um assassino que deixa pistas enigmáticas.", listOf(Color(0xFF513D3B), Color(0xFF263B4B), Color(0xFF071521))),
+        "Oppenheimer" to FeaturedContent("Oppenheimer", "OPPENHEIMER", "2023", "Drama   História   4K", "TMDB  8.1     IMDb  8.3", "A história de J. Robert Oppenheimer e do desenvolvimento da primeira bomba atómica.", listOf(Color(0xFF9A5730), Color(0xFF39404A), Color(0xFF071521))),
+        "Blade Runner 2049" to FeaturedContent("Blade Runner 2049", "BLADE RUNNER 2049", "2017", "Ficção Científica   4K", "TMDB  7.6     IMDb  8.0", "Um blade runner descobre um segredo que o leva a procurar Rick Deckard.", listOf(Color(0xFF8C452F), Color(0xFF344A5C), Color(0xFF071521))),
+        "Interstellar" to FeaturedContent("Interstellar", "INTERSTELLAR", "2014", "Ficção Científica   4K", "TMDB  8.5     IMDb  8.7", "Uma equipa de exploradores viaja para além desta galáxia em busca de um futuro para a humanidade.", listOf(Color(0xFF6D777D), Color(0xFF293C4A), Color(0xFF071521))),
+        "Matrix" to FeaturedContent("Matrix", "MATRIX", "1999", "Ação   Ficção Científica", "TMDB  8.2     IMDb  8.7", "Um programador descobre que a realidade que conhece é uma simulação.", listOf(Color(0xFF31574C), Color(0xFF1D3440), Color(0xFF071521))),
+        "The Last of Us" to FeaturedContent("The Last of Us", "THE LAST OF US", "2024", "Drama   Ficção Científica   FHD   5.1", "TMDB  8.8     IMDb  8.9", "Vinte anos após a destruição da civilização moderna, Joel é contratado para contrabandear Ellie numa jornada pelos Estados Unidos abandonados.", listOf(Color(0xFF65705C), Color(0xFF344B4D), Color(0xFF071521))),
+        "House of the Dragon" to FeaturedContent("House of the Dragon", "HOUSE OF THE DRAGON", "2022", "Drama   Fantasia   4K", "TMDB  8.4     IMDb  8.3", "A história da Casa Targaryen e da guerra civil que ficou conhecida como Dança dos Dragões.", listOf(Color(0xFF76513F), Color(0xFF33404B), Color(0xFF071521))),
+        "Shogun" to FeaturedContent("Shogun", "SHOGUN", "2024", "Drama   Aventura   FHD", "TMDB  8.6     IMDb  8.7", "No Japão feudal, um marinheiro inglês e um poderoso senhor enfrentam uma disputa pelo poder.", listOf(Color(0xFF8C4B3E), Color(0xFF35464B), Color(0xFF071521))),
+        "Stranger Things" to FeaturedContent("Stranger Things", "STRANGER THINGS", "2022", "Drama   Mistério   FHD", "TMDB  8.6     IMDb  8.7", "Um grupo de amigos enfrenta forças sobrenaturais e segredos numa pequena cidade.", listOf(Color(0xFF753B43), Color(0xFF29394A), Color(0xFF071521))),
+        "The Boys" to FeaturedContent("The Boys", "THE BOYS", "2024", "Ação   Drama   FHD", "TMDB  8.5     IMDb  8.7", "Um grupo tenta expor super-heróis corruptos que abusam dos seus poderes.", listOf(Color(0xFF6C4A42), Color(0xFF283C4C), Color(0xFF071521))),
+        "Fallout" to FeaturedContent("Fallout", "FALLOUT", "2024", "Ação   Ficção Científica   4K", "TMDB  8.3     IMDb  8.4", "Num futuro pós-apocalíptico, habitantes de abrigos subterrâneos descobrem o mundo exterior.", listOf(Color(0xFF9A7A36), Color(0xFF39464A), Color(0xFF071521)))
+    )
+    return items[title] ?: items.getValue("Dune: Parte Dois").copy(title = title, logo = title.uppercase(), synopsis = "Explore $title no catálogo Rflex IPTV.")
+}
+
 @Composable
-private fun HomeScreen() {
+private fun HomeScreen(selected: FeaturedContent, onSelect: (FeaturedContent) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BannerHero()
-        PosterRow("Mais Vistos", listOf("Dune: Parte Dois", "The Batman", "Oppenheimer", "The Last of Us", "Blade Runner 2049", "Interstellar", "Matrix", "Spider-Man"))
-        PosterRow("Continuar a Ver", listOf("The Last of Us", "Dune", "Oppenheimer", "Matrix", "Interstellar"))
+        BannerHero(selected)
+        PosterRow("Mais Vistos", listOf("Dune: Parte Dois", "The Batman", "Oppenheimer", "The Last of Us", "Blade Runner 2049", "Interstellar", "Matrix", "Spider-Man"), selected.title, onSelect)
+        PosterRow("Continuar a Ver", listOf("The Last of Us", "Dune: Parte Dois", "Oppenheimer", "Matrix", "Interstellar"), selected.title, onSelect)
     }
 }
 
 @Composable
-private fun BannerHero() {
-    var trailerStarted by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+private fun BannerHero(content: FeaturedContent) {
+    var trailerStarted by remember(content.title) { mutableStateOf(false) }
+    LaunchedEffect(content.title) {
+        trailerStarted = false
         delay(5_000)
         trailerStarted = true
     }
-
-    Box(
-        Modifier.fillMaxWidth().height(330.dp).background(Color(0xFF142A38), RoundedCornerShape(18.dp))
-    ) {
-        // Layer 1: poster before timeout, then the inline trailer surface replaces it.
-        if (trailerStarted) {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF6A5036), Color(0xFF183443), Color(0xFF071521)))))
-            Text("TRAILER · superfície de vídeo", Modifier.align(Alignment.Center), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        } else {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF8A6948), Color(0xFF334B56), Color(0xFF071521)))))
-            Text("CARTAZ", Modifier.align(Alignment.Center), color = Color(0x99FFFFFF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        }
-        // Layer 2: gradients stay above the video/poster for text readability.
+    Box(Modifier.fillMaxWidth().height(330.dp).background(Color(0xFF142A38), RoundedCornerShape(18.dp))) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(content.background)))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0061521), Color(0xA0061521), Color(0x22061521)))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66061521)))))
-        // Layer 3: every banner element is drawn above the trailer surface.
         Column(Modifier.fillMaxHeight().fillMaxWidth(0.66f).padding(start = 22.dp, top = 24.dp, bottom = 20.dp), verticalArrangement = Arrangement.Center) {
-            Text("D U N E", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
-            Text("2024   Ação   Ficção Científica   4K   Dolby Atmos", color = Muted, fontSize = 14.sp)
+            Text(content.logo, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light, maxLines = 1)
+            Text("${content.year}   ${content.details}", color = Muted, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Text("TMDB  8.7     IMDb  8.6", color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(content.rating, color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("Paul Atreides une-se a Chani e aos Fremen numa jornada de vingança contra os conspiradores que destruíram a sua família.", color = Color.White, fontSize = 16.sp)
+            Text(content.synopsis, color = Color.White, fontSize = 16.sp, maxLines = 3)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ActionPill("▶  Assistir", true)
@@ -158,21 +171,24 @@ private fun BannerHero() {
 }
 
 @Composable
-private fun PosterRow(title: String, names: List<String>) {
+private fun PosterRow(title: String, names: List<String>, selectedTitle: String, onSelect: (FeaturedContent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(names) { name -> PosterTile(name) } }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(names) { name -> PosterTile(name, selectedTitle == name) { onSelect(featuredContent(name)) } }
+        }
     }
 }
 
 @Composable
-private fun PosterTile(name: String) {
+private fun PosterTile(name: String, selected: Boolean, onSelect: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Box(Modifier.width(156.dp).height(208.dp).onFocusChanged { focused = it.isFocused }
-        .background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16))), RoundedCornerShape(12.dp))
-        .border(if (focused) 3.dp else 1.dp, if (focused) Cyan else Color(0x885B7889), RoundedCornerShape(12.dp)).focusable(),
-        contentAlignment = Alignment.BottomStart) {
-        Text(name, Modifier.fillMaxWidth().background(Color(0x9906111B)).padding(8.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Surface(onClick = onSelect, modifier = Modifier.width(156.dp).height(208.dp).onFocusChanged { focused = it.isFocused },
+        shape = RoundedCornerShape(12.dp), color = Color.Transparent,
+        border = BorderStroke(if (focused || selected) 3.dp else 1.dp, if (focused || selected) Cyan else Color(0x885B7889))) {
+        Box(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16)))), contentAlignment = Alignment.BottomStart) {
+            Text(name, Modifier.fillMaxWidth().background(Color(0x9906111B)).padding(8.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -187,11 +203,17 @@ private fun ActionPill(text: String, primary: Boolean) {
 }
 
 @Composable
-private fun CatalogScreen(title: String, items: List<String>) {
+private fun CatalogScreen(title: String, items: List<String>, selectedTitle: String, onSelect: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         SectionTitle(title)
-        PosterRow("Destaques", items)
-        PosterRow("Ação e Aventura", items.reversed())
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Destaques")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(items) { name -> PosterTile(name, selectedTitle == name) { onSelect(name) } } }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionTitle("Ação e Aventura")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(items.reversed()) { name -> PosterTile(name, selectedTitle == name) { onSelect(name) } } }
+        }
     }
 }
 
