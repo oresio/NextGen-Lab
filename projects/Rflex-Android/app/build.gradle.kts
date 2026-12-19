@@ -10,8 +10,8 @@ android {
   applicationId = "com.rflex.iptv"
   minSdk = 23
   targetSdk = 35
-  versionCode = 1
-  versionName = "0.1.0"
+  versionCode = 100
+  versionName = "0.01.00"
   buildConfigField("String", "TMDB_API_KEY", "\""+ (System.getenv("TMDB_API_KEY") ?: "") + "\"")
  }
  buildFeatures { compose = true; buildConfig = true }
