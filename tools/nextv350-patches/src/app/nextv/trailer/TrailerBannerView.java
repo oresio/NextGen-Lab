@@ -353,9 +353,10 @@ public final class TrailerBannerView extends FrameLayout {
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (player != null && videoId != null) {
-            started = false; autoplayAt = System.currentTimeMillis() + 5000L;
+            started = false; autoplayAt = manualStart ? 0L : System.currentTimeMillis() + 5000L;
             player.seekTo(0L); player.setPlayWhenReady(false);
-            main.removeCallbacks(autoplay); main.postDelayed(autoplay, 5000L);
+            main.removeCallbacks(autoplay);
+            if (!manualStart) main.postDelayed(autoplay, 5000L);
         } else if (contentKey != null && videoId == null) {
             Object m = model; String f = fallbackId; contentKey = null; setContentModel(m, f);
         }
