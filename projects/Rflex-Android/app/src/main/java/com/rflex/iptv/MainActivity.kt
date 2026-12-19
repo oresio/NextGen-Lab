@@ -183,8 +183,10 @@ private fun PosterRow(title: String, names: List<String>, selectedTitle: String,
 @Composable
 private fun PosterTile(name: String, selected: Boolean, onSelect: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Surface(onClick = onSelect, modifier = Modifier.width(156.dp).height(208.dp).onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(12.dp), color = Color.Transparent,
+    Surface(onClick = onSelect, modifier = Modifier.width(156.dp).height(208.dp).onFocusChanged {
+        focused = it.isFocused
+        if (it.isFocused) onSelect()
+    }, shape = RoundedCornerShape(12.dp), color = Color.Transparent,
         border = BorderStroke(if (focused || selected) 3.dp else 1.dp, if (focused || selected) Cyan else Color(0x885B7889))) {
         Box(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16)))), contentAlignment = Alignment.BottomStart) {
             Text(name, Modifier.fillMaxWidth().background(Color(0x9906111B)).padding(8.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -204,15 +206,12 @@ private fun ActionPill(text: String, primary: Boolean) {
 
 @Composable
 private fun CatalogScreen(title: String, items: List<String>, selectedTitle: String, onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        SectionTitle(title)
+    val selected = featuredContent(selectedTitle)
+    Column(Modifier.fillMaxSize().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BannerHero(selected)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle("Destaques")
+            SectionTitle(title)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(items) { name -> PosterTile(name, selectedTitle == name) { onSelect(name) } } }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionTitle("Ação e Aventura")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(items.reversed()) { name -> PosterTile(name, selectedTitle == name) { onSelect(name) } } }
         }
     }
 }
