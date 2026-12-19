@@ -48,8 +48,8 @@ fun RflexTrailerPlayer(
         }
     }
 
-    DisposableEffect(player) {
-        onDispose { player.release() }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
     }
 
     AndroidView(
