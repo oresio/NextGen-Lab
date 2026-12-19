@@ -20,6 +20,14 @@ data class VodStream(
     val containerExtension: String
 )
 
+data class LiveChannel(
+    val streamId: Int,
+    val name: String,
+    val streamIcon: String,
+    val categoryId: String,
+    val streamType: String
+)
+
 data class XtreamLoginResult(
     val success: Boolean,
     val message: String,
@@ -48,6 +56,28 @@ object XtreamClient {
                 VodStream(id, item.optString("name", "Sem título"),
                     item.optString("stream_icon", ""), item.optString("category_id", ""),
                     item.optString("container_extension", "mp4").ifBlank { "mp4" })
+            }
+        }
+    }
+
+    fun getLiveChannels(account: XtreamAccount): List<LiveChannel> {
+        val base = account.server.trim().trimEnd('/')
+        val url = "$base/player_api.php?username=${java.net.URLEncoder.encode(account.username, "UTF-8")}&password=${java.net.URLEncoder.encode(account.password, "UTF-8")}&action=get_live_streams"
+        val request = Request.Builder().url(url).header("User-Agent", "Rflex IPTV/0.01.00").build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+            val array = org.json.JSONArray(response.body?.string().orEmpty())
+            return (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val id = item.optInt("stream_id", -1)
+                if (id < 0) return@mapNotNull null
+                LiveChannel(
+                    id,
+                    item.optString("name", "Canal sem nome"),
+                    item.optString("stream_icon", ""),
+                    item.optString("category_id", ""),
+                    item.optString("stream_type", "live")
+                )
             }
         }
     }
