@@ -27,6 +27,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +66,24 @@ private val Panel2 = Color(0xB9273D4D)
 private val Cyan = Color(0xFF19D8F5)
 private val Blue = Color(0xFF087CF0)
 private val Muted = Color(0xFFA8BBC8)
+
+@Composable
+private fun GlassPanel(modifier: Modifier = Modifier, radius: Int = 20, content: @Composable BoxScope.() -> Unit) {
+    val shape = RoundedCornerShape(radius.dp)
+    Box(
+        modifier.shadow(18.dp, shape, ambientColor = Color(0x5500D4FF), spotColor = Color(0x6600AFFF))
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0x55FFFFFF), Color(0x08FFFFFF), Color.Transparent), endY = size.height * 0.48f))
+                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x1800DFFF), Color.Transparent),
+                    start = Offset(0f, size.height * 0.15f), end = Offset(size.width, size.height * 0.85f)))
+                drawLine(Color(0x668DEBFF), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.2f)
+            }
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAFFFFFFF), Color(0x5548D8F4), Color(0x663B6F8C)))), shape),
+        content = content
+    )
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -165,8 +192,9 @@ private fun RflexApp(initialPage: String = "Início") {
 private fun Header(selected: String, onSelect: (String) -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(62.dp)
-            .background(Brush.horizontalGradient(listOf(Color(0xE8172B3A), Color(0xC90B1C2A))), RoundedCornerShape(28.dp))
-            .border(1.dp, Color(0x664A8298), RoundedCornerShape(28.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xB83C7892), Color(0xD9081B2B))), RoundedCornerShape(28.dp))
+            .shadow(14.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x5500D4FF))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5538C9E8)))), RoundedCornerShape(28.dp))
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -526,6 +554,10 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
+    val nameFocus = remember { FocusRequester() }
+    val serverFocus = remember { FocusRequester() }
+    val userFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
     val epgUrl = remember(server, username, password) {
         val base = server.trim().trimEnd('/')
         if (base.isBlank() || username.isBlank() || password.isBlank()) ""
@@ -535,14 +567,13 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
         Text("Adicionar Lista IPTV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text("Introduza os dados da sua conta Xtream Codes", color = Muted, fontSize = 16.sp)
         Spacer(Modifier.height(18.dp))
-        Column(Modifier.width(620.dp).background(Panel.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x8879C8E5), RoundedCornerShape(18.dp)).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GlassPanel(Modifier.width(620.dp).padding(1.dp)) {
+            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("XTREAM CODES", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            InputField("Nome da Lista", listName, { listName = it }, "Minha Lista Rflex")
-            InputField("URL do Servidor", server, { server = it }, "http://servidor:porta")
-            InputField("Utilizador (Username)", username, { username = it }, "Utilizador Xtream")
-            InputField("Palavra-passe (Password)", password, { password = it }, "Palavra-passe Xtream")
+            InputField("Nome da Lista", listName, { listName = it }, "Minha Lista Rflex", nameFocus, serverFocus)
+            InputField("URL do Servidor", server, { server = it }, "http://servidor:porta", serverFocus, userFocus)
+            InputField("Utilizador (Username)", username, { username = it }, "Utilizador Xtream", userFocus, passwordFocus)
+            InputField("Palavra-passe (Password)", password, { password = it }, "Palavra-passe Xtream", passwordFocus, null)
             Text("URL EPG XMLTV — gerado automaticamente", color = Muted, fontSize = 14.sp)
             Text(epgUrl.ifBlank { "Preenche servidor, utilizador e palavra-passe para gerar o URL EPG." },
                 Modifier.fillMaxWidth().background(Color(0x99203342), RoundedCornerShape(8.dp))
@@ -583,20 +614,23 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
                     Modifier.padding(horizontal = 22.dp, vertical = 12.dp), color = Color.White, fontWeight = FontWeight.Bold)
             }
             if (message.isNotBlank()) Text(message, color = if (success) Cyan else Color(0xFFFFC5A8), fontSize = 14.sp)
+            }
         }
     }
 }
 @Composable
-private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String) {
+private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, focus: FocusRequester, next: FocusRequester?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = Muted, fontSize = 14.sp)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = if (next == null) ImeAction.Done else ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { next?.requestFocus() }, onDone = { }),
             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
-            modifier = Modifier.fillMaxWidth().background(Panel2, RoundedCornerShape(8.dp))
-                .border(1.dp, Color(0x775B8294), RoundedCornerShape(8.dp)).padding(12.dp),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).background(Color(0x99243F52), RoundedCornerShape(8.dp))
+                .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x7740CBE8)))), RoundedCornerShape(8.dp)).padding(12.dp),
             decorationBox = { inner ->
                 if (value.isEmpty()) Text(hint, color = Color(0xFF91A6B4), fontSize = 16.sp)
                 inner()
