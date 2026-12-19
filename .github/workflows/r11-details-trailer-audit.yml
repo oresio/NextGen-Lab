@@ -58,7 +58,11 @@ jobs:
           mkdir -p compiled/classes compiled/dex compiled/smali
           find tools/nextv350-patches/src/app/nextv/trailer -maxdepth 1 -name '*.java' ! -name 'TrailerBridgeProbe.java' -print > compiled/sources.txt
           javac -source 8 -target 8 -classpath "$CP" -d compiled/classes @compiled/sources.txt
-          d8 --min-api 23 --lib "$ANDROID_HOME/platforms/android-35/android.jar" --classpath "$CP" --output compiled/dex compiled/classes
+          D8_CP_ARGS=()
+          for jar in media3/*.jar; do
+            D8_CP_ARGS+=(--classpath "$jar")
+          done
+          d8 --min-api 23 --lib "$ANDROID_HOME/platforms/android-35/android.jar" "${D8_CP_ARGS[@]}" --output compiled/dex compiled/classes
           curl -fL --retry 5 --retry-all-errors https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o baksmali.jar
           java -jar baksmali.jar disassemble compiled/dex/classes.dex -o compiled/smali
           test -d compiled/smali/app/nextv/trailer
