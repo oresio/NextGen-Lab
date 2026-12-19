@@ -36,6 +36,10 @@ jobs:
           cp --parents $(find decoded -path '*/Kb/k.smali' -o -path '*/Ca/r.smali') report/classes/
           grep -RniE 'startDetailsTrailer|vnd\.youtube|android\.intent\.action\.VIEW|startActivity' decoded/smali*/Ca/r.smali > report/patched-button-audit.txt || true
           grep -q 'TrailerCompose;->startDetailsTrailer()V' decoded/smali*/Ca/r.smali
+          grep -q 'ACTIVE_DETAILS_VIEW' tools/nextv350-patches/src/app/nextv/trailer/TrailerCompose.java
+          grep -q 'registerDetailsView(this)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
+          grep -q 'unregisterDetailsView(this)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
+          grep -q 'if (manualStart) TrailerCompose.registerDetailsView(this)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           ! grep -q 'startActivity' decoded/smali*/Ca/r.smali
           echo "PASS: Ca.r.a now routes to inline details player; no external activity launch remains." >> report/patched-button-audit.txt
           grep -RliE 'vnd\.youtube|android\.intent\.action\.VIEW' decoded/smali* --include='*.smali' | while read -r f; do
