@@ -79,7 +79,7 @@ public final class TrailerBannerView extends FrameLayout {
     private String fallbackId, contentKey, videoId;
     private ExoPlayer player;
     private int generation;
-    private boolean released, started;
+    private boolean released, started, manualStart, startRequested;
     private long autoplayAt;
 
     private final Runnable autoplay = new Runnable() {
@@ -99,6 +99,7 @@ public final class TrailerBannerView extends FrameLayout {
     public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId,
                              boolean renderBackdrop) {
         super(context);
+        this.manualStart = renderBackdrop;
         TrailerDiagnostics.install(context);
         setClipChildren(true);
         setClipToPadding(true);
@@ -194,7 +195,8 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.animate().cancel();
         viewport.setAlpha(0f);
         viewport.setVisibility(View.INVISIBLE);
-        autoplayAt = System.currentTimeMillis() + 5000L;
+        startRequested = false;
+        autoplayAt = manualStart ? 0L : System.currentTimeMillis() + 5000L;
         TrailerDiagnostics.log(getContext(), "Hero artwork retained; using selected VOD trailer ID; key=" + key);
         final String id = nextFallback;
         if (id == null || !id.matches("[A-Za-z0-9_-]{11}")) {
@@ -205,6 +207,19 @@ public final class TrailerBannerView extends FrameLayout {
         TrailerDiagnostics.log(getContext(), "Existing VOD trailer ID selected; extracting stream; videoId=" + id);
         createPlayer(token);
         extractAndPrepare(id, token);
+    }
+
+    /** Starts the details trailer only when the user presses the Trailer button. */
+    public void startTrailer() {
+        if (released || !manualStart || videoId == null) return;
+        startRequested = true;
+        if (player != null) {
+            started = true;
+            player.setPlayWhenReady(true);
+            TrailerDiagnostics.log(getContext(), "Details trailer started by Trailer button");
+        } else {
+            TrailerDiagnostics.log(getContext(), "Details trailer start queued until extraction/player preparation completes");
+        }
     }
 
     private void createPlayer(final int token) {
@@ -289,13 +304,13 @@ public final class TrailerBannerView extends FrameLayout {
                                 MediaSource media = makeSource(source);
                                 player.setMediaSource(media);
                                 player.prepare();
-                                player.setPlayWhenReady(false);
+                                player.setPlayWhenReady(manualStart && startRequested);
                                 TrailerDiagnostics.log(getContext(), "Source prepared id=" + id
                                         + " height=" + source.height + " hls=" + source.hls
                                         + " separateAudio=" + source.hasSeparateAudio()
                                         + " videoMime=" + source.videoMimeType
                                         + " audioMime=" + source.audioMimeType);
-                                main.postDelayed(autoplay, Math.max(0L, autoplayAt - System.currentTimeMillis()));
+                                if (!manualStart) main.postDelayed(autoplay, Math.max(0L, autoplayAt - System.currentTimeMillis()));
                             } catch (Throwable error) {
                                 TrailerDiagnostics.error(getContext(), "ExoPlayer source preparation failed", error);
                             }
