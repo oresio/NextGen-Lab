@@ -1,0 +1,58 @@
+name: r17 TMDB cache and refresh audit
+on:
+  push:
+    branches: [fix/tmdb-poster-fallback-r11]
+    paths: [.github/workflows/r17-tmdb-cache-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download and verify r11 base APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+      - name: Decompile and trace TMDB cache lifecycle
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o "$RUNNER_TEMP/jadx.zip"
+          unzip -q "$RUNNER_TEMP/jadx.zip" -d "$RUNNER_TEMP/jadx"
+          chmod +x "$RUNNER_TEMP/jadx/bin/jadx"
+          "$RUNNER_TEMP/jadx/bin/jadx" --show-bad-code --deobf --threads-count 2 -d "$RUNNER_TEMP/java" "$RUNNER_TEMP/r11.apk" || true
+          mkdir -p reports
+          grep -RniE 'fetchInfo|badMetaData|TmdbId\\.Known|INSERT OR IGNORE|tmdbId|tmdb_id|movieId|update.*movie|movie.*update' "$RUNNER_TEMP/java" --include='*.java' > reports/tmdb-cache-hits.txt || true
+          grep -RniE 'fetchInfo|badMetaData|TmdbId\\.Known|INSERT OR IGNORE|tmdbId|tmdb_id' "$RUNNER_TEMP/java" --include='*.java' -l | sort -u > reports/tmdb-cache-files.txt || true
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path(__import__('os').environ['RUNNER_TEMP'])/'java'
+          terms=re.compile(r'fetchInfo|badMetaData|TmdbId\\.Known|INSERT OR IGNORE|tmdbId|tmdb_id|update.*movie|movie.*update',re.I)
+          out=[]
+          for p in sorted(root.rglob('*.java')):
+              try: lines=p.read_text(errors='ignore').splitlines()
+              except Exception: continue
+              hits=[i for i,x in enumerate(lines) if terms.search(x)]
+              if not hits: continue
+              out.append(f'\\n===== {p.relative_to(root)} =====')
+              seen=set()
+              for i in hits:
+                  for n in range(max(0,i-12),min(len(lines),i+19)):
+                      if n not in seen:
+                          out.append(f'{n+1}: {lines[n]}'); seen.add(n)
+          Path('reports/tmdb-cache-context.txt').write_text('\\n'.join(out))
+          print(f'Inspected {len(list(root.rglob("*.java")))} Java files; context lines: {len(out)}')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r17_tmdb_cache_audit
+          path: reports/**
+          retention-days: 14
