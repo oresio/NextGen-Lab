@@ -33,10 +33,10 @@ jobs:
         working-directory: projects/Rflex-Android
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          RFLEx_KEYSTORE_FILE: ${{ runner.temp }}/rflex-release.jks
-          RFLEx_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          RFLEx_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          RFLEx_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RFLEX_KEYSTORE_FILE: ${{ runner.temp }}/rflex-release.jks
+          RFLEX_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RFLEX_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RFLEX_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
       - name: Rename signed APK
         run: |
