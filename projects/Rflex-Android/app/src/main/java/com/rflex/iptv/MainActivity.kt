@@ -53,44 +53,76 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun RflexLaunch() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var hasList by remember { mutableStateOf(context.getSharedPreferences("rflex", 0).getBoolean("has_list", false)) }
     var showSplash by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(2600)
-        showSplash = false
+    var openAddList by remember { mutableStateOf(false) }
+    LaunchedEffect(hasList) {
+        if (hasList) {
+            delay(3000)
+            showSplash = false
+        }
     }
-    if (showSplash) RflexSplash() else RflexApp()
+    if (showSplash) {
+        RflexSplash(hasList = hasList, onAddList = { openAddList = true })
+    } else {
+        RflexApp(initialPage = if (openAddList) "Adicionar lista" else "Início")
+    }
 }
 
 @Composable
-private fun RflexSplash() {
+private fun RflexSplash(hasList: Boolean, onAddList: () -> Unit) {
     val transition = rememberInfiniteTransition(label = "rflex-splash")
     val glow by transition.animateFloat(
-        initialValue = 0.35f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0.38f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "logo-glow"
     )
-    val progress by animateFloatAsState(targetValue = 0.82f, animationSpec = tween(2400, easing = FastOutSlowInEasing), label = "splash-progress")
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF102E49), Color(0xFF061323), Color(0xFF020812))))) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.Transparent, Color(0x2200BFFF), Color.Transparent))))
+    val sweep by transition.animateFloat(
+        initialValue = -500f, targetValue = 1500f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing)),
+        label = "glass-sweep"
+    )
+    val progress by animateFloatAsState(
+        targetValue = 1f, animationSpec = tween(2800, easing = FastOutSlowInEasing),
+        label = "splash-progress"
+    )
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF15364F), Color(0xFF061323), Color(0xFF020812))))) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(
+            listOf(Color.Transparent, Color(0x2257DFFF), Color.Transparent),
+            start = androidx.compose.ui.geometry.Offset(sweep, 0f),
+            end = androidx.compose.ui.geometry.Offset(sweep + 520f, 900f)
+        )))
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("R", color = Color(0xFF00D8FF).copy(alpha = glow), fontSize = 142.sp, fontWeight = FontWeight.Black)
-                Text("▷", color = Color(0xFF07182A), fontSize = 49.sp, fontWeight = FontWeight.Black)
+            // Temporary text mark remains until the supplied binary logo is committed as an Android resource.
+            Text("Rflex", color = Color.White.copy(alpha = glow), fontSize = 66.sp, fontWeight = FontWeight.Bold)
+            if (hasList) {
+                Spacer(Modifier.height(38.dp))
+                Box(Modifier.width(420.dp).height(10.dp)
+                    .background(Color(0x554D7186), RoundedCornerShape(20.dp))
+                    .border(1.dp, Color(0xAA70D8F4), RoundedCornerShape(20.dp)).padding(2.dp),
+                    contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF087CF0), Color(0xFF00E5FF))), RoundedCornerShape(20.dp)))
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("A carregar a sua lista…", color = Color(0xFFB8D5E7), fontSize = 18.sp)
+            } else {
+                Spacer(Modifier.height(24.dp))
+                Text("Adicione uma lista IPTV para começar", color = Color(0xFFB8D5E7), fontSize = 18.sp)
+                Spacer(Modifier.height(20.dp))
+                Surface(onClick = onAddList, shape = RoundedCornerShape(28.dp),
+                    color = Color(0x5535C9ED), border = BorderStroke(1.5.dp, Cyan)) {
+                    Text("+", Modifier.padding(horizontal = 34.dp, vertical = 8.dp),
+                        color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
+                }
             }
-            Text("Rflex", color = Color.White, fontSize = 62.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(46.dp))
-            Box(Modifier.width(420.dp).height(12.dp).border(2.dp, Color(0xFF416B89), RoundedCornerShape(20.dp)).padding(2.dp), contentAlignment = Alignment.CenterStart) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Brush.horizontalGradient(listOf(Color(0xFF087CF0), Color(0xFF00E5FF))), RoundedCornerShape(20.dp)))
-            }
-            Spacer(Modifier.height(18.dp))
-            Text("A iniciar Rflex IPTV…", color = Color(0xFFB8D5E7), fontSize = 18.sp)
         }
     }
 }
-
 @Composable
-private fun RflexApp() {
-    var page by remember { mutableStateOf("Início") }
+private fun RflexApp(initialPage: String = "Início") {
+    var page by remember { mutableStateOf(initialPage) }
     var selectedContent by remember { mutableStateOf(featuredContent("Dune: Parte Dois")) }
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071521), Color(0xFF09283A), Night)))) {
@@ -309,18 +341,53 @@ private fun SearchScreen() {
 
 @Composable
 private fun SettingsScreen() {
+    var selected by remember { mutableStateOf("Conta e Subscrição") }
+    var notice by remember { mutableStateOf("") }
+    val sections = listOf("Conta e Subscrição", "Reprodução e Vídeo", "Áudio e Legendas",
+        "Controlo Parental", "Rede e Armazenamento", "Acerca da App", "Adicionar lista IPTV")
+    val details = when (selected) {
+        "Reprodução e Vídeo" -> listOf("Qualidade de reprodução", "Ajuste de imagem", "Reprodução automática")
+        "Áudio e Legendas" -> listOf("Idioma de áudio", "Idioma das legendas", "Tamanho das legendas")
+        "Controlo Parental" -> listOf("Controlo parental ainda não configurado")
+        "Rede e Armazenamento" -> listOf("DNS: Automático", "Limpar cache")
+        "Acerca da App" -> listOf("Rflex IPTV", "Versão 0.01.00")
+        else -> listOf("Perfil activo", "Estado da subscrição", "Dispositivos ligados", "Gerir perfis", "Terminar sessão")
+    }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionTitle("Definições")
-            listOf("Conta e Subscrição", "Reprodução e Vídeo", "Áudio e Legendas", "Controlo Parental", "Rede e Armazenamento", "Acerca da App", "Adicionar lista IPTV").forEach { ActionPill(it, false) }
+            sections.forEach { item ->
+                Surface(onClick = {
+                    selected = item
+                    notice = if (item == "Adicionar lista IPTV") "Use a opção Adicionar lista no ecrã inicial para configurar o acesso." else ""
+                }, color = if (selected == item) Blue.copy(alpha = 0.78f) else Panel2.copy(alpha = 0.68f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, if (selected == item) Cyan else Color(0x6679C8E5))) {
+                    Text(item, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
-        Column(Modifier.weight(0.9f).background(Panel, RoundedCornerShape(18.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Conta e Subscrição", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            listOf("Perfil Ativo", "Estado da Subscrição", "Dispositivos Ligados", "Gerir Perfis", "Limpar Cache", "Terminar Sessão").forEach { Text(it, Modifier.fillMaxWidth().background(Panel2, RoundedCornerShape(10.dp)).padding(14.dp), color = Color.White, fontSize = 17.sp) }
+        Column(Modifier.weight(0.9f).fillMaxHeight().background(Panel.copy(alpha = 0.76f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x5579C8E5), RoundedCornerShape(18.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(selected, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            details.forEach { item ->
+                Surface(onClick = {
+                    notice = when (item) {
+                        "Limpar cache" -> "A limpeza de cache será disponibilizada após ligar o armazenamento da aplicação."
+                        "Terminar sessão" -> "Não existe sessão de conta Rflex activa."
+                        else -> "Esta opção ainda não está ligada a uma configuração persistente."
+                    }
+                }, color = Panel2.copy(alpha = 0.72f), shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0x5579C8E5))) {
+                    Text(item, Modifier.fillMaxWidth().padding(14.dp), color = Color.White, fontSize = 17.sp)
+                }
+            }
+            if (notice.isNotBlank()) Text(notice, color = Cyan, fontSize = 14.sp)
         }
     }
 }
-
 @Composable
 private fun AddListScreen() {
     var listName by remember { mutableStateOf("Minha Lista Rflex") }
