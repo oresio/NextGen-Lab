@@ -352,13 +352,15 @@ private fun CatalogScreen(title: String, items: List<String>, selectedTitle: Str
 @Composable
 private fun VodScreen() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var streams by remember { mutableStateOf<List<com.rflex.iptv.data.VodStream>>(emptyList()) }
+    var artwork by remember { mutableStateOf<Map<Int, com.rflex.iptv.data.TmdbMovie>>(emptyMap()) }
     var selected by remember { mutableStateOf<com.rflex.iptv.data.VodStream?>(null) }
     var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var artworkLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
+
     LaunchedEffect(Unit) {
         try {
             val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
@@ -369,52 +371,117 @@ private fun VodScreen() {
                 prefs.getString("server", "") ?: "", prefs.getString("username", "") ?: "",
                 prefs.getString("password", "") ?: "", prefs.getString("list_name", "Lista") ?: "Lista")
             account = saved
-            if (saved.server.isBlank()) error = "Adiciona primeiro uma lista Xtream nas definições."
+            if (saved.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
             else {
                 streams = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getVodStreams(saved) }
                 if (streams.isEmpty()) error = "A lista não devolveu filmes VOD."
+                else selected = streams.first()
             }
         } catch (e: Exception) { error = e.message ?: "Falha ao carregar VOD." }
         loading = false
     }
+
+    LaunchedEffect(streams) {
+        if (streams.isNotEmpty()) {
+            artworkLoading = true
+            val resolved = withContext(Dispatchers.IO) {
+                streams.take(100).mapNotNull { stream ->
+                    com.rflex.iptv.data.TmdbClient.findMovie(stream.name)?.let { stream.streamId to it }
+                }.toMap()
+            }
+            artwork = resolved
+            artworkLoading = false
+        }
+    }
+
     val filtered = remember(streams, query) { streams.filter { it.name.contains(query, true) } }
+    val current = selected?.let { artwork[it.streamId] }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF))
-            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))), RoundedCornerShape(18.dp))
-            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(18.dp)).padding(14.dp)) {
-            SectionTitle("Filmes VOD")
+        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x5500D4FF))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
+            .drawBehind {
+                drawRect(Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color.Transparent), endY = size.height * 0.4f))
+                drawLine(Color(0x778DEBFF), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.2f)
+            }
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
+            .padding(14.dp)) {
+            SectionTitle("Filmes")
             InputField("Pesquisar", query, { query = it }, "Título do filme")
             when {
                 loading -> Text("A carregar filmes da lista…", color = Muted)
                 error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8), fontSize = 15.sp)
-                else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(filtered) { movie ->
-                        Surface(onClick = { selected = movie }, color = if (selected?.streamId == movie.streamId) Blue else Panel2,
-                            shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, if (selected?.streamId == movie.streamId) Cyan else Color(0x5579C8E5))) {
-                            Column(Modifier.width(150.dp).padding(10.dp)) {
-                                Text(movie.name, color = Color.White, fontSize = 14.sp, maxLines = 3)
-                                Text("VOD", color = Cyan, fontSize = 11.sp)
+                filtered.isEmpty() -> Text("Não foram encontrados filmes.", color = Muted)
+                else -> {
+                    Text(if (artworkLoading) "A procurar capas no TMDB…" else "${filtered.size} títulos", color = Muted, fontSize = 13.sp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                        items(filtered) { movie ->
+                            val meta = artwork[movie.streamId]
+                            var focused by remember { mutableStateOf(false) }
+                            Surface(onClick = { selected = movie },
+                                modifier = Modifier.width(150.dp).height(222.dp).onFocusChanged { focused = it.isFocused },
+                                shape = RoundedCornerShape(12.dp), color = Color(0xAA172B3B),
+                                border = BorderStroke(if (focused || selected?.streamId == movie.streamId) 3.dp else 1.dp,
+                                    if (focused || selected?.streamId == movie.streamId) Cyan else Color(0x775B8294))) {
+                                Box {
+                                    if (!meta?.posterUrl.isNullOrBlank()) {
+                                        AsyncImage(model = meta?.posterUrl, contentDescription = movie.name,
+                                            modifier = Modifier.fillMaxSize())
+                                    } else if (movie.streamIcon.isNotBlank()) {
+                                        AsyncImage(model = movie.streamIcon, contentDescription = movie.name,
+                                            modifier = Modifier.fillMaxSize())
+                                    } else {
+                                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16)))))
+                                    }
+                                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE061521))))
+                                        .padding(horizontal = 8.dp, vertical = 9.dp)) {
+                                        Text(movie.name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        Column(Modifier.weight(1.35f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF))
-            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))), RoundedCornerShape(18.dp))
-            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Column(Modifier.weight(1.35f).fillMaxHeight().shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x5500D4FF))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
+            .padding(14.dp)) {
             val movie = selected
             if (movie == null || account == null) {
                 Text("Selecciona um filme para abrir o player.", color = Muted, fontSize = 17.sp)
             } else {
-                Text(movie.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF31566A), Color(0xFF071521))))) {
+                    if (!current?.backdropUrl.isNullOrBlank()) {
+                        AsyncImage(model = current?.backdropUrl, contentDescription = movie.name,
+                            modifier = Modifier.fillMaxSize())
+                    } else if (!current?.posterUrl.isNullOrBlank()) {
+                        AsyncImage(model = current?.posterUrl, contentDescription = movie.name,
+                            modifier = Modifier.fillMaxSize())
+                    }
+                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xCC061521), Color(0x22061521)))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                        Text(current?.title ?: movie.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                        val year = current?.releaseYear.orEmpty()
+                        val rating = current?.voteAverage ?: 0.0
+                        Text(listOfNotNull(year.takeIf { it.isNotBlank() }, if (rating > 0) "TMDB ★ ${"%.1f".format(rating)}" else null).joinToString("   "),
+                            color = Cyan, fontSize = 13.sp)
+                    }
+                }
+                if (!current?.overview.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(current!!.overview, color = Color(0xFFD8E5ED), fontSize = 13.sp, maxLines = 3)
+                }
                 Spacer(Modifier.height(8.dp))
                 VodPlayer(account!!, movie)
             }
         }
     }
 }
-
 @Composable
 private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rflex.iptv.data.VodStream) {
     val context = LocalContext.current
