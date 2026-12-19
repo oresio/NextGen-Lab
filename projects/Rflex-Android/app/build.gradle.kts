@@ -14,6 +14,20 @@ android {
   versionName = "0.01.00"
   buildConfigField("String", "TMDB_API_KEY", "\""+ (System.getenv("TMDB_API_KEY") ?: "") + "\"")
  }
+ signingConfigs {
+  create("release") {
+   storeFile = file(System.getenv("RFLEX_KEYSTORE_FILE") ?: error("RFLEX_KEYSTORE_FILE is missing"))
+   storePassword = System.getenv("RFLEX_KEYSTORE_PASSWORD") ?: error("RFLEX_KEYSTORE_PASSWORD is missing")
+   keyAlias = System.getenv("RFLEX_KEY_ALIAS") ?: error("RFLEX_KEY_ALIAS is missing")
+   keyPassword = System.getenv("RFLEX_KEY_PASSWORD") ?: error("RFLEX_KEY_PASSWORD is missing")
+  }
+ }
+ buildTypes {
+  getByName("release") {
+   signingConfig = signingConfigs.getByName("release")
+   isMinifyEnabled = false
+  }
+ }
  buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
