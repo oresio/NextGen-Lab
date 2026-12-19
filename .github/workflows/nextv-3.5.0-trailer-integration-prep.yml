@@ -72,7 +72,11 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Install Java for Apktool\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y openjdk-17-jdk\n      - name: Download and verify unchanged r11 APK
+      - name: Install Java for Apktool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk
+      - name: Download and verify unchanged r11 APK
         run: |
           set -euo pipefail
           curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o "$RUNNER_TEMP/r11.apk"
