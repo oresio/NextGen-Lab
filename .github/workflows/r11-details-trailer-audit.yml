@@ -31,18 +31,18 @@ jobs:
           find decoded \( -path '*/Kb/k.smali' -o -path '*/Ca/r.smali' -o -path '*/app/nextv/trailer/*.smali' \) | while read -r f; do
             cp --parents "$f" report/classes/
           done
-          grep -RniE 'vnd\\.youtube|android\\.intent\\.action\\.VIEW|ACTION_VIEW|startActivity|Intent;-><init>' decoded/smali* --include='*.smali' > report/intent-hits.txt || true
+          grep -RniE 'vnd\.youtube|android\.intent\.action\.VIEW|ACTION_VIEW|startActivity|Intent;-><init>' decoded/smali* --include='*.smali' > report/intent-hits.txt || true
           python3 tools/nextv350-patches/patch_detail_trailer.py decoded
           cp --parents $(find decoded -path '*/Kb/k.smali' -o -path '*/Ca/r.smali') report/classes/
-          grep -RniE 'startDetailsTrailer|vnd\\.youtube|android\\.intent\\.action\\.VIEW|startActivity' decoded/smali*/Ca/r.smali > report/patched-button-audit.txt || true
+          grep -RniE 'startDetailsTrailer|vnd\.youtube|android\.intent\.action\.VIEW|startActivity' decoded/smali*/Ca/r.smali > report/patched-button-audit.txt || true
           grep -q 'TrailerCompose;->startDetailsTrailer()V' decoded/smali*/Ca/r.smali
           ! grep -q 'startActivity' decoded/smali*/Ca/r.smali
           echo "PASS: Ca.r.a now routes to inline details player; no external activity launch remains." >> report/patched-button-audit.txt
-          grep -RliE 'vnd\\.youtube|android\\.intent\\.action\\.VIEW' decoded/smali* --include='*.smali' | while read -r f; do
+          grep -RliE 'vnd\.youtube|android\.intent\.action\.VIEW' decoded/smali* --include='*.smali' | while read -r f; do
             cp --parents "$f" report/classes/
           done
-          grep -RniE 'TrailerCompose|TrailerBannerView|TrailerSelectionRegistry|vnd\\.youtube' decoded/smali* --include='*.smali' > report/trailer-hits.txt || true
-          unzip -l r11.apk | grep -E 'classes[0-9]*\\.dex$' > report/dex-list.txt
+          grep -RniE 'TrailerCompose|TrailerBannerView|TrailerSelectionRegistry|vnd\.youtube' decoded/smali* --include='*.smali' > report/trailer-hits.txt || true
+          unzip -l r11.apk | grep -E 'classes[0-9]*\.dex$' > report/dex-list.txt
           {
             echo "APK SHA256:"
             sha256sum r11.apk
@@ -53,7 +53,7 @@ jobs:
             done
             echo
             echo "Detail method declarations:"
-            grep -nE '^\\.method .* (k\\(|P\\(|Q\\()' $(find decoded -path '*/Kb/k.smali' -o -path '*/md/c.smali' -o -path '*/md/d.smali') 2>/dev/null || true
+            grep -nE '^\.method .* (k\\(|P\\(|Q\\()' $(find decoded -path '*/Kb/k.smali' -o -path '*/md/c.smali' -o -path '*/md/d.smali') 2>/dev/null || true
           } > report/base-audit.txt
           zip -qr r11-details-trailer-audit.zip report
       - uses: actions/upload-artifact@v4
