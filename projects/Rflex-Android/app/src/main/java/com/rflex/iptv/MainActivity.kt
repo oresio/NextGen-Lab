@@ -72,18 +72,18 @@ class MainActivity : ComponentActivity() {
 private fun RflexLaunch() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var hasList by remember { mutableStateOf(context.getSharedPreferences("rflex", 0).getBoolean("has_list", false)) }
-    var showSplash by remember { mutableStateOf(true) }
-    var openAddList by remember { mutableStateOf(false) }
+    var showApp by remember { mutableStateOf(false) }
+    var showSplash by remember { mutableStateOf(hasList) }
     LaunchedEffect(hasList) {
-        if (hasList) {
+        if (hasList && !showApp) {
             delay(3000)
             showSplash = false
         }
     }
-    if (showSplash) {
-        RflexSplash(hasList = hasList, onAddList = { openAddList = true; showSplash = false })
-    } else {
-        RflexApp(initialPage = if (openAddList) "Adicionar lista" else "Início")
+    when {
+        !hasList -> AddListScreen(onSuccess = { hasList = true; showApp = true })
+        showSplash -> RflexSplash(hasList = true, onAddList = {})
+        else -> RflexApp(initialPage = "Início")
     }
 }
 
@@ -152,7 +152,7 @@ private fun RflexApp(initialPage: String = "Início") {
                     "Séries" -> CatalogScreen("Séries em Alta", listOf("The Last of Us", "House of the Dragon", "Shogun", "Stranger Things", "The Boys", "Fallout"), selectedContent.title) { selectedContent = featuredContent(it) }
                     "Pesquisar" -> SearchScreen()
                     "Perfil" -> SettingsScreen()
-                    "Adicionar lista" -> AddListScreen()
+                    "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
                     else -> HomeScreen(selectedContent) { selectedContent = it }
                 }
             }
@@ -187,11 +187,13 @@ private fun Header(selected: String, onSelect: (String) -> Unit) {
 @Composable
 private fun NavItem(label: String, active: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val chosen = active || focused
     Surface(onClick = onClick, modifier = Modifier.padding(horizontal = 4.dp).onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(24.dp), color = if (chosen) Blue else Color.Transparent,
-        border = if (chosen) BorderStroke(1.dp, Cyan) else null) {
-        Text(label, Modifier.padding(horizontal = 17.dp, vertical = 10.dp), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        shape = RoundedCornerShape(12.dp), color = if (focused) Blue.copy(alpha = 0.78f) else Color.Transparent,
+        border = if (focused) BorderStroke(1.dp, Cyan) else null) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, Modifier.padding(horizontal = 17.dp, vertical = 7.dp), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.width(42.dp).height(3.dp).background(if (active) Cyan else Color.Transparent, RoundedCornerShape(2.dp)))
+        }
     }
 }
 
@@ -514,7 +516,7 @@ private fun SettingsScreen() {
     }
 }
 @Composable
-private fun AddListScreen() {
+private fun AddListScreen(onSuccess: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var listName by remember { mutableStateOf("Minha Lista Rflex") }
@@ -531,7 +533,7 @@ private fun AddListScreen() {
     }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text("Adicionar Lista IPTV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Configure o acesso via Xtream Codes ou link M3U", color = Muted, fontSize = 16.sp)
+        Text("Introduza os dados da sua conta Xtream Codes", color = Muted, fontSize = 16.sp)
         Spacer(Modifier.height(18.dp))
         Column(Modifier.width(620.dp).background(Panel.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
             .border(1.dp, Color(0x8879C8E5), RoundedCornerShape(18.dp)).padding(22.dp),
@@ -567,6 +569,7 @@ private fun AddListScreen() {
                                 success = true
                                 message = "Ligação validada e lista guardada. Estado: ${result.status}."
                                 RflexToastManager.show("Lista Xtream ligada com sucesso", RflexToastType.INFO)
+                                onSuccess()
                             } catch (e: Exception) {
                                 message = "Ligação validada, mas não foi possível guardar a lista: ${e.message}"
                             }
