@@ -677,3 +677,15 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 - Correção incluída no pipeline teste 71: construir `media3-delta.jar` com as classes Media3 1.6.1 ausentes na base 50, excluindo descritores já existentes em qualquer DEX da APK, e passá-lo ao D8 junto com as classes NexTv. Verificações obrigatórias no DEX final: `DefaultRenderersFactory`, `RenderersFactory`, `ExoPlayer$Builder`, `MediaCodecVideoRenderer` e `MediaCodecAudioRenderer`.
 - Não adicionar NewPipe, Rhino ou qualquer extractor externo. Só o delta dos AARs Media3 1.6.1.
 - O teste 71 também usa o Android 11 API 30 emulator já existente no workflow de compatibilidade para arrancar a APK e confirmar que o processo continua vivo depois de 60 segundos; logcat é guardado como artifact.
+
+
+## Integração inline do trailer nos detalhes — 2026-12-19
+
+- O erro apresentado no Fire TV (No Activity found to handle Intent com vnd.youtube://) confirma que o botão de detalhes ainda tenta abrir o esquema externo do YouTube. O comportamento pretendido é reprodução inline, sem ACTION_VIEW nem dependência da app YouTube.
+- A arquitetura escolhida é a mesma do banner: preservar a chamada Coil original do backdrop e inserir TrailerCompose.backdrop(...) como AndroidView irmão, imediatamente depois da imagem e com o mesmo Modifier/tamanho. Os elementos Compose seguintes permanecem à frente da superfície de vídeo.
+- O segundo nó Coil do método de detalhes é mantido intacto; assim, o cartaz continua na composição e na sua ordem de desenho original. Não se substitui a imagem do cartaz nem se altera o layout.
+- O TrailerBridgeProbe já existente confirmou que o estado de detalhes expõe o modelo selecionado por state.P() e que o ID legado do trailer é obtido por model.Q().getValue(). O bridge TrailerCompose.backdrop foi corrigido para usar esse modelo/ID, em vez de chamar videoId(state, null), que não podia corresponder a um Identifier válido.
+- patch_detail_trailer.py foi alterado para manter ambas as chamadas Coil e inserir a AndroidView depois da primeira chamada, usando o mesmo Modifier (v7) e Composer (v16). A pesquisa do ficheiro Smali foi alargada a todos os diretórios smali*, incluindo smali_classesN.
+- Teste local do script: sintaxe Python validada e fixture Smali com duas chamadas Coil passou; confirmou que as duas chamadas originais permanecem e que a ponte é inserida entre elas.
+- Commits na branch fix/tmdb-poster-fallback-r11: bridge 24efa5013f23ddd4c7f029a4845cebf504defcb8; patch Smali 68e3d9125494e5ff6cedefb58f53f00a072b305c.
+- Estado: alterações de código/patch preparadas na branch; ainda não reconstruídas numa APK nem testadas no Fire TV. Não incrementar release nem publicar APK até confirmar que o build integra o runtime app.nextv.trailer na r11, mantém a assinatura oficial e passa a validação de reprodução.
