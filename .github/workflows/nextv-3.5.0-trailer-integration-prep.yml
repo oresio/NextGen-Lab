@@ -66,3 +66,42 @@ jobs:
           if-no-files-found: warn
           compression-level: 6
           retention-days: 14
+
+  r11-detail-intent-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify unchanged r11 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o "$RUNNER_TEMP/r11.apk"
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  $RUNNER_TEMP/r11.apk" | sha256sum -c -
+      - name: Decode r11 and collect details and external-intent call sites
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o "$RUNNER_TEMP/apktool.jar"
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$RUNNER_TEMP/r11.apk" -o "$RUNNER_TEMP/r11-decoded" >/dev/null
+          mkdir -p "$RUNNER_TEMP/report/classes"
+          find "$RUNNER_TEMP/r11-decoded" -path '*/Kb/k.smali' -o -path '*/md/c.smali' -o -path '*/md/d.smali' | while read -r f; do
+            cp --parents "$f" "$RUNNER_TEMP/report/classes/"
+          done
+          grep -RniE 'vnd\\.youtube|android\\.intent\\.action\\.VIEW|ACTION_VIEW|startActivity|Intent;-><init>' "$RUNNER_TEMP/r11-decoded"/smali* --include='*.smali' > "$RUNNER_TEMP/report/intent-hits.txt" || true
+          grep -RliE 'vnd\\.youtube|android\\.intent\\.action\\.VIEW' "$RUNNER_TEMP/r11-decoded"/smali* --include='*.smali' | while read -r f; do
+            cp --parents "$f" "$RUNNER_TEMP/report/classes/"
+          done
+          grep -RniE 'TrailerCompose|TrailerBannerView|TrailerSelectionRegistry|vnd\\.youtube' "$RUNNER_TEMP/r11-decoded"/smali* --include='*.smali' > "$RUNNER_TEMP/report/trailer-hits.txt" || true
+          unzip -l "$RUNNER_TEMP/r11.apk" | grep -E 'classes[0-9]*\\.dex$' > "$RUNNER_TEMP/report/dex-list.txt"
+          {
+            echo "APK SHA256:"; sha256sum "$RUNNER_TEMP/r11.apk"
+            echo; echo "Media3 classes:"
+            for cls in 'androidx/media3/exoplayer/ExoPlayer' 'androidx/media3/exoplayer/ExoPlayer$Builder' 'androidx/media3/exoplayer/DefaultRenderersFactory' 'androidx/media3/exoplayer/hls/HlsMediaSource'; do
+              if grep -Rql "$cls" "$RUNNER_TEMP/r11-decoded"/smali*; then echo "PRESENT $cls"; else echo "MISSING $cls"; fi
+            done
+          } > "$RUNNER_TEMP/report/base-audit.txt"
+          (cd "$RUNNER_TEMP" && zip -qr r11-details-trailer-audit.zip report)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r11-details-trailer-audit
+          path: ${{ runner.temp }}/r11-details-trailer-audit.zip
+          retention-days: 14
