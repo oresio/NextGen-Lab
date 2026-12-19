@@ -12,6 +12,14 @@ data class XtreamAccount(
     val listName: String
 )
 
+data class VodStream(
+    val streamId: Int,
+    val name: String,
+    val streamIcon: String,
+    val categoryId: String,
+    val containerExtension: String
+)
+
 data class XtreamLoginResult(
     val success: Boolean,
     val message: String,
@@ -25,6 +33,29 @@ object XtreamClient {
         .readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
+
+    fun getVodStreams(account: XtreamAccount): List<VodStream> {
+        val base = account.server.trim().trimEnd('/')
+        val url = "$base/player_api.php?username=${java.net.URLEncoder.encode(account.username, "UTF-8")}&password=${java.net.URLEncoder.encode(account.password, "UTF-8")}&action=get_vod_streams"
+        val request = Request.Builder().url(url).header("User-Agent", "Rflex IPTV/0.01.00").build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+            val array = org.json.JSONArray(response.body?.string().orEmpty())
+            return (0 until array.length()).mapNotNull { i ->
+                val item = array.optJSONObject(i) ?: return@mapNotNull null
+                val id = item.optInt("stream_id", -1)
+                if (id < 0) return@mapNotNull null
+                VodStream(id, item.optString("name", "Sem título"),
+                    item.optString("stream_icon", ""), item.optString("category_id", ""),
+                    item.optString("container_extension", "mp4").ifBlank { "mp4" })
+            }
+        }
+    }
+
+    fun buildVodUrl(account: XtreamAccount, stream: VodStream): String {
+        val base = account.server.trim().trimEnd('/')
+        return "$base/movie/${java.net.URLEncoder.encode(account.username, "UTF-8")}/${java.net.URLEncoder.encode(account.password, "UTF-8")}/${stream.streamId}.${stream.containerExtension}"
+    }
 
     fun validate(account: XtreamAccount): XtreamLoginResult {
         val base = account.server.trim().trimEnd('/')
