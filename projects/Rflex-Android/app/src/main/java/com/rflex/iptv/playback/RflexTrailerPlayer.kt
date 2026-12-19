@@ -28,7 +28,7 @@ fun RflexTrailerPlayer(
     volume: Float = 0.5f
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val player = remember(streams.video.url, streams.audio?.url) {
+    val exoPlayer = remember(streams.video.url, streams.audio?.url) {
         ExoPlayer.Builder(context).build().apply {
             this.volume = volume.coerceIn(0f, 1f)
             repeatMode = ExoPlayer.REPEAT_MODE_OFF
@@ -63,9 +63,9 @@ fun RflexTrailerPlayer(
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                player = this@RflexTrailerPlayer.player
+                player = exoPlayer
             }
         },
-        update = { it.player = player }
+        update = { it.player = exoPlayer }
     )
 }
