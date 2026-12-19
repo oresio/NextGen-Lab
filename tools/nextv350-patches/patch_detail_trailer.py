@@ -36,7 +36,7 @@ if bridge_call in method:
 # Kb.k is a vertical details composition. A sibling overlay after Coil would
 # become a separate layout item, not a true backdrop layer. Replace only the
 # first (landscape backdrop) Coil node with one AndroidView that paints the
-# same image and the trailer SurfaceView internally. Preserve the second Coil
+# same image and the trailer TextureView internally. Preserve the second Coil
 # call (the foreground poster) and all later detail UI unchanged.
 locals_line = "    .locals 27"
 if method.count(locals_line) != 1:
