@@ -1,6 +1,7 @@
 package com.rflex.iptv
 
 import android.os.Bundle
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -15,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -319,19 +321,53 @@ private fun SettingsScreen() {
 
 @Composable
 private fun AddListScreen() {
+    var listName by remember { mutableStateOf("Minha Lista Rflex") }
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var server by remember { mutableStateOf("") }
+    val epgUrl = remember(server, username, password) {
+        val base = server.trim().trimEnd('/')
+        if (base.isBlank() || username.isBlank() || password.isBlank()) ""
+        else "$base/xmltv.php?username=${Uri.encode(username)}&password=${Uri.encode(password)}"
+    }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text("Adicionar Lista IPTV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text("Configure o seu acesso via Xtream Codes ou link M3U para começar", color = Muted, fontSize = 16.sp)
+        Text("Configure o acesso via Xtream Codes ou link M3U", color = Muted, fontSize = 16.sp)
         Spacer(Modifier.height(18.dp))
-        Column(Modifier.width(520.dp).background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Color(0x885B8294), RoundedCornerShape(18.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ActionPill("Xtream Codes API          URL Lista M3U", true)
-            InputMock("Nome da Lista", "Minha Lista Rflex")
-            InputMock("Utilizador (Username)", "Introduza o utilizador...")
-            InputMock("Palavra-passe (Password)", "••••••••••••")
-            InputMock("URL do Servidor", "http://exemplo.com:8080")
+        Column(Modifier.width(620.dp).background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Color(0x885B8294), RoundedCornerShape(18.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("XTREAM CODES", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            InputField("Nome da Lista", listName, { listName = it }, "Minha Lista Rflex")
+            InputField("URL do Servidor", server, { server = it }, "http://servidor:porta")
+            InputField("Utilizador (Username)", username, { username = it }, "Utilizador Xtream")
+            InputField("Palavra-passe (Password)", password, { password = it }, "Palavra-passe Xtream")
+            Text("URL EPG XMLTV — gerado automaticamente", color = Muted, fontSize = 14.sp)
+            Text(
+                epgUrl.ifBlank { "Preenche servidor, utilizador e palavra-passe para gerar o URL EPG." },
+                Modifier.fillMaxWidth().background(Color(0x99203342), RoundedCornerShape(8.dp)).border(1.dp, Color(0x775B8294), RoundedCornerShape(8.dp)).padding(12.dp),
+                color = if (epgUrl.isBlank()) Muted else Color.White, fontSize = 13.sp
+            )
+            Text("O endereço usa o endpoint XMLTV padrão do Xtream Codes.", color = Muted, fontSize = 12.sp)
             ActionPill("✓  Entrar e Carregar Conteúdo", true)
-            ActionPill("▦  Importar via QR Code (Telemóvel)", false)
         }
+    }
+}
+
+@Composable
+private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = Muted, fontSize = 14.sp)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
+            modifier = Modifier.fillMaxWidth().background(Panel2, RoundedCornerShape(8.dp))
+                .border(1.dp, Color(0x775B8294), RoundedCornerShape(8.dp)).padding(12.dp),
+            decorationBox = { inner ->
+                if (value.isEmpty()) Text(hint, color = Color(0xFF91A6B4), fontSize = 16.sp)
+                inner()
+            }
+        )
     }
 }
 
