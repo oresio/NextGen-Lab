@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
  * handling, so callers must surface ExtractionException rather than silently using a bad URL.
  */
 class RflexYoutubeExtractor(
-    private val http: OkHttpClient = defaultClient()
+    private val http: OkHttpClient = defaultClient
 ) {
     suspend fun extract(videoIdOrUrl: String, maxHeight: Int = 1080): TrailerStreams =
         withContext(Dispatchers.IO) {
