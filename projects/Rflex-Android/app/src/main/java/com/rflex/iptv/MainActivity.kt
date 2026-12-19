@@ -75,9 +75,15 @@ private fun GlassPanel(modifier: Modifier = Modifier, radius: Int = 20, content:
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0x55FFFFFF), Color(0x08FFFFFF), Color.Transparent), endY = size.height * 0.48f))
-                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x1800DFFF), Color.Transparent),
-                    start = Offset(0f, size.height * 0.15f), end = Offset(size.width, size.height * 0.85f)))
+                drawRect(Brush.verticalGradient(
+                    colors = listOf(Color(0x55FFFFFF), Color(0x08FFFFFF), Color.Transparent),
+                    startY = 0f, endY = size.height * 0.48f
+                ))
+                drawRect(Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color(0x1800DFFF), Color.Transparent),
+                    start = Offset(0f, size.height * 0.15f),
+                    end = Offset(size.width, size.height * 0.85f)
+                ))
                 drawLine(Color(0x668DEBFF), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.2f)
             }
             .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAFFFFFFF), Color(0x5548D8F4), Color(0x663B6F8C)))), shape),
@@ -558,9 +564,9 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
     var message by remember { mutableStateOf("") }
     var success by remember { mutableStateOf(false) }
     val nameFocus = remember { FocusRequester() }
-    val serverFocus = remember { FocusRequester() }
     val userFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
+    val serverFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { nameFocus.requestFocus() }
     val epgUrl = remember(server, username, password) {
         val base = server.trim().trimEnd('/')
@@ -574,10 +580,10 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
         GlassPanel(Modifier.width(620.dp).padding(1.dp)) {
             Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("XTREAM CODES", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            InputField("Nome da Lista", listName, { listName = it }, "Minha Lista Rflex", nameFocus, serverFocus)
-            InputField("URL do Servidor", server, { server = it }, "http://servidor:porta", serverFocus, userFocus)
-            InputField("Utilizador (Username)", username, { username = it }, "Utilizador Xtream", userFocus, passwordFocus)
-            InputField("Palavra-passe (Password)", password, { password = it }, "Palavra-passe Xtream", passwordFocus, null)
+            InputField("Nome da Lista", listName, { listName = it }, "Minha Lista Rflex", nameFocus, userFocus)
+            InputField("Utilizador (Username)", username, { username = it }, "Introduza o utilizador…", userFocus, passwordFocus)
+            InputField("Palavra-passe (Password)", password, { password = it }, "Palavra-passe Xtream", passwordFocus, serverFocus)
+            InputField("URL do Servidor", server, { server = it }, "http://servidor:porta", serverFocus, null)
             Text("URL EPG XMLTV — gerado automaticamente", color = Muted, fontSize = 14.sp)
             Text(epgUrl.ifBlank { "Preenche servidor, utilizador e palavra-passe para gerar o URL EPG." },
                 Modifier.fillMaxWidth().background(Color(0x99203342), RoundedCornerShape(8.dp))
