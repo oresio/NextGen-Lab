@@ -302,7 +302,7 @@ private fun SearchScreen() {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SectionTitle("Resultados")
-            PosterRow("Todos", listOf("Dune: Parte Dois", "Dune", "Dune: Prophecy", "Blade Runner 2049"))
+            PosterRow("Todos", listOf("Dune: Parte Dois", "Dune", "Dune: Prophecy", "Blade Runner 2049"), "Dune: Parte Dois") { }
         }
     }
 }
