@@ -701,3 +701,5 @@ A análise da decompilação completa (JADX) identificou finalmente o banner de 
 - A tentativa anterior de irmã, commits d11745a8 e 68e3d912, foi supersedida por esta abordagem e não deve ser usada para build.
 - Foi criado no main um workflow de auditoria específico para a APK r11, que será acionado pelas alterações desta branch. Vai recolher o call-site vnd.youtube/ACTION_VIEW, Kb/k.smali e a presença das classes Media3 antes de preparar o build. A auditoria é necessária porque o botão ainda pode conservar o encaminhamento externo; não declarar o erro resolvido até esse call-site ser identificado e substituído.
 - Estado atual: patch do backdrop e bridge preparados; ainda sem APK. Não alterar versão, não publicar release e não entregar build até remover o ACTION_VIEW externo, compilar o runtime na APK r11 e verificar a assinatura oficial.
+
+- Auditoria r11 dos detalhes: workflow atualizado para instalar Java antes do Apktool e recolher os call-sites externos; execução seguinte usa a versão corrigida do job.
