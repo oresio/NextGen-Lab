@@ -400,7 +400,7 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
             factory = { viewContext -> PlayerView(viewContext).apply {
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                player = this@VodPlayer.player
+                this.player = player
             } }, update = { it.player = player })
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(onClick = { if (player.isPlaying) player.pause() else player.play() },
