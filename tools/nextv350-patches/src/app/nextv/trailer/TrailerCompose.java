@@ -104,14 +104,41 @@ public final class TrailerCompose {
         }
     }
 
+    /**
+     * Details-screen overlay. Keep the original Coil poster as the previous
+     * Compose sibling; this AndroidView is drawn above it and below all later
+     * detail controls/text, using the exact same backdrop Modifier.
+     */
     public static void backdrop(final Object state, Object imageModel, Object modifier, Object composer) {
         TrailerDiagnostics.installFromRuntime();
-        TrailerDiagnostics.log(null, "Compose bridge entered; imageModelClass="
-                + (imageModel == null ? "null" : imageModel.getClass().getName())
-                + "; modifierClass=" + (modifier == null ? "null" : modifier.getClass().getName())
-                + "; composerClass=" + (composer == null ? "null" : composer.getClass().getName()));
-        final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
-        final String id = videoId(state, null);
+        TrailerDiagnostics.log(null, "Details trailer bridge entered; stateClass="
+                + (state == null ? "null" : state.getClass().getName())
+                + "; imageModelClass=" + (imageModel == null ? "null" : imageModel.getClass().getName()));
+
+        Object model = null;
+        String id = null;
+        try {
+            if (state != null) {
+                // Confirmed by TrailerBridgeProbe against the NexTv details state:
+                // P() returns the selected movie/series model; Q() is its trailer option.
+                model = state.getClass().getMethod("P").invoke(state);
+                if (model != null) {
+                    Object trailer = model.getClass().getMethod("Q").invoke(model);
+                    if (trailer != null && "md.k$c".equals(trailer.getClass().getName())) {
+                        Object value = trailer.getClass().getMethod("getValue").invoke(trailer);
+                        if (value instanceof String) id = (String) value;
+                    }
+                }
+            }
+            TrailerDiagnostics.log(null, "Details selected model="
+                    + (model == null ? "null" : model.getClass().getName())
+                    + "; trailerId=" + (id == null ? "none" : id));
+        } catch (Throwable error) {
+            TrailerDiagnostics.error(null, "Could not resolve selected details trailer", error);
+            model = null;
+            id = null;
+        }
+
         try {
             Class<?> fn1 = Class.forName("kotlin.jvm.functions.Function1");
             Class<?> modifierClass = Class.forName("androidx.compose.ui.e");
@@ -119,14 +146,12 @@ public final class TrailerCompose {
             Class<?> androidView = Class.forName("u1.e");
             Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
                     composerClass, int.class, int.class);
-            TrailerDiagnostics.log(null, "Invoking Compose AndroidView; trailerId="
-                    + (id == null ? "null" : id));
-            render.invoke(null, factory(imageUrl, null, id), modifier, updater(imageUrl, null, id),
+            render.invoke(null, factory(null, model, id), modifier, updater(null, model, id),
                     composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
-            TrailerDiagnostics.log(null, "Compose AndroidView invocation returned");
+            TrailerDiagnostics.log(null, "Details trailer AndroidView invocation returned");
         } catch (Throwable error) {
-            TrailerDiagnostics.error(null, "Could not compose layered backdrop", error);
-            Log.e("NexTvTrailer", "Could not compose layered backdrop", error);
+            TrailerDiagnostics.error(null, "Could not compose details trailer overlay", error);
+            Log.e("NexTvTrailer", "Could not compose details trailer overlay", error);
         }
     }
 
