@@ -401,7 +401,7 @@ private fun VodScreen() {
             .clip(RoundedCornerShape(20.dp))
             .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
             .drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color.Transparent), endY = size.height * 0.4f))
+                drawRect(Brush.verticalGradient(colors = listOf(Color(0x33FFFFFF), Color.Transparent), startY = 0f, endY = size.height * 0.4f))
                 drawLine(Color(0x778DEBFF), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.2f)
             }
             .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
