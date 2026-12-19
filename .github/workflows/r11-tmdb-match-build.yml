@@ -88,15 +88,15 @@ jobs:
           zipalign -f 4 unsigned.apk aligned.apk
           apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out NexTV_3.5.0_r17_tmdb_year_match.apk aligned.apk
           apksigner verify --verbose NexTV_3.5.0_r17_tmdb_year_match.apk
-          cert="$(apksigner verify --print-certs NexTV_3.5.0_r16_tmdb_match_fix.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
+          cert="$(apksigner verify --print-certs NexTV_3.5.0_r17_tmdb_year_match.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
-          unzip -t NexTV_3.5.0_r16_tmdb_match_fix.apk >/dev/null
-          sha256sum NexTV_3.5.0_r16_tmdb_match_fix.apk > SHA256SUMS.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging NexTV_3.5.0_r16_tmdb_match_fix.apk | head -5 > APK_INFO.txt
+          unzip -t NexTV_3.5.0_r17_tmdb_year_match.apk >/dev/null
+          sha256sum NexTV_3.5.0_r17_tmdb_year_match.apk > SHA256SUMS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging NexTV_3.5.0_r17_tmdb_year_match.apk | head -5 > APK_INFO.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: NexTV_3.5.0_r16_tmdb_match_fix
+          name: NexTV_3.5.0_r17_tmdb_year_match
           path: |
-            NexTV_3.5.0_r16_tmdb_match_fix.apk
+            NexTV_3.5.0_r17_tmdb_year_match.apk
             SHA256SUMS.txt
             APK_INFO.txt
