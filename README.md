@@ -46,16 +46,6 @@
 
 ---
 
-## ⚙️ Configuração das Chaves de API (Para Desenvolvedores)
-
-Para ativar os metadados, capas, *clearlogos* e notas do IMDb/Rotten Tomatoes, adiciona as tuas chaves gratuitas no ficheiro `local.properties`:
-
-```properties
-TMDB_API_KEY="sua_chave_tmdb_aqui"
-OMDB_API_KEY="sua_chave_omdb_aqui"
-```
-
----
 
 ## ⚖️ Aviso Legal (Disclaimer)
 
