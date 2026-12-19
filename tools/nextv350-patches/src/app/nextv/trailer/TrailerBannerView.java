@@ -2,6 +2,8 @@ package app.nextv.trailer;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
@@ -10,6 +12,10 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -37,6 +43,10 @@ public final class TrailerBannerView extends FrameLayout {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final FrameLayout viewport;
     private final SurfaceView surface;
+    private final ImageView backdropImage;
+    private final ExecutorService imageWorker = Executors.newSingleThreadExecutor();
+    private Future<?> imageTask;
+    private int imageGeneration;
     private boolean surfaceAvailable;
     private final SurfaceHolder.Callback surfaceCallback = new SurfaceHolder.Callback() {
         @Override public void surfaceCreated(SurfaceHolder holder) {
@@ -75,11 +85,26 @@ public final class TrailerBannerView extends FrameLayout {
     };
 
     public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId) {
+        this(context, imageUrl, model, fallbackId, false);
+    }
+
+    /** Details mode owns the backdrop image and video in one measured AndroidView. */
+    public TrailerBannerView(Context context, String imageUrl, Object model, String fallbackId,
+                             boolean renderBackdrop) {
         super(context);
         TrailerDiagnostics.install(context);
         setClipChildren(true);
         setClipToPadding(true);
-        setBackgroundColor(Color.TRANSPARENT);
+        setBackgroundColor(renderBackdrop ? Color.BLACK : Color.TRANSPARENT);
+        if (renderBackdrop) {
+            backdropImage = new ImageView(context);
+            backdropImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            backdropImage.setBackgroundColor(Color.BLACK);
+            addView(backdropImage, new FrameLayout.LayoutParams(
+                    LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        } else {
+            backdropImage = null;
+        }
         setFocusable(false);
         setFocusableInTouchMode(false);
         setClickable(false);
@@ -98,13 +123,55 @@ public final class TrailerBannerView extends FrameLayout {
         surface.getHolder().addCallback(surfaceCallback);
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot");
+        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot; ownsBackdrop="
+                + (backdropImage != null));
+        setBackdrop(imageUrl);
         setContentModel(model, fallbackId);
         clearFocus();
     }
 
-    public void setBackdrop(String url) {
-        TrailerDiagnostics.log(getContext(), "Backdrop remains owned by original Coil composition");
+    public void setBackdrop(final String url) {
+        if (backdropImage == null || released) return;
+        final int token = ++imageGeneration;
+        if (imageTask != null) imageTask.cancel(true);
+        if (url == null || url.length() == 0) {
+            backdropImage.setImageDrawable(null);
+            return;
+        }
+        imageTask = imageWorker.submit(new Runnable() {
+            @Override public void run() {
+                Bitmap bitmap = null;
+                HttpURLConnection connection = null;
+                try {
+                    connection = (HttpURLConnection) new URL(url).openConnection();
+                    connection.setConnectTimeout(12000);
+                    connection.setReadTimeout(18000);
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setRequestProperty("User-Agent",
+                            "Mozilla/5.0 (Linux; Android 12; Android TV)");
+                    try (InputStream input = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(input);
+                    }
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(getContext(), "Details backdrop image load failed", error);
+                } finally {
+                    if (connection != null) connection.disconnect();
+                }
+                final Bitmap result = bitmap;
+                if (result != null && !Thread.currentThread().isInterrupted()) {
+                    main.post(new Runnable() {
+                        @Override public void run() {
+                            if (released || token != imageGeneration || backdropImage == null) {
+                                result.recycle();
+                                return;
+                            }
+                            backdropImage.setImageBitmap(result);
+                            TrailerDiagnostics.log(getContext(), "Details backdrop image loaded inside trailer view");
+                        }
+                    });
+                }
+            }
+        });
     }
 
     public void setContentModel(final Object nextModel, final String nextFallback) {
@@ -294,7 +361,9 @@ public final class TrailerBannerView extends FrameLayout {
         released = true; generation++;
         main.removeCallbacksAndMessages(null);
         if (task != null) task.cancel(true);
+        if (imageTask != null) imageTask.cancel(true);
         worker.shutdownNow();
+        imageWorker.shutdownNow();
         releasePlayer();
     }
 }
