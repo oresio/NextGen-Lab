@@ -7,8 +7,8 @@ import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Surface;
-import android.view.SurfaceHolder;
-import android.view.SurfaceView;
+import android.graphics.SurfaceTexture;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -42,30 +42,37 @@ public final class TrailerBannerView extends FrameLayout {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final FrameLayout viewport;
-    private final SurfaceView surface;
+    private final TextureView surface;
+    private Surface videoOutput;
     private final ImageView backdropImage;
     private final ExecutorService imageWorker = Executors.newSingleThreadExecutor();
     private Future<?> imageTask;
     private int imageGeneration;
     private boolean surfaceAvailable;
-    private final SurfaceHolder.Callback surfaceCallback = new SurfaceHolder.Callback() {
-        @Override public void surfaceCreated(SurfaceHolder holder) {
+    private final TextureView.SurfaceTextureListener surfaceCallback = new TextureView.SurfaceTextureListener() {
+        @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int width, int height) {
             surfaceAvailable = true;
-            attachVideoSurface();
+            replaceVideoSurface(texture);
         }
-        @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        @Override public void onSurfaceTextureSizeChanged(SurfaceTexture texture, int width, int height) {
             surfaceAvailable = true;
-            attachVideoSurface();
+            replaceVideoSurface(texture);
         }
-        @Override public void surfaceDestroyed(SurfaceHolder holder) {
+        @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {
             surfaceAvailable = false;
             if (player != null) {
                 try { player.setVideoSurface(null); }
                 catch (Throwable error) {
-                    TrailerDiagnostics.error(getContext(), "ExoPlayer surface clear failed", error);
+                    TrailerDiagnostics.error(getContext(), "ExoPlayer texture surface clear failed", error);
                 }
             }
+            if (videoOutput != null) {
+                videoOutput.release();
+                videoOutput = null;
+            }
+            return true;
         }
+        @Override public void onSurfaceTextureUpdated(SurfaceTexture texture) {}
     };
     private Future<?> task;
     private Object model;
@@ -116,14 +123,13 @@ public final class TrailerBannerView extends FrameLayout {
         viewport.setClipToPadding(true);
         viewport.setVisibility(View.INVISIBLE);
         addView(viewport, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        surface = new SurfaceView(context);
-        surface.setZOrderOnTop(false);
+        surface = new TextureView(context);
         surface.setFocusable(false);
         surface.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        surface.getHolder().addCallback(surfaceCallback);
+        surface.setSurfaceTextureListener(surfaceCallback);
         viewport.addView(surface, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         TrailerCompose.registerView(this);
-        TrailerDiagnostics.log(context, "Inline ExoPlayer SurfaceView created in original hero slot; ownsBackdrop="
+        TrailerDiagnostics.log(context, "Inline ExoPlayer TextureView created in original hero slot; ownsBackdrop="
                 + (backdropImage != null));
         setBackdrop(imageUrl);
         setContentModel(model, fallbackId);
@@ -213,10 +219,9 @@ public final class TrailerBannerView extends FrameLayout {
                 }
             };
             player = new ExoPlayer.Builder(getContext(), renderersFactory).build();
-            // The base APK contains an older Media3 Player interface without
-            // setVideoSurfaceView(SurfaceView). Bind the actual Surface instead,
-            // and track SurfaceHolder lifecycle explicitly to avoid linking that method.
-            attachVideoSurface();
+            // Bind the TextureView Surface explicitly. This keeps video in the normal View
+            // composition so the details pull-down blur and Compose overlays remain above it.
+            if (surface.isAvailable()) replaceVideoSurface(surface.getSurfaceTexture());
             player.setVolume(1f);
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
             player.addListener(new Player.Listener() {
@@ -253,16 +258,21 @@ public final class TrailerBannerView extends FrameLayout {
         }
     }
 
-    private void attachVideoSurface() {
-        if (player == null || !surfaceAvailable) return;
+    private void replaceVideoSurface(SurfaceTexture texture) {
+        if (texture == null) return;
         try {
-            Surface output = surface.getHolder().getSurface();
-            if (output != null && output.isValid()) {
-                player.setVideoSurface(output);
-                TrailerDiagnostics.log(getContext(), "ExoPlayer attached compatible Surface output");
+            if (videoOutput != null) {
+                if (player != null) player.setVideoSurface(null);
+                videoOutput.release();
+            }
+            videoOutput = new Surface(texture);
+            surfaceAvailable = true;
+            if (player != null) {
+                player.setVideoSurface(videoOutput);
+                TrailerDiagnostics.log(getContext(), "ExoPlayer attached TextureView Surface output");
             }
         } catch (Throwable error) {
-            TrailerDiagnostics.error(getContext(), "ExoPlayer surface attach failed", error);
+            TrailerDiagnostics.error(getContext(), "ExoPlayer TextureView attach failed", error);
         }
     }
 
@@ -321,7 +331,7 @@ public final class TrailerBannerView extends FrameLayout {
         if (w > 0 && h > 0) {
             surface.setPivotX(w / 2f); surface.setPivotY(h / 2f);
             surface.setScaleX(1f); surface.setScaleY(1f);
-            TrailerDiagnostics.log(getContext(), "ExoPlayer surface retains original slot " + w + "x" + h);
+            TrailerDiagnostics.log(getContext(), "ExoPlayer TextureView retains original slot " + w + "x" + h);
         }
     }
 
@@ -353,6 +363,10 @@ public final class TrailerBannerView extends FrameLayout {
                 TrailerDiagnostics.error(getContext(), "ExoPlayer release failed", error);
             }
             player = null;
+        }
+        if (videoOutput != null) {
+            try { videoOutput.release(); } catch (Throwable ignored) {}
+            videoOutput = null;
         }
     }
 
