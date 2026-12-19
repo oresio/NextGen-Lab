@@ -33,6 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
 
 private val Night = Color(0xFF061521)
 private val Panel = Color(0xD91B3040)
@@ -390,10 +395,15 @@ private fun SettingsScreen() {
 }
 @Composable
 private fun AddListScreen() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     var listName by remember { mutableStateOf("Minha Lista Rflex") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var server by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var success by remember { mutableStateOf(false) }
     val epgUrl = remember(server, username, password) {
         val base = server.trim().trimEnd('/')
         if (base.isBlank() || username.isBlank() || password.isBlank()) ""
@@ -403,24 +413,55 @@ private fun AddListScreen() {
         Text("Adicionar Lista IPTV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text("Configure o acesso via Xtream Codes ou link M3U", color = Muted, fontSize = 16.sp)
         Spacer(Modifier.height(18.dp))
-        Column(Modifier.width(620.dp).background(Panel, RoundedCornerShape(18.dp)).border(1.dp, Color(0x885B8294), RoundedCornerShape(18.dp)).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(620.dp).background(Panel.copy(alpha = 0.78f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x8879C8E5), RoundedCornerShape(18.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("XTREAM CODES", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             InputField("Nome da Lista", listName, { listName = it }, "Minha Lista Rflex")
             InputField("URL do Servidor", server, { server = it }, "http://servidor:porta")
             InputField("Utilizador (Username)", username, { username = it }, "Utilizador Xtream")
             InputField("Palavra-passe (Password)", password, { password = it }, "Palavra-passe Xtream")
             Text("URL EPG XMLTV — gerado automaticamente", color = Muted, fontSize = 14.sp)
-            Text(
-                epgUrl.ifBlank { "Preenche servidor, utilizador e palavra-passe para gerar o URL EPG." },
-                Modifier.fillMaxWidth().background(Color(0x99203342), RoundedCornerShape(8.dp)).border(1.dp, Color(0x775B8294), RoundedCornerShape(8.dp)).padding(12.dp),
-                color = if (epgUrl.isBlank()) Muted else Color.White, fontSize = 13.sp
-            )
+            Text(epgUrl.ifBlank { "Preenche servidor, utilizador e palavra-passe para gerar o URL EPG." },
+                Modifier.fillMaxWidth().background(Color(0x99203342), RoundedCornerShape(8.dp))
+                    .border(1.dp, Color(0x775B8294), RoundedCornerShape(8.dp)).padding(12.dp),
+                color = if (epgUrl.isBlank()) Muted else Color.White, fontSize = 13.sp)
             Text("O endereço usa o endpoint XMLTV padrão do Xtream Codes.", color = Muted, fontSize = 12.sp)
-            ActionPill("✓  Entrar e Carregar Conteúdo", true)
+            Surface(onClick = {
+                if (!busy) {
+                    busy = true
+                    message = "A validar ligação Xtream…"
+                    val account = com.rflex.iptv.data.XtreamAccount(server, username, password, listName)
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.validate(account) }
+                        if (result.success) {
+                            try {
+                                val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+                                val prefs = EncryptedSharedPreferences.create(context, "rflex_secure",
+                                    masterKey, EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+                                prefs.edit().putString("server", server.trim().trimEnd('/'))
+                                    .putString("username", username).putString("password", password)
+                                    .putString("list_name", listName).putBoolean("has_list", true).apply()
+                                context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", true).apply()
+                                success = true
+                                message = "Ligação validada e lista guardada. Estado: ${result.status}."
+                            } catch (e: Exception) {
+                                message = "Ligação validada, mas não foi possível guardar a lista: ${e.message}"
+                            }
+                        } else message = result.message
+                        busy = false
+                    }
+                }
+            }, enabled = !busy, color = Blue.copy(alpha = 0.9f), shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, Cyan)) {
+                Text(if (busy) "A validar…" else "✓  Entrar e Carregar Conteúdo",
+                    Modifier.padding(horizontal = 22.dp, vertical = 12.dp), color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            if (message.isNotBlank()) Text(message, color = if (success) Cyan else Color(0xFFFFC5A8), fontSize = 14.sp)
         }
     }
 }
-
 @Composable
 private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
