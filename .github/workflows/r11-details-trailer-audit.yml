@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y curl unzip zip python3
+          sudo apt-get install -y curl unzip zip python3 maven
           mkdir -p "$RUNNER_TEMP/android-sdk/cmdline-tools/latest"
           curl -fL --retry 5 --retry-all-errors https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/cmdline-tools.zip"
           unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-sdk/cmdline-tools"
@@ -68,8 +68,23 @@ jobs:
           done
           jar cf compiled/trailer-classes.jar -C compiled/classes .
           d8 --min-api 23 --lib "$ANDROID_HOME/platforms/android-35/android.jar" "${D8_CP_ARGS[@]}" --output compiled/dex compiled/trailer-classes.jar
-          curl -fL --retry 5 --retry-all-errors https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o baksmali.jar
-          java -jar baksmali.jar disassemble compiled/dex/classes.dex -o compiled/smali
+          cat > baksmali-pom.xml <<'POM'
+          <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>local.nextv</groupId>
+            <artifactId>baksmali-cli</artifactId>
+            <version>1.0</version>
+            <dependencies>
+              <dependency>
+                <groupId>org.smali</groupId>
+                <artifactId>baksmali</artifactId>
+                <version>2.5.2</version>
+              </dependency>
+            </dependencies>
+          </project>
+          POM
+          mvn -q -f baksmali-pom.xml dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=baksmali-deps
+          java -cp "baksmali-deps/*" org.jf.baksmali.Main disassemble compiled/dex/classes.dex -o compiled/smali
           test -d compiled/smali/app/nextv/trailer
           target="$(find decoded/smali* -type d -path '*/app/nextv/trailer' -print -quit)"
           test -n "$target"
