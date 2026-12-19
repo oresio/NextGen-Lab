@@ -109,18 +109,18 @@ public final class TrailerCompose {
      * Compose sibling; this AndroidView is drawn above it and below all later
      * detail controls/text, using the exact same backdrop Modifier.
      */
+    /**
+     * Details backdrop: this AndroidView owns both the original artwork and the
+     * transparent video surface, so it remains one Compose layout node.
+     */
     public static void backdrop(final Object state, Object imageModel, Object modifier, Object composer) {
         TrailerDiagnostics.installFromRuntime();
-        TrailerDiagnostics.log(null, "Details trailer bridge entered; stateClass="
-                + (state == null ? "null" : state.getClass().getName())
-                + "; imageModelClass=" + (imageModel == null ? "null" : imageModel.getClass().getName()));
-
+        final String imageUrl = imageModel instanceof String ? (String) imageModel : null;
         Object model = null;
         String id = null;
         try {
             if (state != null) {
-                // Confirmed by TrailerBridgeProbe against the NexTv details state:
-                // P() returns the selected movie/series model; Q() is its trailer option.
+                // TrailerBridgeProbe confirmed P() returns the selected details model.
                 model = state.getClass().getMethod("P").invoke(state);
                 if (model != null) {
                     Object trailer = model.getClass().getMethod("Q").invoke(model);
@@ -130,9 +130,10 @@ public final class TrailerCompose {
                     }
                 }
             }
-            TrailerDiagnostics.log(null, "Details selected model="
+            TrailerDiagnostics.log(null, "Details trailer resolved; model="
                     + (model == null ? "null" : model.getClass().getName())
-                    + "; trailerId=" + (id == null ? "none" : id));
+                    + "; image=" + (imageUrl == null ? "null" : "present")
+                    + "; trailerId=" + (id == null ? "none" : "present"));
         } catch (Throwable error) {
             TrailerDiagnostics.error(null, "Could not resolve selected details trailer", error);
             model = null;
@@ -146,13 +147,40 @@ public final class TrailerCompose {
             Class<?> androidView = Class.forName("u1.e");
             Method render = androidView.getMethod("a", fn1, modifierClass, fn1,
                     composerClass, int.class, int.class);
-            render.invoke(null, factory(null, model, id), modifier, updater(null, model, id),
-                    composer, Integer.valueOf(0x1b6), Integer.valueOf(0));
-            TrailerDiagnostics.log(null, "Details trailer AndroidView invocation returned");
+            render.invoke(null, detailsFactory(imageUrl, model, id), modifier,
+                    detailsUpdater(imageUrl, model, id), composer,
+                    Integer.valueOf(0x1b6), Integer.valueOf(0));
+            TrailerDiagnostics.log(null, "Details backdrop AndroidView composed");
         } catch (Throwable error) {
-            TrailerDiagnostics.error(null, "Could not compose details trailer overlay", error);
-            Log.e("NexTvTrailer", "Could not compose details trailer overlay", error);
+            TrailerDiagnostics.error(null, "Could not compose details trailer backdrop", error);
+            Log.e("NexTvTrailer", "Could not compose details trailer backdrop", error);
         }
+    }
+
+    private static Object detailsFactory(final String imageUrl, final Object model, final String id) {
+        return function(new Call() {
+            @Override public Object run(Object[] args) {
+                try {
+                    return new TrailerBannerView((Context) args[0], imageUrl, model, id, true);
+                } catch (Throwable error) {
+                    TrailerDiagnostics.error(null, "Details trailer view factory failed", error);
+                    return new android.widget.FrameLayout((Context) args[0]);
+                }
+            }
+        });
+    }
+
+    private static Object detailsUpdater(final String imageUrl, final Object model, final String id) {
+        return function(new Call() {
+            @Override public Object run(Object[] args) {
+                if (args[0] instanceof TrailerBannerView) {
+                    TrailerBannerView view = (TrailerBannerView) args[0];
+                    view.setBackdrop(imageUrl);
+                    view.setContentModel(model, id);
+                }
+                return unit();
+            }
+        });
     }
 
     /** Adds the trailer as the first child of the main-screen scaffold background. */
