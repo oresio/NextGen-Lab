@@ -373,8 +373,9 @@ private fun VodScreen() {
     }
     val filtered = remember(streams, query) { streams.filter { it.name.contains(query, true) } }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1.05f).fillMaxHeight().background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x5579C8E5), RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))), RoundedCornerShape(18.dp))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(18.dp)).padding(14.dp)) {
             SectionTitle("Filmes VOD")
             InputField("Pesquisar", query, { query = it }, "Título do filme")
             when {
@@ -393,8 +394,9 @@ private fun VodScreen() {
                 }
             }
         }
-        Column(Modifier.weight(1.35f).fillMaxHeight().background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x5579C8E5), RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Column(Modifier.weight(1.35f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))), RoundedCornerShape(18.dp))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(18.dp)).padding(14.dp)) {
             val movie = selected
             if (movie == null || account == null) {
                 Text("Selecciona um filme para abrir o player.", color = Muted, fontSize = 17.sp)
@@ -453,7 +455,7 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
 @Composable
 private fun TvScreen() {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1.05f).fillMaxHeight().background(Panel, RoundedCornerShape(18.dp)).padding(16.dp)) {
+        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF)).background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xD9081B2B))), RoundedCornerShape(18.dp)).border(1.dp, Color(0x6679DDF5), RoundedCornerShape(18.dp)).padding(16.dp)) {
             SectionTitle("Categorias")
             listOf("Todos", "Desporto", "Notícias", "Entretenimento", "Cinema").forEach { Text(it, color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(vertical = 12.dp).focusable()) }
         }
@@ -523,8 +525,9 @@ private fun SettingsScreen() {
                 }
             }
         }
-        Column(Modifier.weight(0.9f).fillMaxHeight().background(Panel.copy(alpha = 0.76f), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0x5579C8E5), RoundedCornerShape(18.dp)).padding(20.dp),
+        Column(Modifier.weight(0.9f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF))
+            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))), RoundedCornerShape(18.dp))
+            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(18.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(selected, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             details.forEach { item ->
