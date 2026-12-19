@@ -13,16 +13,30 @@ public final class TrailerCompose {
     private static final int FUNCTION_CACHE_LIMIT = 8;
     private static volatile java.lang.ref.WeakReference<TrailerBannerView> ACTIVE_VIEW =
             new java.lang.ref.WeakReference<TrailerBannerView>(null);
+    private static volatile java.lang.ref.WeakReference<TrailerBannerView> ACTIVE_DETAILS_VIEW =
+            new java.lang.ref.WeakReference<TrailerBannerView>(null);
 
     static void registerView(TrailerBannerView view) {
         ACTIVE_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(view);
     }
 
+    static void registerDetailsView(TrailerBannerView view) {
+        ACTIVE_DETAILS_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(view);
+    }
+
+    static void unregisterDetailsView(TrailerBannerView view) {
+        java.lang.ref.WeakReference<TrailerBannerView> reference = ACTIVE_DETAILS_VIEW;
+        if (reference != null && reference.get() == view) {
+            ACTIVE_DETAILS_VIEW = new java.lang.ref.WeakReference<TrailerBannerView>(null);
+        }
+    }
+
     /** Called by the existing details Trailer button; never starts the Home hero. */
     public static void startDetailsTrailer() {
-        TrailerBannerView view = activeView();
-        if (view != null) view.startTrailer();
-        else TrailerDiagnostics.log(null, "Trailer button pressed but no active details trailer view exists");
+        java.lang.ref.WeakReference<TrailerBannerView> reference = ACTIVE_DETAILS_VIEW;
+        TrailerBannerView view = reference == null ? null : reference.get();
+        if (view != null && view.isAttachedToWindow()) view.startTrailer();
+        else TrailerDiagnostics.log(null, "Trailer button pressed but no attached details trailer view exists");
     }
 
     private static TrailerBannerView activeView() {
