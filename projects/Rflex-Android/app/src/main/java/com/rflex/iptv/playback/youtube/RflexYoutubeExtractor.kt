@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 class RflexYoutubeExtractor(
     private val http: OkHttpClient = defaultClient()
 ) {
-    suspend fun extract(videoIdOrUrl: String, maxHeight: Int = 720): TrailerStreams =
+    suspend fun extract(videoIdOrUrl: String, maxHeight: Int = 1080): TrailerStreams =
         withContext(Dispatchers.IO) {
             val videoId = parseVideoId(videoIdOrUrl)
             val watchPage = getWatchPage(videoId)
