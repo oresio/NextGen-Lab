@@ -305,7 +305,7 @@ public final class TrailerBannerView extends FrameLayout {
         task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 720, true);
+                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 1080, true);
                     if (Thread.currentThread().isInterrupted()) return;
                     main.post(new Runnable() {
                         @Override public void run() {
