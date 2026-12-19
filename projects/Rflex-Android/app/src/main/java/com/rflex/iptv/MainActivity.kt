@@ -282,7 +282,7 @@ private fun PosterRow(title: String, names: List<String>, selectedTitle: String,
 @Composable
 private fun PosterTile(name: String, selected: Boolean, onSelect: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Surface(onClick = onSelect, modifier = Modifier.width(156.dp).height(208.dp).onFocusChanged {
+    Surface(onClick = onSelect, modifier = Modifier.width(236.dp).height(132.dp).onFocusChanged {
         focused = it.isFocused
         if (it.isFocused) onSelect()
     }, shape = RoundedCornerShape(12.dp), color = Color.Transparent,
