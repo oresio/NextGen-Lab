@@ -66,7 +66,8 @@ jobs:
           for jar in media3/*.jar; do
             D8_CP_ARGS+=(--classpath "$jar")
           done
-          d8 --min-api 23 --lib "$ANDROID_HOME/platforms/android-35/android.jar" "${D8_CP_ARGS[@]}" --output compiled/dex compiled/classes
+          jar cf compiled/trailer-classes.jar -C compiled/classes .
+          d8 --min-api 23 --lib "$ANDROID_HOME/platforms/android-35/android.jar" "${D8_CP_ARGS[@]}" --output compiled/dex compiled/trailer-classes.jar
           curl -fL --retry 5 --retry-all-errors https://repo1.maven.org/maven2/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar -o baksmali.jar
           java -jar baksmali.jar disassemble compiled/dex/classes.dex -o compiled/smali
           test -d compiled/smali/app/nextv/trailer
