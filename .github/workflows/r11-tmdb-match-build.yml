@@ -1,4 +1,4 @@
-name: r11 TMDB match fix build
+name: r17 TMDB year match build
 on:
   push:
     branches: [fix/tmdb-poster-fallback-r11]
@@ -57,8 +57,18 @@ jobs:
           if not all(token in block for token in required):
               raise SystemExit("O bloco localizado não corresponde ao fast-path esperado; patch cancelado.")
           s = s[:matches[0].start()] + "    :cond_9\n" + s[matches[0].end():]
+          method_start = s.find(".method public final l(Lmd/c;Lxf/e;)Ljava/lang/Object;")
+          method_end = s.find(".end method", method_start)
+          if method_start < 0 or method_end < 0:
+              raise SystemExit("Método de pesquisa TMDB não encontrado; patch cancelado.")
+          method = s[method_start:method_end]
+          old_year = "    if-eqz v5, :cond_b"
+          if method.count(old_year) != 1:
+              raise SystemExit(f"Esperava uma verificação de data de estreia, encontrei {method.count(old_year)}; patch cancelado.")
+          method = method.replace(old_year, "    if-eqz v5, :goto_6", 1)
+          s = s[:method_start] + method + s[method_end:]
           p.write_text(s)
-          print("Fast-path de resultado único removido; validação existente será aplicada a todos os resultados.")
+          print("Patch aplicado: sem fast-path; quando a VOD tem ano, candidatos sem data de estreia são rejeitados e o ano tem de coincidir.")
           PY
           grep -n -A12 -B4 ':cond_9' decoded/smali_classes4/ge/t.smali | head -30
       - name: Rebuild, align and sign with the existing NexTV release key
@@ -76,8 +86,8 @@ jobs:
           printf '%s' "$SIGNING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/signing.keystore"
           apktool b decoded -o unsigned.apk
           zipalign -f 4 unsigned.apk aligned.apk
-          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out NexTV_3.5.0_r16_tmdb_match_fix.apk aligned.apk
-          apksigner verify --verbose NexTV_3.5.0_r16_tmdb_match_fix.apk
+          apksigner sign --ks "$RUNNER_TEMP/signing.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" --out NexTV_3.5.0_r17_tmdb_year_match.apk aligned.apk
+          apksigner verify --verbose NexTV_3.5.0_r17_tmdb_year_match.apk
           cert="$(apksigner verify --print-certs NexTV_3.5.0_r16_tmdb_match_fix.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)"
           test "$cert" = "61ce9688a70eef0436eb31e1b2dfb3b7f6899d8ccca80d44e07fce616d110473"
           unzip -t NexTV_3.5.0_r16_tmdb_match_fix.apk >/dev/null
