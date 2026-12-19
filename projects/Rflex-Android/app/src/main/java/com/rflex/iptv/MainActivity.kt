@@ -276,6 +276,8 @@ private fun TvScreen() {
                 Surface(onClick = {}, color = Panel2, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0x775B8294))) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}", color = Muted, modifier = Modifier.width(28.dp))
+                        TvChannelLogo(name)
+                        Spacer(Modifier.width(10.dp))
                         Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
