@@ -91,7 +91,7 @@ class RflexYoutubeExtractor(
                 videoId = videoId,
                 video = video,
                 audio = audio,
-                durationSeconds = streaming.optLong("expiresInSeconds", 0L)
+                durationSeconds = root.optJSONObject("videoDetails")?.optString("lengthSeconds")?.toLongOrNull() ?: 0L
             )
         }
 
