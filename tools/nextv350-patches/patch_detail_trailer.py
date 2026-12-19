@@ -47,7 +47,7 @@ bridge = """    move-object/from16 v27, p1
     move-object/from16 v29, v7
     move-object/from16 v30, v16
     invoke-static/range {v27 .. v30}, Lapp/nextv/trailer/TrailerCompose;->backdrop(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/e;Lh0/l;)V"""
-method = method.replace(coil_call, coil_call + "\\n" + bridge, 1)
+method = method.replace(coil_call, coil_call + "\n" + bridge, 1)
 
 if method.count(coil_call) != 2:
     raise SystemExit("original Coil calls were not preserved")
