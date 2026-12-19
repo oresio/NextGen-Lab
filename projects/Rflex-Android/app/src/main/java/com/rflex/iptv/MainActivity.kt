@@ -3,6 +3,13 @@ package com.rflex.iptv
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,9 +42,47 @@ private val Muted = Color(0xFFA8BBC8)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(6, 21, 33)
-        window.navigationBarColor = android.graphics.Color.rgb(6, 21, 33)
-        setContent { RflexApp() }
+        window.statusBarColor = android.graphics.Color.rgb(3, 10, 22)
+        window.navigationBarColor = android.graphics.Color.rgb(3, 10, 22)
+        window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        setContent { RflexLaunch() }
+    }
+}
+
+@Composable
+private fun RflexLaunch() {
+    var showSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(2600)
+        showSplash = false
+    }
+    if (showSplash) RflexSplash() else RflexApp()
+}
+
+@Composable
+private fun RflexSplash() {
+    val transition = rememberInfiniteTransition(label = "rflex-splash")
+    val glow by transition.animateFloat(
+        initialValue = 0.35f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "logo-glow"
+    )
+    val progress by animateFloatAsState(targetValue = 0.82f, animationSpec = tween(2400, easing = FastOutSlowInEasing), label = "splash-progress")
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF102E49), Color(0xFF061323), Color(0xFF020812))))) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color.Transparent, Color(0x2200BFFF), Color.Transparent))))
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("R", color = Color(0xFF00D8FF).copy(alpha = glow), fontSize = 142.sp, fontWeight = FontWeight.Black)
+                Text("▷", color = Color(0xFF07182A), fontSize = 49.sp, fontWeight = FontWeight.Black)
+            }
+            Text("Rflex", color = Color.White, fontSize = 62.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(46.dp))
+            Box(Modifier.width(420.dp).height(12.dp).border(2.dp, Color(0xFF416B89), RoundedCornerShape(20.dp)).padding(2.dp), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Brush.horizontalGradient(listOf(Color(0xFF087CF0), Color(0xFF00E5FF))), RoundedCornerShape(20.dp)))
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("A iniciar Rflex IPTV…", color = Color(0xFFB8D5E7), fontSize = 18.sp)
+        }
     }
 }
 
