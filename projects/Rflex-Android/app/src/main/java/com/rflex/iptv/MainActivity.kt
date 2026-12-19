@@ -168,7 +168,7 @@ private fun PosterRow(title: String, names: List<String>) {
 @Composable
 private fun PosterTile(name: String) {
     var focused by remember { mutableStateOf(false) }
-    Box(Modifier.width(132.dp).height(174.dp).onFocusChanged { focused = it.isFocused }
+    Box(Modifier.width(156.dp).height(208.dp).onFocusChanged { focused = it.isFocused }
         .background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16))), RoundedCornerShape(12.dp))
         .border(if (focused) 3.dp else 1.dp, if (focused) Cyan else Color(0x885B7889), RoundedCornerShape(12.dp)).focusable(),
         contentAlignment = Alignment.BottomStart) {
