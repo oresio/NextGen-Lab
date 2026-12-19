@@ -238,7 +238,7 @@ public final class TrailerBannerView extends FrameLayout {
             // Bind the TextureView Surface explicitly. This keeps video in the normal View
             // composition so the details pull-down blur and Compose overlays remain above it.
             if (surface.isAvailable()) replaceVideoSurface(surface.getSurfaceTexture());
-            player.setVolume(1f);
+            player.setVolume(0.5f);
             player.setRepeatMode(Player.REPEAT_MODE_OFF);
             player.addListener(new Player.Listener() {
                 @Override public void onRenderedFirstFrame() {
@@ -257,6 +257,11 @@ public final class TrailerBannerView extends FrameLayout {
                         viewport.animate().cancel();
                         viewport.setAlpha(0f);
                         viewport.setVisibility(View.INVISIBLE);
+                        if (manualStart && player != null) {
+                            player.seekTo(0L);
+                            started = false;
+                            startRequested = false;
+                        }
                         TrailerDiagnostics.log(getContext(), "Trailer ended; original hero artwork restored");
                     }
                 }
@@ -264,6 +269,10 @@ public final class TrailerBannerView extends FrameLayout {
                     viewport.animate().cancel();
                     viewport.setAlpha(0f);
                     viewport.setVisibility(View.INVISIBLE);
+                    if (manualStart) {
+                        started = false;
+                        startRequested = false;
+                    }
                     TrailerDiagnostics.error(getContext(), "ExoPlayer error videoId=" + videoId, error);
                 }
             });
@@ -296,7 +305,7 @@ public final class TrailerBannerView extends FrameLayout {
         task = worker.submit(new Runnable() {
             @Override public void run() {
                 try {
-                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 1080, true);
+                    final TrailerPlaybackSourceV2 source = NexTv_trailer_extractor.extract(id, 720, true);
                     if (Thread.currentThread().isInterrupted()) return;
                     main.post(new Runnable() {
                         @Override public void run() {
@@ -355,7 +364,9 @@ public final class TrailerBannerView extends FrameLayout {
         super.onAttachedToWindow();
         if (manualStart) TrailerCompose.registerDetailsView(this);
         if (player != null && videoId != null) {
-            started = false; autoplayAt = manualStart ? 0L : System.currentTimeMillis() + 5000L;
+            started = false;
+            if (manualStart) startRequested = false;
+            autoplayAt = manualStart ? 0L : System.currentTimeMillis() + 5000L;
             player.seekTo(0L); player.setPlayWhenReady(false);
             main.removeCallbacks(autoplay);
             if (!manualStart) main.postDelayed(autoplay, 5000L);
