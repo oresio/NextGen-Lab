@@ -53,6 +53,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -613,19 +614,80 @@ private fun TvScreen() {
     }
 }
 
+private fun normalizeChannelKey(value: String): String {
+    val base = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .lowercase()
+        .replace(Regex("\\b(sd|hd|fhd|uhd|4k|hevc|h265|h264|4k hdr)\\b"), " ")
+        .replace(Regex("[^a-z0-9]+"), "_")
+        .trim('_')
+    return base
+}
+
+private fun piconAliases(channelName: String): List<String> {
+    val key = normalizeChannelKey(channelName)
+    val aliases = linkedMapOf<String, List<String>>(
+        "sport_tv_1" to listOf("sporttv1", "sport_tv1", "sporttv_1"),
+        "sport_tv_2" to listOf("sporttv2", "sport_tv2"),
+        "sport_tv_3" to listOf("sporttv3", "sport_tv3"),
+        "sport_tv_4" to listOf("sporttv4", "sport_tv4"),
+        "sport_tv_5" to listOf("sporttv5", "sport_tv5"),
+        "sport_tv_6" to listOf("sporttv6", "sport_tv6"),
+        "rtp_1" to listOf("rtp1", "rtp"),
+        "rtp_2" to listOf("rtp2"),
+        "rtp_3" to listOf("rtp3"),
+        "rtp_memoria" to listOf("rtpmemoria"),
+        "sic" to listOf("sic_hd"),
+        "tvi" to listOf("tvi_hd"),
+        "cnn_portugal" to listOf("cnnportugal", "cnn_pt"),
+        "cnn" to listOf("cnn_international"),
+        "cmtv" to listOf("cm_tv"),
+        "canal_11" to listOf("canal11"),
+        "eleven_1" to listOf("eleven1", "eleven_sports_1"),
+        "eleven_2" to listOf("eleven2", "eleven_sports_2"),
+        "eleven_3" to listOf("eleven3", "eleven_sports_3"),
+        "eleven_4" to listOf("eleven4", "eleven_sports_4"),
+        "eleven_5" to listOf("eleven5", "eleven_sports_5"),
+        "eleven_6" to listOf("eleven6", "eleven_sports_6"),
+        "tv_cine_action" to listOf("tvcineaction", "tvcine_action"),
+        "tv_cine_edition" to listOf("tvcineedition", "tvcine_edition"),
+        "tv_cine_emotion" to listOf("tvcineemotion", "tvcine_emotion"),
+        "tv_cine_top" to listOf("tvcinetop", "tvcine_top"),
+        "discovery_channel" to listOf("discovery"),
+        "national_geographic" to listOf("natgeo", "nat_geo"),
+        "nat_geo_wild" to listOf("natgeowild", "nat_geo_wild")
+    )
+    val result = linkedSetOf(key)
+    aliases[key]?.let { result.addAll(it) }
+    aliases.forEach { (canonical, variants) -> if (key in variants) { result.add(canonical); result.addAll(variants) } }
+    return result.toList()
+}
+
 @Composable
-private fun TvChannelLogo(name: String, logoUrl: String, large: Boolean = false) {
+private fun TvChannelLogo(name: String, providerLogoUrl: String, large: Boolean = false) {
+    val context = LocalContext.current
     val size = if (large) 92.dp else 54.dp
+    val localPicon = remember(name) {
+        piconAliases(name).firstNotNullOfOrNull { key ->
+            val resourceName = "picon_" + key
+            context.resources.getIdentifier(resourceName, "drawable", context.packageName).takeIf { it != 0 }
+        }
+    }
     Box(Modifier.size(size).clip(RoundedCornerShape(10.dp))
         .background(Color(0xAA0A1B28))
         .border(1.dp, Color(0x6679DDF5), RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center) {
-        if (logoUrl.isNotBlank()) {
-            AsyncImage(model = logoUrl, contentDescription = "Logótipo $name",
+        when {
+            localPicon != null -> androidx.compose.foundation.Image(
+                painter = painterResource(localPicon),
+                contentDescription = "Logótipo Rflex $name",
+                modifier = Modifier.fillMaxSize().padding(5.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+            providerLogoUrl.isNotBlank() -> AsyncImage(model = providerLogoUrl, contentDescription = "Logótipo alternativo $name",
                 modifier = Modifier.fillMaxSize().padding(5.dp),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-        } else {
-            Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
+            else -> Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
                 color = Cyan, fontSize = if (large) 27.sp else 17.sp, fontWeight = FontWeight.Bold)
         }
     }
