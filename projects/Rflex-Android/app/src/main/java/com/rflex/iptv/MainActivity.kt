@@ -36,6 +36,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
@@ -136,7 +145,7 @@ private fun RflexApp(initialPage: String = "Início") {
                 Spacer(Modifier.height(18.dp))
                 when (page) {
                     "TV" -> TvScreen()
-                    "Filmes" -> CatalogScreen("Filmes Populares", listOf("The Batman", "Oppenheimer", "Dune: Parte Dois", "Blade Runner 2049", "Interstellar", "Matrix"), selectedContent.title) { selectedContent = featuredContent(it) }
+                    "Filmes" -> VodScreen()
                     "Séries" -> CatalogScreen("Séries em Alta", listOf("The Last of Us", "House of the Dragon", "Shogun", "Stranger Things", "The Boys", "Fallout"), selectedContent.title) { selectedContent = featuredContent(it) }
                     "Pesquisar" -> SearchScreen()
                     "Perfil" -> SettingsScreen()
@@ -297,6 +306,113 @@ private fun CatalogScreen(title: String, items: List<String>, selectedTitle: Str
             SectionTitle(title)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(items) { name -> PosterTile(name, selectedTitle == name) { onSelect(name) } } }
         }
+    }
+}
+
+@Composable
+private fun VodScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var streams by remember { mutableStateOf<List<com.rflex.iptv.data.VodStream>>(emptyList()) }
+    var selected by remember { mutableStateOf<com.rflex.iptv.data.VodStream?>(null) }
+    var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        try {
+            val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            val saved = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "", prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "", prefs.getString("list_name", "Lista") ?: "Lista")
+            account = saved
+            if (saved.server.isBlank()) error = "Adiciona primeiro uma lista Xtream nas definições."
+            else {
+                streams = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getVodStreams(saved) }
+                if (streams.isEmpty()) error = "A lista não devolveu filmes VOD."
+            }
+        } catch (e: Exception) { error = e.message ?: "Falha ao carregar VOD." }
+        loading = false
+    }
+    val filtered = remember(streams, query) { streams.filter { it.name.contains(query, true) } }
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1.05f).fillMaxHeight().background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x5579C8E5), RoundedCornerShape(18.dp)).padding(14.dp)) {
+            SectionTitle("Filmes VOD")
+            InputField("Pesquisar", query, { query = it }, "Título do filme")
+            when {
+                loading -> Text("A carregar filmes da lista…", color = Muted)
+                error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8), fontSize = 15.sp)
+                else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(filtered) { movie ->
+                        Surface(onClick = { selected = movie }, color = if (selected?.streamId == movie.streamId) Blue else Panel2,
+                            shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, if (selected?.streamId == movie.streamId) Cyan else Color(0x5579C8E5))) {
+                            Column(Modifier.width(150.dp).padding(10.dp)) {
+                                Text(movie.name, color = Color.White, fontSize = 14.sp, maxLines = 3)
+                                Text("VOD", color = Cyan, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Column(Modifier.weight(1.35f).fillMaxHeight().background(Panel.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x5579C8E5), RoundedCornerShape(18.dp)).padding(14.dp)) {
+            val movie = selected
+            if (movie == null || account == null) {
+                Text("Selecciona um filme para abrir o player.", color = Muted, fontSize = 17.sp)
+            } else {
+                Text(movie.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                VodPlayer(account!!, movie)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rflex.iptv.data.VodStream) {
+    val context = LocalContext.current
+    val url = remember(account, movie) { com.rflex.iptv.data.XtreamClient.buildVodUrl(account, movie) }
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+        }
+    }
+    var playing by remember(url) { mutableStateOf(false) }
+    var duration by remember(url) { mutableStateOf(0L) }
+    var position by remember(url) { mutableStateOf(0L) }
+    DisposableEffect(player) { onDispose { player.release() } }
+    LaunchedEffect(player) {
+        while (true) {
+            duration = player.duration.coerceAtLeast(0L)
+            position = player.currentPosition.coerceAtLeast(0L)
+            playing = player.isPlaying
+            delay(500)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
+            factory = { viewContext -> PlayerView(viewContext).apply {
+                useController = false
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                player = this@VodPlayer.player
+            } }, update = { it.player = player })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(onClick = { if (player.isPlaying) player.pause() else player.play() },
+                color = Blue, shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Cyan)) {
+                Text(if (playing) "Ⅱ" else "▶", Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 18.sp)
+            }
+            Text("%02d:%02d".format(position / 60000, (position / 1000) % 60), color = Color.White, fontSize = 12.sp)
+            Slider(value = if (duration > 0) position.toFloat() / duration else 0f, onValueChange = { player.seekTo((it * duration).toLong()) },
+                modifier = Modifier.weight(1f))
+            Text("%02d:%02d".format(duration / 60000, (duration / 1000) % 60), color = Muted, fontSize = 12.sp)
+        }
+        Text("PLAYER • VOD • CONTROLOS Rflex", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
