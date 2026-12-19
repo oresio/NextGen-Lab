@@ -2,7 +2,11 @@ name: NexTV r11 - details trailer 1080p build and audit
 on:
   push:
     branches: [fix/tmdb-poster-fallback-r11]
-    paths:\n      - 'tools/nextv350-patches/src/app/nextv/trailer/**'\n      - 'tools/nextv350-patches/patch_detail_trailer.py'\n      - '.github/workflows/r11-details-trailer-audit.yml'\n      - '.github/workflows/r11-details-trailer-build.yml'
+    paths:
+      - 'tools/nextv350-patches/src/app/nextv/trailer/**'
+      - 'tools/nextv350-patches/patch_detail_trailer.py'
+      - '.github/workflows/r11-details-trailer-audit.yml'
+      - '.github/workflows/r11-details-trailer-build.yml'
   workflow_dispatch:
 permissions:
   contents: read
