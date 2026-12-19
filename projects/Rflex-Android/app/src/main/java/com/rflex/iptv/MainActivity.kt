@@ -47,6 +47,9 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.rflex.iptv.ui.components.RflexToastHost
+import com.rflex.iptv.ui.components.RflexToastManager
+import com.rflex.iptv.ui.components.RflexToastType
 
 private val Night = Color(0xFF061521)
 private val Panel = Color(0xD91B3040)
@@ -153,6 +156,7 @@ private fun RflexApp(initialPage: String = "Início") {
                     else -> HomeScreen(selectedContent) { selectedContent = it }
                 }
             }
+            RflexToastHost()
         }
     }
 }
@@ -562,10 +566,11 @@ private fun AddListScreen() {
                                 context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", true).apply()
                                 success = true
                                 message = "Ligação validada e lista guardada. Estado: ${result.status}."
+                                RflexToastManager.show("Lista Xtream ligada com sucesso", RflexToastType.INFO)
                             } catch (e: Exception) {
                                 message = "Ligação validada, mas não foi possível guardar a lista: ${e.message}"
                             }
-                        } else message = result.message
+                        } else { message = result.message; RflexToastManager.show(result.message, RflexToastType.ERROR) }
                         busy = false
                     }
                 }
