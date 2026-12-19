@@ -41,7 +41,7 @@ jobs:
           grep -q 'unregisterDetailsView(this)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'if (manualStart) TrailerCompose.registerDetailsView(this)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'player.setVolume(0.5f)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
-          grep -q 'NexTv_trailer_extractor.extract(id, 720, true)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
+          grep -q 'NexTv_trailer_extractor.extract(id, 1080, true)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           grep -q 'player.seekTo(0L)' tools/nextv350-patches/src/app/nextv/trailer/TrailerBannerView.java
           ! grep -q 'startActivity' decoded/smali*/Ca/r.smali
           echo "PASS: Ca.r.a now routes to inline details player; no external activity launch remains." >> report/patched-button-audit.txt
