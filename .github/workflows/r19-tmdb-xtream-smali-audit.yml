@@ -1,0 +1,38 @@
+name: r19 TMDB Xtream VOD smali audit
+on:
+  push:
+    branches: [fix/tmdb-poster-fallback-r11]
+    paths: [.github/workflows/r19-tmdb-xtream-smali-audit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download and verify r11
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors "https://github.com/oresio/NextGen-Lab/releases/download/NexTv-3.5.0-r11/NexTv_3.5.0_r11.apk" -o r11.apk
+          echo "bbf384554d0dc7ea9d1e85bcc7c47db5ea2f85f1946a6bd6fb0930550dffd5d5  r11.apk" | sha256sum -c -
+      - name: Decode and extract Xtream VOD mapper
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-all-errors https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool -o apktool
+          curl -fL --retry 5 --retry-all-errors https://bitbucket.org/iBotPeaches/apktool/downloads/apktool_2.11.1.jar -o apktool.jar
+          chmod +x apktool
+          sudo mv apktool /usr/local/bin/apktool
+          sudo mv apktool.jar /usr/local/bin/apktool.jar
+          apktool d -f r11.apk -o decoded
+          mkdir -p reports
+          find decoded -path '*/me/C13054b.smali' -print -exec cp --parents {} reports/ \;
+          find decoded -path '*/ne/C13353c.smali' -print -exec cp --parents {} reports/ \;
+          find decoded -path '*/p375Sd/AbstractC5421f.smali' -print -exec cp --parents {} reports/ \;
+          grep -RniE 'TmdbId|Known|Unknown|tmdb_id|C13054b' decoded/smali_classes* --include='*.smali' > reports/tmdb-smali-hits.txt || true
+          test -s reports/tmdb-smali-hits.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NexTV_r19_tmdb_xtream_smali_audit
+          path: reports/**
+          retention-days: 14
