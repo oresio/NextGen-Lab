@@ -58,3 +58,38 @@ if method.index(bridge_call) > method.index(coil_call):
 text = text[:method_start] + method + text[method_end:]
 target.write_text(text, encoding="utf-8")
 print("PASS: backdrop node replaced by a single image+video view; foreground poster Coil call preserved.")
+
+# The existing details "Trailer" button calls Ca.r.a(md.k$c). Replace only
+# its external ACTION_VIEW launcher with the native inline player start action.
+button_candidates = list(root.glob("smali*/Ca/r.smali"))
+if len(button_candidates) != 1:
+    raise SystemExit(
+        "expected exactly one Ca/r.smali details Trailer action; "
+        f"found {len(button_candidates)}: {button_candidates}"
+    )
+button_file = button_candidates[0]
+button_text = button_file.read_text(encoding="utf-8")
+button_start = button_text.find(".method public final a(Lmd/k$c;)Lud/a;")
+if button_start < 0:
+    raise SystemExit("existing details Trailer button action Ca.r.a(md.k$c) not found")
+button_end = button_text.find(".end method", button_start)
+if button_end < 0:
+    raise SystemExit("details Trailer button action end not found")
+button_end += len(".end method")
+button_method = button_text[button_start:button_end]
+if "startActivity" not in button_method or "vnd.youtube://" not in button_method:
+    raise SystemExit("Ca.r.a is not the expected external YouTube button action; refusing patch")
+replacement_method = """ .method public final a(Lmd/k$c;)Lud/a;
+    .locals 2
+
+    invoke-static {}, Lapp/nextv/trailer/TrailerCompose;->startDetailsTrailer()V
+
+    sget-object v0, Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;
+    new-instance v1, Lud/a$c;
+    invoke-direct {v1, v0}, Lud/a$c;-><init>(Ljava/lang/Object;)V
+    return-object v1
+.end method""".lstrip()
+button_text = button_text[:button_start] + replacement_method + button_text[button_end:]
+button_file.write_text(button_text, encoding="utf-8")
+print("PASS: details Trailer button now starts the inline TextureView player; external YouTube intents removed.")
+
