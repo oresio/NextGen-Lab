@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private val Night = Color(0xFF061521)
 private val Panel = Color(0xD91B3040)
@@ -76,9 +77,7 @@ private fun Header(selected: String, onSelect: (String) -> Unit) {
         Text("Rflex ", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text("IPTV", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(34.dp))
-        listOf("Início", "TV", "Filmes", "Séries").forEach { item ->
-            NavItem(item, selected == item) { onSelect(item) }
-        }
+        listOf("Início", "TV", "Filmes", "Séries").forEach { item -> NavItem(item, selected == item) { onSelect(item) } }
         Spacer(Modifier.weight(1f))
         NavItem("⌕", selected == "Pesquisar") { onSelect("Pesquisar") }
         NavItem("♙", selected == "Perfil") { onSelect("Perfil") }
@@ -91,13 +90,9 @@ private fun Header(selected: String, onSelect: (String) -> Unit) {
 private fun NavItem(label: String, active: Boolean, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val chosen = active || focused
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.padding(horizontal = 4.dp).onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(24.dp),
-        color = if (chosen) Blue else Color.Transparent,
-        border = if (chosen) BorderStroke(1.dp, Cyan) else null
-    ) {
+    Surface(onClick = onClick, modifier = Modifier.padding(horizontal = 4.dp).onFocusChanged { focused = it.isFocused },
+        shape = RoundedCornerShape(24.dp), color = if (chosen) Blue else Color.Transparent,
+        border = if (chosen) BorderStroke(1.dp, Cyan) else null) {
         Text(label, Modifier.padding(horizontal = 17.dp, vertical = 10.dp), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -114,26 +109,51 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun HomeScreen() {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth().weight(1.15f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1.2f).fillMaxHeight().padding(start = 16.dp, top = 24.dp), verticalArrangement = Arrangement.Center) {
-                Text("D U N E", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
-                Text("2024   Ação   Ficção Científica   4K   Dolby Atmos", color = Muted, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                Text("TMDB  8.7     IMDb  8.6", color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text("Paul Atreides une-se a Chani e aos Fremen numa jornada de vingança contra os conspiradores que destruíram a sua família.", color = Color.White, fontSize = 16.sp)
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ActionPill("▶  Assistir", true)
-                    ActionPill("ⓘ  Detalhes", false)
-                }
-            }
-            Box(Modifier.weight(0.8f).fillMaxHeight().padding(12.dp).background(Panel2, RoundedCornerShape(18.dp)).border(2.dp, Cyan, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                Text("TRAILER", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            }
-        }
+        BannerHero()
         PosterRow("Mais Vistos", listOf("Dune: Parte Dois", "The Batman", "Oppenheimer", "The Last of Us", "Blade Runner 2049", "Interstellar", "Matrix", "Spider-Man"))
         PosterRow("Continuar a Ver", listOf("The Last of Us", "Dune", "Oppenheimer", "Matrix", "Interstellar"))
+    }
+}
+
+@Composable
+private fun BannerHero() {
+    var trailerStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(5_000)
+        trailerStarted = true
+    }
+
+    Box(
+        Modifier.fillMaxWidth().height(330.dp).background(Color(0xFF142A38), RoundedCornerShape(18.dp))
+    ) {
+        // Layer 1: poster before timeout, then the inline trailer surface replaces it.
+        if (trailerStarted) {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF6A5036), Color(0xFF183443), Color(0xFF071521)))))
+            Text("TRAILER · superfície de vídeo", Modifier.align(Alignment.Center), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        } else {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF8A6948), Color(0xFF334B56), Color(0xFF071521)))))
+            Text("CARTAZ", Modifier.align(Alignment.Center), color = Color(0x99FFFFFF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+        // Layer 2: gradients stay above the video/poster for text readability.
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0061521), Color(0xA0061521), Color(0x22061521)))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66061521)))))
+        // Layer 3: every banner element is drawn above the trailer surface.
+        Column(Modifier.fillMaxHeight().fillMaxWidth(0.66f).padding(start = 22.dp, top = 24.dp, bottom = 20.dp), verticalArrangement = Arrangement.Center) {
+            Text("D U N E", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Light)
+            Text("2024   Ação   Ficção Científica   4K   Dolby Atmos", color = Muted, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("TMDB  8.7     IMDb  8.6", color = Cyan, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("Paul Atreides une-se a Chani e aos Fremen numa jornada de vingança contra os conspiradores que destruíram a sua família.", color = Color.White, fontSize = 16.sp)
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionPill("▶  Assistir", true)
+                ActionPill("ⓘ  Detalhes", false)
+            }
+        }
+        if (trailerStarted) {
+            Text("TRAILER", Modifier.align(Alignment.TopEnd).padding(18.dp).background(Color(0x9906111B), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White, fontSize = 14.sp)
+        }
     }
 }
 
@@ -141,23 +161,17 @@ private fun HomeScreen() {
 private fun PosterRow(title: String, names: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(title)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(names) { name -> PosterTile(name) }
-        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(names) { name -> PosterTile(name) } }
     }
 }
 
 @Composable
 private fun PosterTile(name: String) {
     var focused by remember { mutableStateOf(false) }
-    Box(
-        Modifier.width(132.dp).height(174.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16))), RoundedCornerShape(12.dp))
-            .border(if (focused) 3.dp else 1.dp, if (focused) Cyan else Color(0x885B7889), RoundedCornerShape(12.dp))
-            .focusable(),
-        contentAlignment = Alignment.BottomStart
-    ) {
+    Box(Modifier.width(132.dp).height(174.dp).onFocusChanged { focused = it.isFocused }
+        .background(Brush.verticalGradient(listOf(Color(0xFF31566A), Color(0xFF101E2B), Color(0xFF050D16))), RoundedCornerShape(12.dp))
+        .border(if (focused) 3.dp else 1.dp, if (focused) Cyan else Color(0x885B7889), RoundedCornerShape(12.dp)).focusable(),
+        contentAlignment = Alignment.BottomStart) {
         Text(name, Modifier.fillMaxWidth().background(Color(0x9906111B)).padding(8.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -165,13 +179,9 @@ private fun PosterTile(name: String) {
 @Composable
 private fun ActionPill(text: String, primary: Boolean) {
     var focused by remember { mutableStateOf(false) }
-    Surface(
-        onClick = {},
-        modifier = Modifier.onFocusChanged { focused = it.isFocused },
-        shape = RoundedCornerShape(22.dp),
+    Surface(onClick = {}, modifier = Modifier.onFocusChanged { focused = it.isFocused }, shape = RoundedCornerShape(22.dp),
         color = if (primary || focused) Blue else Panel2,
-        border = BorderStroke(if (focused) 2.dp else 1.dp, if (primary || focused) Cyan else Color(0x885B7889))
-    ) {
+        border = BorderStroke(if (focused) 2.dp else 1.dp, if (primary || focused) Cyan else Color(0x885B7889))) {
         Text(text, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -216,11 +226,9 @@ private fun SearchScreen() {
             Text("⌕  Pesquisar conteúdo", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text("Introduza o título a procurar", color = Muted, fontSize = 17.sp)
             val rows = listOf("1 2 3 4 5 6 7 8 9 0", "Q W E R T Y U I O P", "A S D F G H J K L", "Z X C V B N M")
-            rows.forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    row.split(" ").forEach { key -> Surface(onClick = {}, color = Panel2, shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, Color(0x775B8294))) { Text(key, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp) } }
-                }
-            }
+            rows.forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                row.split(" ").forEach { key -> Surface(onClick = {}, color = Panel2, shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, Color(0x775B8294))) { Text(key, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp) } }
+            } }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SectionTitle("Resultados")
