@@ -216,8 +216,6 @@ private fun Header(selected: String, onSelect: (String) -> Unit) {
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("▶", color = Cyan, fontSize = 31.sp, fontWeight = FontWeight.Black)
-        Spacer(Modifier.width(8.dp))
         Text("Rflex ", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Text("IPTV", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(34.dp))
