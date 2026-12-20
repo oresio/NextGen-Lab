@@ -666,8 +666,17 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         AndroidView(
             modifier = Modifier.fillMaxWidth().height(270.dp).background(Color.Black, RoundedCornerShape(12.dp)),
-            factory = { ctx -> PlayerView(ctx).apply { useController = false; this.resizeMode = resizeMode; player.let { this.player = it } },
-            update = { it.player = player; it.resizeMode = resizeMode }
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    this.resizeMode = resizeMode
+                    this.player = player
+                }
+            },
+            update = { view ->
+                view.player = player
+                view.resizeMode = resizeMode
+            }
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             PlayerMenuButton(if (playing) "PAUSA" else "REPRODUZIR") { if (player.isPlaying) player.pause() else player.play() }
