@@ -9,14 +9,27 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,28 +37,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.rflex.iptv.data.*
-import com.rflex.iptv.playback.youtube.RflexTmdbTrailerResolver
 import com.rflex.iptv.playback.youtube.TrailerStreams
 import com.rflex.iptv.ui.theme.RflexBrandLogo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private data class RflexUnifiedCard(
-    val key: String,
-    val title: String,
-    val poster: String,
-    val movie: VodStream? = null,
-    val series: SeriesStream? = null
-) {
-    val isSeries: Boolean get() = series != null
+enum class RflexMainTab(val label: String, val icon: ImageVector) {
+    INICIO("Início", Icons.Rounded.Home),
+    TV("Tv", Icons.Rounded.LiveTv),
+    FILMES("Filmes", Icons.Rounded.Movie),
+    SERIES("Series", Icons.Rounded.VideoLibrary)
 }
 
-/**
- * Unified home/catalog screen. Uses the app's real XtreamAccount and XtreamClient models.
- * Trailer URL resolution is injected so the existing extractor/resolver can be connected
- * without coupling the UI to a particular YouTube extraction implementation.
- */
+private data class RflexHomeCard(
+    val id: String,
+    val title: String,
+    val posterUrl: String?,
+    val isSeries: Boolean,
+    val vod: VodStream? = null,
+    val series: SeriesStream? = null
+)
+
 @Composable
 fun RflexUnifiedHomeScreen(
     account: XtreamAccount,
@@ -57,18 +70,19 @@ fun RflexUnifiedHomeScreen(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    var currentTab by remember { mutableStateOf("Início") }
+    var currentTab by remember { mutableStateOf(RflexMainTab.INICIO) }
     var movies by remember { mutableStateOf<List<VodStream>>(emptyList()) }
     var series by remember { mutableStateOf<List<SeriesStream>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
-    var focused by remember { mutableStateOf<RflexUnifiedCard?>(null) }
-    var metadata by remember { mutableStateOf<EnrichedMediaMetadata?>(null) }
-    var trailer by remember { mutableStateOf<TrailerStreams?>(null) }
+    var focusedCard by remember { mutableStateOf<RflexHomeCard?>(null) }
+    var heroMetadata by remember { mutableStateOf<EnrichedMediaMetadata?>(null) }
+    var activeTrailer by remember { mutableStateOf<TrailerStreams?>(null) }
+    val watchButtonFocus = remember { FocusRequester() }
     val metadataService = remember { RflexMetadataService() }
 
     LaunchedEffect(account) {
-        loading = true
+        isLoading = true
         loadError = ""
         try {
             val result = withContext(Dispatchers.IO) {
@@ -76,144 +90,203 @@ fun RflexUnifiedHomeScreen(
             }
             movies = result.first
             series = result.second
-            focused = movies.firstOrNull()?.let { RflexUnifiedCard("m${it.streamId}", it.name, it.streamIcon, movie = it) }
-                ?: series.firstOrNull()?.let { RflexUnifiedCard("s${it.seriesId}", it.name, it.cover, series = it) }
+            focusedCard = movies.firstOrNull()?.let {
+                RflexHomeCard("movie_${it.streamId}", it.name, it.streamIcon, false, vod = it)
+            } ?: series.firstOrNull()?.let {
+                RflexHomeCard("series_${it.seriesId}", it.name, it.cover, true, series = it)
+            }
+            runCatching { watchButtonFocus.requestFocus() }
         } catch (error: Exception) {
             loadError = error.message ?: "Não foi possível carregar o catálogo Xtream."
         } finally {
-            loading = false
+            isLoading = false
         }
     }
 
-    val movieCards = remember(movies) { movies.map { RflexUnifiedCard("m${it.streamId}", it.name, it.streamIcon, movie = it) } }
-    val seriesCards = remember(series) { series.map { RflexUnifiedCard("s${it.seriesId}", it.name, it.cover, series = it) } }
-    val visible = remember(currentTab, movieCards, seriesCards) {
+    val movieCards = remember(movies) {
+        movies.map { RflexHomeCard("movie_${it.streamId}", it.name, it.streamIcon, false, vod = it) }
+    }
+    val seriesCards = remember(series) {
+        series.map { RflexHomeCard("series_${it.seriesId}", it.name, it.cover, true, series = it) }
+    }
+    val displayedItems = remember(currentTab, movieCards, seriesCards) {
         when (currentTab) {
-            "Filmes" -> movieCards
-            "Séries" -> seriesCards
-            else -> (movieCards.take(15) + seriesCards.take(15))
+            RflexMainTab.FILMES -> movieCards
+            RflexMainTab.SERIES -> seriesCards
+            else -> movieCards.take(15) + seriesCards.take(15)
         }
     }
 
-    LaunchedEffect(currentTab, visible) {
-        if (focused !in visible && visible.isNotEmpty()) focused = visible.first()
+    LaunchedEffect(currentTab, displayedItems) {
+        if (displayedItems.isNotEmpty() && focusedCard !in displayedItems) focusedCard = displayedItems.first()
     }
 
-    LaunchedEffect(focused) {
-        val card = focused ?: return@LaunchedEffect
-        metadata = null
-        trailer = null
+    LaunchedEffect(focusedCard) {
+        val card = focusedCard ?: return@LaunchedEffect
+        heroMetadata = null
+        activeTrailer = null
         delay(550L)
-        val resolved = metadataService.fetchMetadata(card.title, card.isSeries)
-        metadata = resolved
-        if (resolved != null) {
-            trailer = runCatching { extractTrailer(resolved.tmdbId, card.isSeries) }.getOrNull()
-        }
+        val meta = metadataService.fetchMetadata(card.title, isSeries = card.isSeries)
+        heroMetadata = meta
+        if (meta != null) activeTrailer = runCatching {
+            extractTrailer(meta.tmdbId, card.isSeries)
+        }.getOrNull()
     }
 
     RflexHeroTrailerBanner(
-        backdropUrl = metadata?.backdropUrl ?: focused?.poster,
-        trailerStreamUrl = trailer?.video?.url,
-        trailerAudioUrl = trailer?.audio?.url,
+        backdropUrl = heroMetadata?.backdropUrl ?: focusedCard?.posterUrl,
+        trailerStreamUrl = activeTrailer?.video?.url,
+        trailerAudioUrl = activeTrailer?.audio?.url,
         isBannerActive = isScreenActive
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 26.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Barra superior: logótipo, separadores com ícones, pesquisa e definições.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 RflexBrandLogo()
-                Spacer(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.background(Color(0x800E1B2E), CircleShape)
-                        .border(1.dp, Color(0x4D38BDF8), CircleShape).padding(5.dp)) {
-                    listOf("Início", "TV", "Filmes", "Séries").forEach { tab ->
+                Row(
+                    Modifier.background(Color(0x800E1B2E), CircleShape)
+                        .border(1.dp, Color(0x4D38BDF8), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RflexMainTab.values().forEach { tab ->
                         var tabFocused by remember { mutableStateOf(false) }
-                        Surface(onClick = { if (tab == "TV") onOpenLiveTv() else currentTab = tab },
-                            color = when { tabFocused -> Color(0xFF00B4FF); currentTab == tab -> Color(0xFF0077FF); else -> Color.Transparent },
+                        val selected = currentTab == tab
+                        Surface(
+                            onClick = {
+                                if (tab == RflexMainTab.TV) onOpenLiveTv() else currentTab = tab
+                            },
+                            color = when {
+                                tabFocused -> Color(0xFF00B4FF)
+                                selected -> Color(0xFF0077FF)
+                                else -> Color.Transparent
+                            },
                             shape = CircleShape,
-                            modifier = Modifier.height(38.dp).onFocusChanged { tabFocused = it.isFocused }) {
-                            Box(Modifier.padding(horizontal = 17.dp), contentAlignment = Alignment.Center) {
-                                Text(tab, color = Color.White, fontSize = 13.sp,
-                                    fontWeight = if (currentTab == tab || tabFocused) FontWeight.Bold else FontWeight.Medium)
+                            modifier = Modifier.height(38.dp).onFocusChanged { tabFocused = it.isFocused }.focusable()
+                        ) {
+                            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(tab.icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tab.label, color = Color.White, fontSize = 14.sp,
+                                    fontWeight = if (selected || tabFocused) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                TopAction("⌕", onOpenSearch)
-                TopAction("⚙", onOpenSettings)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TopIconCircle(Icons.Rounded.Search, "Pesquisar", onOpenSearch)
+                    TopIconCircle(Icons.Rounded.Settings, "Definições", onOpenSettings)
+                }
             }
 
-            Spacer(Modifier.height(18.dp))
-            Column(Modifier.widthIn(max = 540.dp).weight(1f), verticalArrangement = Arrangement.Center) {
-                val logo = metadata?.clearLogoUrl
-                if (!logo.isNullOrBlank()) AsyncImage(logo, focused?.title, Modifier.height(78.dp).widthIn(max = 360.dp), contentScale = ContentScale.Fit)
-                else Text(metadata?.title ?: focused?.title ?: "Rflex", color = Color.White, fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(26.dp))
+
+            // Hero com a mesma coluna e hierarquia visual do componente fornecido.
+            Column(
+                Modifier.width(520.dp).weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val clearLogo = heroMetadata?.clearLogoUrl
+                if (!clearLogo.isNullOrBlank()) {
+                    AsyncImage(clearLogo, focusedCard?.title, Modifier.height(82.dp).widthIn(max = 360.dp),
+                        contentScale = ContentScale.Fit)
+                } else {
+                    Text(heroMetadata?.title ?: focusedCard?.title ?: "Rflex", color = Color.White,
+                        fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    metadata?.year?.takeIf { it.isNotBlank() }?.let { InfoPill(it) }
-                    InfoPill("TMDB ${metadata?.tmdbScore ?: "--"}", Color(0x3300E5FF), Color(0xFF00E5FF))
-                    metadata?.imdbScore?.let { InfoPill("IMDb $it", Color(0x33F5C518), Color(0xFFF5C518)) }
-                    metadata?.rottenTomatoes?.let { InfoPill("🍅 $it", Color(0x33FA320A), Color(0xFFFF6B4A)) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    heroMetadata?.year?.takeIf { it.isNotBlank() }?.let {
+                        HomeMetaChip(it, Color(0x33FFFFFF), Color.White)
+                    }
+                    HomeMetaChip("TMDB ${heroMetadata?.tmdbScore ?: "--}", Color(0x3300E5FF), Color(0xFF00E5FF))
+                    heroMetadata?.imdbScore?.let { HomeMetaChip("IMDb $it", Color(0x33F5C518), Color(0xFFF5C518)) }
+                    heroMetadata?.rottenTomatoes?.let { HomeMetaChip("🍅 $it", Color(0x33FA320A), Color(0xFFFF6B4A)) }
                 }
                 Spacer(Modifier.height(12.dp))
-                Text(metadata?.overview?.takeIf { it.isNotBlank() } ?: if (loading) "A carregar catálogo…" else "Seleciona um título para explorar.",
-                    color = Color(0xFFCBD5E1), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val card = focused
-                    var playFocused by remember { mutableStateOf(false) }
-                    Surface(onClick = {
-                        when {
-                            card?.movie != null -> onPlayVod(card.movie)
-                            card?.series != null -> onOpenSeriesDetails(card.series, metadata)
-                        }
-                    }, color = if (playFocused) Color(0xFF00B4FF) else Color(0xFF0077FF), shape = CircleShape,
-                        modifier = Modifier.height(44.dp).onFocusChanged { playFocused = it.isFocused }
-                            .border(1.dp, Color(0x6638BDF8), CircleShape)) {
-                        Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                            Text(if (card?.isSeries == true) "▶  Detalhes da série" else "▶  Assistir", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(heroMetadata?.overview?.takeIf { it.isNotBlank() }
+                    ?: if (isLoading) "A carregar catálogo…" else "Selecione um título para explorar…",
+                    color = Color(0xFFCBD5E1), fontSize = 14.sp, lineHeight = 20.sp,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    var watchFocused by remember { mutableStateOf(false) }
+                    Surface(
+                        onClick = {
+                            val card = focusedCard
+                            if (card?.series != null) onOpenSeriesDetails(card.series, heroMetadata)
+                            else card?.vod?.let(onPlayVod)
+                        },
+                        color = if (watchFocused) Color(0xFF00B4FF) else Color(0xFF0077FF),
+                        shape = CircleShape,
+                        modifier = Modifier.height(46.dp).focusRequester(watchButtonFocus)
+                            .onFocusChanged { watchFocused = it.isFocused }.focusable()
+                            .border(if (watchFocused) 2.dp else 1.dp,
+                                if (watchFocused) Color(0xFF80E5FF) else Color(0x6638BDF8), CircleShape)
+                    ) {
+                        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Assistir", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                    var detailFocused by remember { mutableStateOf(false) }
-                    Surface(onClick = { card?.series?.let { onOpenSeriesDetails(it, metadata) } },
-                        color = if (detailFocused) Color(0xFF00A8FF) else Color(0x660E1B2E), shape = CircleShape,
-                        modifier = Modifier.height(44.dp).onFocusChanged { detailFocused = it.isFocused }
-                            .border(1.dp, Color(0x6638BDF8), CircleShape)) {
-                        Box(Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                            Text("ⓘ  Detalhes", color = Color.White, fontWeight = FontWeight.Bold)
+                    var detailsFocused by remember { mutableStateOf(false) }
+                    Surface(
+                        onClick = { focusedCard?.series?.let { onOpenSeriesDetails(it, heroMetadata) } },
+                        color = if (detailsFocused) Color(0xFF00B4FF) else Color(0x660E1B2E),
+                        shape = CircleShape,
+                        modifier = Modifier.height(46.dp).onFocusChanged { detailsFocused = it.isFocused }.focusable()
+                            .border(if (detailsFocused) 2.dp else 1.dp,
+                                if (detailsFocused) Color(0xFF80E5FF) else Color(0x6638BDF8), CircleShape)
+                    ) {
+                        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Info, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Detalhes", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            Text(when (currentTab) { "Filmes" -> "▎ Filmes"; "Séries" -> "▎ Séries"; else -> "▎ Mais vistos" },
-                color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
+            val sectionTitle = when (currentTab) {
+                RflexMainTab.FILMES -> "▎ Filmes Populares"
+                RflexMainTab.SERIES -> "▎ Séries em Alta"
+                else -> "▎ Mais Vistos"
+            }
+            Text(sectionTitle, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
             when {
-                loading -> Text("A carregar filmes e séries Xtream…", color = Color(0xFFCBD5E1))
+                isLoading -> Text("A carregar filmes e séries Xtream…", color = Color(0xFFCBD5E1))
                 loadError.isNotBlank() -> Text(loadError, color = Color(0xFFFFC5A8))
-                visible.isEmpty() -> Text("Não existem títulos nesta categoria.", color = Color(0xFFCBD5E1))
-                else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(visible, key = { it.key }) { item ->
+                displayedItems.isEmpty() -> Text("Não existem títulos nesta categoria.", color = Color(0xFFCBD5E1))
+                else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(end = 48.dp)) {
+                    items(displayedItems.take(35), key = { it.id }) { card ->
                         var isFocused by remember { mutableStateOf(false) }
-                        val scale by animateFloatAsState(if (isFocused) 1.07f else 1f, label = "catalog-card")
-                        Surface(onClick = {
-                            focused = item
-                            when {
-                                item.movie != null -> Unit
-                                item.series != null -> Unit
-                            }
-                        }, modifier = Modifier.width(136.dp).height(190.dp).scale(scale)
-                            .onFocusChanged { isFocused = it.isFocused; if (it.isFocused) focused = item }
-                            .border(if (isFocused) 3.dp else 1.dp, if (isFocused) Color(0xFF00E5FF) else Color(0x335B7889), RoundedCornerShape(13.dp)),
-                            color = Color(0xFF0E1B2E), shape = RoundedCornerShape(13.dp)) {
-                            Box {
-                                if (item.poster.isNotBlank()) AsyncImage(item.poster, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE061521))))
-                                    .padding(8.dp)) {
-                                    Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
+                        val scale by animateFloatAsState(if (isFocused) 1.08f else 1f, label = "cardScale")
+                        Surface(
+                            onClick = {
+                                focusedCard = card
+                                if (card.series != null) onOpenSeriesDetails(card.series, heroMetadata)
+                                else card.vod?.let(onPlayVod)
+                            },
+                            color = Color(0xFF0E1B2E),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.width(134.dp).height(194.dp).scale(scale)
+                                .onFocusChanged {
+                                    isFocused = it.isFocused
+                                    if (it.isFocused) focusedCard = card
+                                }.focusable()
+                                .border(if (isFocused) 3.dp else 1.dp,
+                                    if (isFocused) Color(0xFF00E5FF) else Color(0x26FFFFFF),
+                                    RoundedCornerShape(14.dp))
+                        ) {
+                            if (!card.posterUrl.isNullOrBlank()) {
+                                AsyncImage(card.posterUrl, card.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             }
                         }
                     }
@@ -224,21 +297,25 @@ fun RflexUnifiedHomeScreen(
 }
 
 @Composable
-private fun TopAction(label: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Surface(onClick = onClick, color = if (focused) Color(0xFF00A8FF) else Color(0x800E1B2E),
-        shape = CircleShape, modifier = Modifier.size(42.dp).onFocusChanged { focused = it.isFocused }
-            .border(1.dp, if (focused) Color(0xFF80E5FF) else Color(0x4D38BDF8), CircleShape)) {
+private fun TopIconCircle(icon: ImageVector, description: String, onClick: () -> Unit) {
+    var isFocused by remember { mutableStateOf(false) }
+    Surface(
+        onClick = onClick,
+        color = if (isFocused) Color(0xFF00A8FF) else Color(0x800E1B2E),
+        shape = CircleShape,
+        modifier = Modifier.size(44.dp).onFocusChanged { isFocused = it.isFocused }.focusable()
+            .border(1.5.dp, if (isFocused) Color(0xFF80E5FF) else Color(0x4D38BDF8), CircleShape)
+    ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, color = Color.White, fontSize = 18.sp)
+            Icon(icon, description, tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
 
 @Composable
-private fun InfoPill(text: String, background: Color = Color(0x33FFFFFF), foreground: Color = Color.White) {
-    Surface(color = background, shape = RoundedCornerShape(8.dp)) {
-        Text(text, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+private fun HomeMetaChip(text: String, bgColor: Color, textColor: Color) {
+    Surface(color = bgColor, shape = RoundedCornerShape(8.dp)) {
+        Text(text, color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
