@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,8 @@ fun RflexHeroTrailerBanner(
     var isVideoReady by remember(trailerStreamUrl) { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(true) }
     var muteFocused by remember { mutableStateOf(false) }
+    val currentBannerActive by rememberUpdatedState(isBannerActive)
+    val currentTrailerUrl by rememberUpdatedState(trailerStreamUrl)
 
     val trailerPlayer = remember(context) {
         ExoPlayer.Builder(context).build().apply {
@@ -102,12 +105,12 @@ fun RflexHeroTrailerBanner(
         trailerPlayer.volume = if (isMuted) 0f else 1f
     }
 
-    DisposableEffect(trailerPlayer, lifecycleOwner, isBannerActive, trailerStreamUrl) {
+    DisposableEffect(trailerPlayer, lifecycleOwner) {
         val lifecycleObserver = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> trailerPlayer.pause()
                 Lifecycle.Event.ON_RESUME -> {
-                    if (isBannerActive && !trailerStreamUrl.isNullOrBlank()) {
+                    if (currentBannerActive && !currentTrailerUrl.isNullOrBlank()) {
                         trailerPlayer.play()
                     }
                 }
