@@ -52,6 +52,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.C
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.media3.exoplayer.ExoPlayer
@@ -642,10 +645,12 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
     var duration by remember(url) { mutableStateOf(0L) }
     var position by remember(url) { mutableStateOf(0L) }
     var activeMenu by remember(url) { mutableStateOf("") }
+    var availableTracks by remember(url) { mutableStateOf<Tracks?>(null) }
     var resizeMode by remember(url) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onTracksChanged(tracks: Tracks) { availableTracks = tracks }
         }
         player.addListener(listener)
         onDispose { player.removeListener(listener); player.release() }
@@ -685,10 +690,42 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
             containerColor = Color(0xF0102638),
             title = { Text(when (activeMenu) { "audio" -> "Áudio"; "legendas" -> "Legendas"; else -> "Formato de imagem" }, color = Color.White) },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     when (activeMenu) {
-                        "audio" -> Text("Seleção de faixa de áudio disponível através das faixas fornecidas pelo stream.", color = Muted)
-                        "legendas" -> Text("As legendas dependem das faixas disponibilizadas pelo stream.", color = Muted)
+                        "audio", "legendas" -> {
+                            val trackType = if (activeMenu == "audio") C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
+                            if (activeMenu == "legendas") {
+                                TextButton(onClick = {
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                                    activeMenu = ""
+                                }) { Text("Desligadas", color = Cyan) }
+                            }
+                            val groups = availableTracks?.groups.orEmpty()
+                            var found = false
+                            groups.forEach { group ->
+                                if (group.type == trackType) {
+                                    for (trackIndex in 0 until group.length) {
+                                        if (group.isTrackSupported(trackIndex)) {
+                                            found = true
+                                            val format = group.getTrackFormat(trackIndex)
+                                            val language = format.language?.takeIf { it.isNotBlank() } ?: "Idioma desconhecido"
+                                            val description = format.label?.takeIf { it.isNotBlank() }
+                                                ?: if (activeMenu == "audio") "Faixa de áudio" else "Legendas"
+                                            TextButton(onClick = {
+                                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                                    .setTrackTypeDisabled(trackType, false)
+                                                    .clearOverridesOfType(trackType)
+                                                    .addOverride(TrackSelectionOverride(group.mediaTrackGroup, listOf(trackIndex)))
+                                                    .build()
+                                                activeMenu = ""
+                                            }) { Text("$language • $description", color = Color.White) }
+                                        }
+                                    }
+                                }
+                            }
+                            if (!found) Text("O stream não disponibilizou faixas alternativas.", color = Muted)
+                        }
                         "imagem" -> listOf(
                             "Ajustar" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
                             "Preencher" to AspectRatioFrameLayout.RESIZE_MODE_FILL,
