@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
@@ -73,34 +74,46 @@ private val Muted = Color(0xFFA8BBC8)
 private fun GlassPanel(modifier: Modifier = Modifier, radius: Int = 20, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(radius.dp)
     Box(
-        modifier.shadow(26.dp, shape, ambientColor = Color(0x7700D4FF), spotColor = Color(0x99007FBF))
+        modifier
+            .shadow(30.dp, shape, ambientColor = Color(0x9900D4FF), spotColor = Color(0xCC007FBF))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(
-                Color(0xD95D91A8), Color(0xB92C536A), Color(0xB9163449), Color(0xE8061728)
-            )))
+            .background(Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xE66FA9C0),
+                    0.16f to Color(0xCC315E76),
+                    0.48f to Color(0xC516354A),
+                    0.82f to Color(0xE9091B2C),
+                    1.0f to Color(0xF0061423)
+                ),
+                start = Offset(0f, 0f), end = Offset(size = androidx.compose.ui.geometry.Size(900f, 620f))
+            ))
             .drawBehind {
-                // Reflected light across the upper glass surface.
-                drawRect(Brush.verticalGradient(
-                    colors = listOf(Color(0x77FFFFFF), Color(0x25DDF8FF), Color(0x05FFFFFF), Color.Transparent),
-                    startY = 0f, endY = size.height * 0.42f
-                ))
-                // Angled specular reflection.
+                // Broad reflected light from the upper-left glass edge.
                 drawRect(Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color(0x20FFFFFF), Color(0x0B9CEBFF), Color.Transparent),
-                    start = Offset(size.width * 0.08f, 0f),
-                    end = Offset(size.width * 0.82f, size.height)
+                    colors = listOf(Color(0x66FFFFFF), Color(0x22C9F5FF), Color.Transparent),
+                    start = Offset(0f, 0f), end = Offset(size.width * 0.78f, size.height * 0.48f)
                 ))
-                drawLine(Color(0x99FFFFFF), Offset(22f, 1.5f), Offset(size.width - 22f, 1.5f), 1.5f)
-                drawLine(Color(0x558DEBFF), Offset(14f, size.height - 2f), Offset(size.width - 14f, size.height - 2f), 1f)
-                drawLine(Color(0x338DEBFF), Offset(2f, 12f), Offset(2f, size.height - 12f), 1f)
+                // Narrow diagonal specular streaks give the glass a visible polished reflection.
+                drawRect(Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color(0x00FFFFFF), Color(0x33FFFFFF), Color(0x12B9F4FF), Color.Transparent),
+                    start = Offset(size.width * 0.08f, 0f), end = Offset(size.width * 0.58f, size.height)
+                ))
+                drawRect(Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color(0x18FFFFFF), Color.Transparent),
+                    start = Offset(size.width * 0.62f, 0f), end = Offset(size.width * 0.94f, size.height)
+                ))
+                // Inner top bevel and illuminated lower/side rims.
+                drawLine(Color(0xDDFFFFFF), Offset(22f, 1.5f), Offset(size.width - 22f, 1.5f), 1.7f)
+                drawLine(Color(0x668DEBFF), Offset(12f, 5f), Offset(12f, size.height - 12f), 1.1f)
+                drawLine(Color(0x668DEBFF), Offset(size.width - 12f, 5f), Offset(size.width - 12f, size.height - 12f), 1.1f)
+                drawLine(Color(0xCC39DFFF), Offset(18f, size.height - 2f), Offset(size.width - 18f, size.height - 2f), 1.4f)
             }
             .border(BorderStroke(1.dp, Brush.verticalGradient(
-                listOf(Color(0xDDFFFFFF), Color(0x7769DDF7), Color(0x553B6F8C), Color(0x884A8DA9))
+                listOf(Color(0xF0FFFFFF), Color(0x8878E8FF), Color(0x553B6F8C), Color(0xAA4A9AB8))
             )), shape),
         content = content
     )
 }
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -156,8 +169,12 @@ private fun RflexSplash(hasList: Boolean, onAddList: () -> Unit) {
             end = androidx.compose.ui.geometry.Offset(sweep + 520f, 900f)
         )))
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            // Temporary text mark remains until the supplied binary logo is committed as an Android resource.
-            Text("Rflex", color = Color.White.copy(alpha = glow), fontSize = 66.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.foundation.Image(
+                painter = painterResource(com.rflex.iptv.R.mipmap.rflex_launcher),
+                contentDescription = "Rflex IPTV",
+                modifier = Modifier.size(260.dp).graphicsLayer { alpha = glow },
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
             if (hasList) {
                 Spacer(Modifier.height(38.dp))
                 Box(Modifier.width(420.dp).height(10.dp)
@@ -788,7 +805,7 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
         if (base.isBlank() || username.isBlank() || password.isBlank()) ""
         else "$base/xmltv.php?username=${Uri.encode(username)}&password=${Uri.encode(password)}"
     }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text("Adicionar Lista IPTV", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text("Introduza os dados da sua conta Xtream Codes", color = Muted, fontSize = 16.sp)
         Spacer(Modifier.height(18.dp))
@@ -846,6 +863,8 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
 @Composable
 private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, focus: FocusRequester = FocusRequester(), next: FocusRequester? = null) {
     var isFocused by remember { mutableStateOf(false) }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(isFocused) { if (isFocused) keyboard?.show() }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = if (isFocused) Color.White else Muted, fontSize = 14.sp,
             fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal)
@@ -860,7 +879,6 @@ private fun InputField(label: String, value: String, onValueChange: (String) -> 
                 .focusRequester(focus)
                 .focusProperties { if (next != null) this.next = next }
                 .onFocusChanged { isFocused = it.isFocused }
-                .focusable()
                 .background(if (isFocused) Color(0xDD24516A) else Color(0x99243F52), RoundedCornerShape(8.dp))
                 .border(
                     BorderStroke(
@@ -870,8 +888,7 @@ private fun InputField(label: String, value: String, onValueChange: (String) -> 
                     ),
                     RoundedCornerShape(8.dp)
                 )
-                .padding(12.dp)
-                .clickable { focus.requestFocus() },
+                .padding(12.dp),
             decorationBox = { inner ->
                 if (value.isEmpty()) Text(hint, color = Color(0xFF91A6B4), fontSize = 16.sp)
                 inner()
