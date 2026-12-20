@@ -28,6 +28,22 @@ data class SeriesStream(val seriesId: Int, val name: String, val cover: String, 
     val streamType: String
 )
 
+data class SeriesEpisode(
+    val id: Int,
+    val episodeNum: Int,
+    val title: String,
+    val containerExtension: String,
+    val streamUrl: String,
+    val season: Int
+)
+
+data class EpgProgramme(
+    val title: String,
+    val startTimestamp: Long,
+    val endTimestamp: Long,
+    val description: String
+)
+
 data class XtreamLoginResult(
     val success: Boolean,
     val message: String,
@@ -110,6 +126,67 @@ object XtreamClient {
                 if (id < 0) return@mapNotNull null
                 SeriesStream(id, item.optString("name", "Série sem título"),
                     item.optString("cover", ""), item.optString("category_id", ""))
+            }
+        }
+    }
+
+    fun getSeriesEpisodes(account: XtreamAccount, seriesId: Int): List<SeriesEpisode> {
+        val base = account.server.trim().trimEnd('/')
+        val user = java.net.URLEncoder.encode(account.username, "UTF-8")
+        val pass = java.net.URLEncoder.encode(account.password, "UTF-8")
+        val url = "$base/player_api.php?username=$user&password=$pass&action=get_series_info&series_id=$seriesId"
+        val request = Request.Builder().url(url).header("User-Agent", "Rflex IPTV/0.01.03").build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+            val root = JSONObject(response.body?.string().orEmpty())
+            val seasons = root.optJSONObject("episodes") ?: return emptyList()
+            val result = mutableListOf<SeriesEpisode>()
+            val keys = seasons.keys()
+            while (keys.hasNext()) {
+                val seasonKey = keys.next()
+                val seasonArray = seasons.optJSONArray(seasonKey) ?: continue
+                for (i in 0 until seasonArray.length()) {
+                    val item = seasonArray.optJSONObject(i) ?: continue
+                    val id = item.optInt("id", -1)
+                    if (id < 0) continue
+                    val ext = item.optString("container_extension", "mp4").ifBlank { "mp4" }
+                    val season = item.optInt("season", seasonKey.toIntOrNull() ?: 0)
+                    val episodeNum = item.optInt("episode_num", i + 1)
+                    val episodeTitle = item.optString("title", "Episódio $episodeNum")
+                    val streamUrl = "$base/series/$user/$pass/$id.$ext"
+                    result += SeriesEpisode(id, episodeNum, episodeTitle, ext, streamUrl, season)
+                }
+            }
+            return result.sortedWith(compareBy<SeriesEpisode> { it.season }.thenBy { it.episodeNum })
+        }
+    }
+
+    fun getShortEpg(account: XtreamAccount, streamId: Int, limit: Int = 6): List<EpgProgramme> {
+        val base = account.server.trim().trimEnd('/')
+        val user = java.net.URLEncoder.encode(account.username, "UTF-8")
+        val pass = java.net.URLEncoder.encode(account.password, "UTF-8")
+        val safeLimit = limit.coerceIn(1, 24)
+        val url = "$base/player_api.php?username=$user&password=$pass&action=get_short_epg&stream_id=$streamId&limit=$safeLimit"
+        val request = Request.Builder().url(url).header("User-Agent", "Rflex IPTV/0.01.03").build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+            val root = JSONObject(response.body?.string().orEmpty())
+            val listings = root.optJSONArray("epg_listings") ?: return emptyList()
+            return (0 until listings.length()).mapNotNull { i ->
+                val item = listings.optJSONObject(i) ?: return@mapNotNull null
+                fun decode(value: String): String = try {
+                    String(android.util.Base64.decode(value, android.util.Base64.DEFAULT), Charsets.UTF_8)
+                } catch (_: Exception) { value }
+                val start = item.optString("start_timestamp", "").toLongOrNull()
+                    ?: item.optString("start", "").toLongOrNull() ?: 0L
+                val end = item.optString("stop_timestamp", "").toLongOrNull()
+                    ?: item.optString("end", "").toLongOrNull() ?: 0L
+                EpgProgramme(
+                    title = decode(item.optString("title", "")).ifBlank { "Sem informação" },
+                    startTimestamp = start,
+                    endTimestamp = end,
+                    description = decode(item.optString("description", ""))
+                )
             }
         }
     }
