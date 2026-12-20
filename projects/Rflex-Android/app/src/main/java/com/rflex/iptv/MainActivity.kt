@@ -700,15 +700,12 @@ private fun TvChannelLogo(name: String, providerLogoUrl: String = "", large: Boo
             context.resources.getIdentifier(resourceName, "drawable", context.packageName).takeIf { it != 0 }
         }
     }
-    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp))
-        .background(Color(0xAA0A1B28))
-        .border(1.dp, Color(0x6679DDF5), RoundedCornerShape(10.dp)),
-        contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         when {
             localPicon != null -> androidx.compose.foundation.Image(
                 painter = painterResource(localPicon),
                 contentDescription = "Logótipo Rflex $name",
-                modifier = Modifier.fillMaxSize().padding(5.dp),
+                modifier = Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
             else -> Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
@@ -864,8 +861,9 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
 @Composable
 private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, focus: FocusRequester = FocusRequester(), next: FocusRequester? = null) {
     var isFocused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(isFocused) { if (isFocused) keyboard?.show() }
+    LaunchedEffect(isFocused) { if (!isFocused) { editing = false; keyboard?.hide() } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, color = if (isFocused) Color.White else Muted, fontSize = 14.sp,
             fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal)
@@ -873,6 +871,7 @@ private fun InputField(label: String, value: String, onValueChange: (String) -> 
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
+            readOnly = !editing,
             keyboardOptions = KeyboardOptions(imeAction = if (next == null) ImeAction.Done else ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { next?.requestFocus() }, onDone = { }),
             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
@@ -889,7 +888,8 @@ private fun InputField(label: String, value: String, onValueChange: (String) -> 
                     ),
                     RoundedCornerShape(8.dp)
                 )
-                .padding(12.dp),
+                .padding(12.dp)
+                .clickable { editing = true; focus.requestFocus(); keyboard?.show() },
             decorationBox = { inner ->
                 if (value.isEmpty()) Text(hint, color = Color(0xFF91A6B4), fontSize = 16.sp)
                 inner()
