@@ -554,12 +554,40 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
 }
 
 @Composable
+private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: com.rflex.iptv.data.LiveChannel) {
+    val context = LocalContext.current
+    val url = remember(account, channel.streamId) {
+        com.rflex.iptv.data.XtreamClient.buildLiveUrl(account, channel)
+    }
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    var failed by remember(url) { mutableStateOf(false) }
+    DisposableEffect(player) { onDispose { player.release() } }
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
+        factory = { viewContext -> PlayerView(viewContext).apply {
+            useController = true
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            this.player = player
+        } },
+        update = { it.player = player }
+    )
+    if (failed) Text("Não foi possível reproduzir este canal.", color = Color(0xFFFFC5A8))
+}
+
+@Composable
 private fun TvScreen() {
     val context = LocalContext.current
     var channels by remember { mutableStateOf<List<com.rflex.iptv.data.LiveChannel>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
+    var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
 
     LaunchedEffect(Unit) {
         try {
@@ -567,15 +595,16 @@ private fun TvScreen() {
             val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
-            val account = com.rflex.iptv.data.XtreamAccount(
+            val savedAccount = com.rflex.iptv.data.XtreamAccount(
                 prefs.getString("server", "") ?: "",
                 prefs.getString("username", "") ?: "",
                 prefs.getString("password", "") ?: "",
                 prefs.getString("list_name", "Lista") ?: "Lista"
             )
-            if (account.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
+            account = savedAccount
+            if (savedAccount.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
             else {
-                channels = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getLiveChannels(account) }
+                channels = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getLiveChannels(savedAccount) }
                 selected = channels.firstOrNull()
                 if (channels.isEmpty()) error = "A lista não devolveu canais de televisão."
             }
@@ -634,8 +663,7 @@ private fun TvScreen() {
                         Text("TV em directo", color = Cyan, fontSize = 14.sp)
                     }
                 }
-                Text("Logótipo local da biblioteca Rflex; não depende do endereço de imagem do servidor Xtream.",
-                    color = Muted, fontSize = 13.sp)
+                if (account != null) TvLivePlayer(account!!, selected!!)
             }
         }
     }
