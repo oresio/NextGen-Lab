@@ -61,7 +61,7 @@ fun RflexSeriesDetailsScreen(
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF5050B14), Color(0xCC050B14), Color(0x33050B14)))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99050B14), Color.Transparent, Color(0xFA050B14)))))
 
-        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 26.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 var backFocused by remember { mutableStateOf(false) }
                 Surface(
@@ -77,7 +77,7 @@ fun RflexSeriesDetailsScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-            Column(Modifier.widthIn(max = 570.dp)) {
+            Column(Modifier.widthIn(max = 540.dp)) {
                 if (!metadata?.clearLogoUrl.isNullOrBlank()) {
                     AsyncImage(metadata?.clearLogoUrl, series.name, Modifier.height(78.dp).widthIn(max = 360.dp), contentScale = ContentScale.Fit)
                 } else {
