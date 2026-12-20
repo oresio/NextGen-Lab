@@ -15,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyRow
@@ -85,7 +86,7 @@ private fun GlassPanel(modifier: Modifier = Modifier, radius: Int = 20, content:
                     0.82f to Color(0xE9091B2C),
                     1.0f to Color(0xF0061423)
                 ),
-                start = Offset(0f, 0f), end = Offset(size = androidx.compose.ui.geometry.Size(900f, 620f))
+                start = Offset(0f, 0f), end = Offset(900f, 620f)
             ))
             .drawBehind {
                 // Broad reflected light from the upper-left glass edge.
