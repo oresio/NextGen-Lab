@@ -37,7 +37,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -48,6 +51,7 @@ import com.rflex.iptv.ui.theme.RflexDeepNavy
 fun RflexHeroTrailerBanner(
     backdropUrl: String?,
     trailerStreamUrl: String?,
+    trailerAudioUrl: String? = null,
     isBannerActive: Boolean = true,
     modifier: Modifier = Modifier,
     contentOverlay: @Composable BoxScope.() -> Unit
@@ -65,10 +69,20 @@ fun RflexHeroTrailerBanner(
         }
     }
 
-    LaunchedEffect(trailerStreamUrl, isBannerActive, trailerPlayer) {
+    LaunchedEffect(trailerStreamUrl, trailerAudioUrl, isBannerActive, trailerPlayer) {
         isVideoReady = false
         if (isBannerActive && !trailerStreamUrl.isNullOrBlank()) {
-            trailerPlayer.setMediaItem(MediaItem.fromUri(trailerStreamUrl))
+            val dataSourceFactory = DefaultDataSource.Factory(context)
+            val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(MediaItem.fromUri(trailerStreamUrl))
+            val audioUrl = trailerAudioUrl
+            if (!audioUrl.isNullOrBlank()) {
+                val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
+                    .createMediaSource(MediaItem.fromUri(audioUrl))
+                trailerPlayer.setMediaSource(MergingMediaSource(videoSource, audioSource))
+            } else {
+                trailerPlayer.setMediaSource(videoSource)
+            }
             trailerPlayer.prepare()
             trailerPlayer.playWhenReady = true
         } else {
