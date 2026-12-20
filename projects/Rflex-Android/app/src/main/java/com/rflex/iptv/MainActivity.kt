@@ -1,6 +1,10 @@
 package com.rflex.iptv
 
 import android.os.Bundle
+import android.os.Build
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.util.Rational
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -771,7 +775,7 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
     AndroidView(
         modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
         factory = { viewContext -> PlayerView(viewContext).apply {
-            useController = true
+            useController = false
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             this.player = player
         } },
@@ -788,6 +792,10 @@ private fun TvScreen() {
     var error by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
     var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
+    var guide by remember { mutableStateOf<List<com.rflex.iptv.data.EpgProgramme>>(emptyList()) }
+    var showGuide by remember { mutableStateOf(false) }
+    var favorite by remember { mutableStateOf(false) }
+    var tvMessage by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         try {
@@ -812,6 +820,21 @@ private fun TvScreen() {
             error = e.message ?: "Não foi possível carregar os canais."
         }
         loading = false
+    }
+
+    LaunchedEffect(selected?.streamId, account) {
+        val channel = selected
+        val saved = account
+        guide = if (channel != null && saved != null) {
+            withContext(Dispatchers.IO) {
+                runCatching { com.rflex.iptv.data.XtreamClient.getShortEpg(saved, channel.streamId, 6) }.getOrDefault(emptyList())
+            }
+        } else emptyList()
+        favorite = channel?.let {
+            context.getSharedPreferences("rflex_favorites", 0).getBoolean(it.streamId.toString(), false)
+        } ?: false
+        showGuide = false
+        tvMessage = ""
     }
 
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -864,6 +887,44 @@ private fun TvScreen() {
                     }
                 }
                 if (account != null) TvLivePlayer(account!!, selected!!)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlayerMenuButton("LISTA DE CANAIS") { tvMessage = "A lista de canais está disponível no painel à esquerda." }
+                    PlayerMenuButton("EPG / GUIA") { showGuide = !showGuide }
+                    PlayerMenuButton("PiP") {
+                        val activity = context as? Activity
+                        if (Build.VERSION.SDK_INT >= 26 && activity != null) {
+                            activity.enterPictureInPictureMode(
+                                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+                            )
+                        } else {
+                            tvMessage = "Picture-in-Picture não é suportado neste dispositivo."
+                        }
+                    }
+                    PlayerMenuButton(if (favorite) "★ FAVORITO" else "☆ FAVORITO") {
+                        val next = !favorite
+                        context.getSharedPreferences("rflex_favorites", 0).edit()
+                            .putBoolean(selected!!.streamId.toString(), next).apply()
+                        favorite = next
+                    }
+                }
+                if (showGuide) {
+                    SectionTitle("EPG / Guia")
+                    if (guide.isEmpty()) {
+                        Text("Não há informação de programação disponível para este canal.", color = Muted, fontSize = 13.sp)
+                    } else {
+                        guide.forEach { programme ->
+                            val startTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                .format(java.util.Date(programme.startTimestamp * 1000L))
+                            val endTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+                                .format(java.util.Date(programme.endTimestamp * 1000L))
+                            Column(Modifier.fillMaxWidth().background(Panel2.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(9.dp)) {
+                                Text("$startTime–$endTime  \${programme.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                if (programme.description.isNotBlank()) Text(programme.description, color = Muted, fontSize = 11.sp, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+                if (tvMessage.isNotBlank()) Text(tvMessage, color = Cyan, fontSize = 12.sp)
             }
         }
     }
