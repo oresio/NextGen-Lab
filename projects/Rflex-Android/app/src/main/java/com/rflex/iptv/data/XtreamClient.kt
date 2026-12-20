@@ -20,7 +20,9 @@ data class VodStream(
     val containerExtension: String
 )
 
-data class SeriesStream(val seriesId: Int, val name: String, val cover: String, val categoryId: String)\n\ndata class LiveChannel(
+data class SeriesStream(val seriesId: Int, val name: String, val cover: String, val categoryId: String)
+
+data class LiveChannel(
     val streamId: Int,
     val name: String,
     val streamIcon: String,
