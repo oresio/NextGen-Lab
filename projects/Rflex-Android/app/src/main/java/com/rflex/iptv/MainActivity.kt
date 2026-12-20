@@ -746,7 +746,7 @@ private fun SettingsScreen() {
         "Áudio e Legendas" -> listOf("Idioma de áudio", "Idioma das legendas", "Tamanho das legendas")
         "Controlo Parental" -> listOf("Controlo parental ainda não configurado")
         "Rede e Armazenamento" -> listOf("DNS: Automático", "Limpar cache")
-        "Acerca da App" -> listOf("Rflex IPTV", "Versão 0.01.00")
+        "Acerca da App" -> listOf("Rflex IPTV", "Versão 0.01.02")
         else -> listOf("Perfil activo", "Estado da subscrição", "Dispositivos ligados", "Gerir perfis", "Terminar sessão")
     }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
