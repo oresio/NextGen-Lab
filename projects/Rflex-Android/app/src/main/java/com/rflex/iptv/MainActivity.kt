@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -72,22 +73,30 @@ private val Muted = Color(0xFFA8BBC8)
 private fun GlassPanel(modifier: Modifier = Modifier, radius: Int = 20, content: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(radius.dp)
     Box(
-        modifier.shadow(18.dp, shape, ambientColor = Color(0x5500D4FF), spotColor = Color(0x6600AFFF))
+        modifier.shadow(26.dp, shape, ambientColor = Color(0x7700D4FF), spotColor = Color(0x99007FBF))
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
+            .background(Brush.verticalGradient(listOf(
+                Color(0xD95D91A8), Color(0xB92C536A), Color(0xB9163449), Color(0xE8061728)
+            )))
             .drawBehind {
+                // Reflected light across the upper glass surface.
                 drawRect(Brush.verticalGradient(
-                    colors = listOf(Color(0x55FFFFFF), Color(0x08FFFFFF), Color.Transparent),
-                    startY = 0f, endY = size.height * 0.48f
+                    colors = listOf(Color(0x77FFFFFF), Color(0x25DDF8FF), Color(0x05FFFFFF), Color.Transparent),
+                    startY = 0f, endY = size.height * 0.42f
                 ))
+                // Angled specular reflection.
                 drawRect(Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color(0x1800DFFF), Color.Transparent),
-                    start = Offset(0f, size.height * 0.15f),
-                    end = Offset(size.width, size.height * 0.85f)
+                    colors = listOf(Color.Transparent, Color(0x20FFFFFF), Color(0x0B9CEBFF), Color.Transparent),
+                    start = Offset(size.width * 0.08f, 0f),
+                    end = Offset(size.width * 0.82f, size.height)
                 ))
-                drawLine(Color(0x668DEBFF), Offset(18f, 1f), Offset(size.width - 18f, 1f), 1.2f)
+                drawLine(Color(0x99FFFFFF), Offset(22f, 1.5f), Offset(size.width - 22f, 1.5f), 1.5f)
+                drawLine(Color(0x558DEBFF), Offset(14f, size.height - 2f), Offset(size.width - 14f, size.height - 2f), 1f)
+                drawLine(Color(0x338DEBFF), Offset(2f, 12f), Offset(2f, size.height - 12f), 1f)
             }
-            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAFFFFFFF), Color(0x5548D8F4), Color(0x663B6F8C)))), shape),
+            .border(BorderStroke(1.dp, Brush.verticalGradient(
+                listOf(Color(0xDDFFFFFF), Color(0x7769DDF7), Color(0x553B6F8C), Color(0x884A8DA9))
+            )), shape),
         content = content
     )
 }
@@ -107,6 +116,7 @@ private fun RflexLaunch() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var hasList by remember { mutableStateOf(context.getSharedPreferences("rflex", 0).getBoolean("has_list", false)) }
     var showApp by remember { mutableStateOf(false) }
+    var showAddList by remember { mutableStateOf(false) }
     var showSplash by remember { mutableStateOf(hasList) }
     LaunchedEffect(hasList) {
         if (hasList && !showApp) {
@@ -115,6 +125,7 @@ private fun RflexLaunch() {
         }
     }
     when {
+        !hasList && !showAddList -> RflexSplash(hasList = false, onAddList = { showAddList = true })
         !hasList -> AddListScreen(onSuccess = { hasList = true; showApp = true })
         showSplash -> RflexSplash(hasList = true, onAddList = {})
         else -> RflexApp(initialPage = "Início")
@@ -836,8 +847,10 @@ private fun AddListScreen(onSuccess: () -> Unit = {}) {
 }
 @Composable
 private fun InputField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, focus: FocusRequester = FocusRequester(), next: FocusRequester? = null) {
+    var isFocused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, color = Muted, fontSize = 14.sp)
+        Text(label, color = if (isFocused) Color.White else Muted, fontSize = 14.sp,
+            fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal)
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -845,8 +858,22 @@ private fun InputField(label: String, value: String, onValueChange: (String) -> 
             keyboardOptions = KeyboardOptions(imeAction = if (next == null) ImeAction.Done else ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { next?.requestFocus() }, onDone = { }),
             textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).background(Color(0x99243F52), RoundedCornerShape(8.dp))
-                .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x7740CBE8)))), RoundedCornerShape(8.dp)).padding(12.dp),
+            modifier = Modifier.fillMaxWidth()
+                .focusRequester(focus)
+                .focusProperties { if (next != null) this.next = next }
+                .onFocusChanged { isFocused = it.isFocused }
+                .focusable()
+                .background(if (isFocused) Color(0xDD24516A) else Color(0x99243F52), RoundedCornerShape(8.dp))
+                .border(
+                    BorderStroke(
+                        if (isFocused) 2.dp else 1.dp,
+                        if (isFocused) Brush.verticalGradient(listOf(Color.White, Color(0xFF00D4FF), Color(0xFF1687B8)))
+                        else Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x7740CBE8)))
+                    ),
+                    RoundedCornerShape(8.dp)
+                )
+                .padding(12.dp)
+                .clickable { focus.requestFocus() },
             decorationBox = { inner ->
                 if (value.isEmpty()) Text(hint, color = Color(0xFF91A6B4), fontSize = 16.sp)
                 inner()
