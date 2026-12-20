@@ -117,16 +117,16 @@ fun RflexUnifiedHomeScreen(
         trailerAudioUrl = trailer?.audio?.url,
         isBannerActive = isScreenActive
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 22.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 26.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 RflexBrandLogo()
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier.background(Color(0x800E1B2E), CircleShape)
                         .border(1.dp, Color(0x4D38BDF8), CircleShape).padding(5.dp)) {
-                    listOf("Início", "Filmes", "Séries").forEach { tab ->
+                    listOf("Início", "TV", "Filmes", "Séries").forEach { tab ->
                         var tabFocused by remember { mutableStateOf(false) }
-                        Surface(onClick = { currentTab = tab },
+                        Surface(onClick = { if (tab == "TV") onOpenLiveTv() else currentTab = tab },
                             color = when { tabFocused -> Color(0xFF00B4FF); currentTab == tab -> Color(0xFF0077FF); else -> Color.Transparent },
                             shape = CircleShape,
                             modifier = Modifier.height(38.dp).onFocusChanged { tabFocused = it.isFocused }) {
@@ -138,7 +138,6 @@ fun RflexUnifiedHomeScreen(
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                TopAction("TV", onOpenLiveTv)
                 TopAction("⌕", onOpenSearch)
                 TopAction("⚙", onOpenSettings)
             }
