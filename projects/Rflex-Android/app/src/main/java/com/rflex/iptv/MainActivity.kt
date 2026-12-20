@@ -63,6 +63,7 @@ import androidx.security.crypto.MasterKey
 import com.rflex.iptv.ui.components.RflexToastHost
 import com.rflex.iptv.ui.components.RflexToastManager
 import com.rflex.iptv.ui.components.RflexToastType
+import com.rflex.iptv.ui.theme.RflexBrandLogo
 
 private val Night = Color(0xFF061521)
 private val Panel = Color(0xD91B3040)
@@ -234,8 +235,9 @@ private fun Header(selected: String, onSelect: (String) -> Unit) {
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Rflex ", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("IPTV", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        RflexBrandLogo(iconSize = 32.dp, fontSize = 22.sp)
+        Spacer(Modifier.width(6.dp))
+        Text("IPTV", color = Cyan, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(34.dp))
         listOf("Início", "TV", "Filmes", "Séries").forEach { item -> NavItem(item, selected == item) { onSelect(item) } }
         Spacer(Modifier.weight(1f))
