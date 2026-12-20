@@ -44,6 +44,7 @@ dependencies {
  implementation("androidx.activity:activity-compose:1.10.0")
  implementation("androidx.compose.ui:ui")
  implementation("androidx.compose.material3:material3")
+ implementation("androidx.compose.material:material-icons-extended")
  implementation("androidx.tv:tv-material:1.0.0")
  // Keep every Media3 module on the same version to avoid runtime/API mismatches.
  val media3Version = "1.6.1"
