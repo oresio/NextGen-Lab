@@ -69,6 +69,7 @@ import com.rflex.iptv.ui.components.RflexToastHost
 import com.rflex.iptv.ui.components.RflexToastManager
 import com.rflex.iptv.ui.components.RflexToastType
 import com.rflex.iptv.ui.theme.RflexBrandLogo
+import com.rflex.iptv.ui.theme.rflexGlassCard
 import com.rflex.iptv.ui.home.RflexHeroTrailerBanner
 
 private val Night = Color(0xFF061521)
@@ -177,12 +178,7 @@ private fun RflexSplash(hasList: Boolean, onAddList: () -> Unit) {
             end = androidx.compose.ui.geometry.Offset(sweep + 520f, 900f)
         )))
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.foundation.Image(
-                painter = painterResource(com.rflex.iptv.R.drawable.rflex_launcher),
-                contentDescription = "Rflex IPTV",
-                modifier = Modifier.size(260.dp).graphicsLayer { alpha = glow },
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit
-            )
+            RflexBrandLogo(iconSize = 116.dp, fontSize = 54.sp, modifier = Modifier.graphicsLayer { alpha = glow })
             if (hasList) {
                 Spacer(Modifier.height(38.dp))
                 Box(Modifier.width(420.dp).height(10.dp)
@@ -334,7 +330,7 @@ private fun HomeScreen(selected: FeaturedContent, onSelect: (FeaturedContent) ->
         if (movies.isNotEmpty()) {
             SectionTitle("Filmes")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(movies) { item -> HomeArtworkTile(item.name, item.streamIcon, false) { onSelect(featuredContent(item.name)) } }
+                items(movies) { item -> HomeArtworkTile(item.name, item.streamIcon, true) { onSelect(featuredContent(item.name)) } }
             }
         } else {
             PosterRow("Mais Vistos", listOf("Dune: Parte Dois", "The Batman", "Oppenheimer", "The Last of Us", "Blade Runner 2049"), selected.title, onSelect)
@@ -352,7 +348,7 @@ private fun HomeScreen(selected: FeaturedContent, onSelect: (FeaturedContent) ->
 private fun HomeArtworkTile(title: String, imageUrl: String, landscape: Boolean, onSelect: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Surface(onClick = onSelect, modifier = Modifier.width(if (landscape) 220.dp else 150.dp)
-        .height(if (landscape) 124.dp else 214.dp).onFocusChanged { focused = it.isFocused },
+        .height(if (landscape) 124.dp else 214.dp).rflexGlassCard(cornerRadius = 10.dp, isFocused = focused).onFocusChanged { focused = it.isFocused },
         color = Color.Transparent, shape = RoundedCornerShape(10.dp),
         border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) Cyan else Color(0x665B7889))) {
         Box {
@@ -981,7 +977,7 @@ private fun SettingsScreen() {
         "Áudio e Legendas" -> listOf("Idioma de áudio", "Idioma das legendas", "Tamanho das legendas")
         "Controlo Parental" -> listOf("Controlo parental ainda não configurado")
         "Rede e Armazenamento" -> listOf("DNS: Automático", "Limpar cache")
-        "Acerca da App" -> listOf("Rflex IPTV", "Versão 0.01.02")
+        "Acerca da App" -> listOf("Rflex IPTV", "Versão ${BuildConfig.VERSION_NAME}")
         else -> listOf("Perfil activo", "Estado da subscrição", "Dispositivos ligados", "Gerir perfis", "Terminar sessão")
     }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
