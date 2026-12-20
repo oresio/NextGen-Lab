@@ -52,6 +52,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -634,41 +636,81 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
     val context = LocalContext.current
     val url = remember(account, movie) { com.rflex.iptv.data.XtreamClient.buildVodUrl(account, movie) }
     val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(url))
-            prepare()
-        }
+        ExoPlayer.Builder(context).build().apply { setMediaItem(MediaItem.fromUri(url)); prepare() }
     }
     var playing by remember(url) { mutableStateOf(false) }
     var duration by remember(url) { mutableStateOf(0L) }
     var position by remember(url) { mutableStateOf(0L) }
-    DisposableEffect(player) { onDispose { player.release() } }
+    var activeMenu by remember(url) { mutableStateOf("") }
+    var resizeMode by remember(url) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    DisposableEffect(player) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.release() }
+    }
     LaunchedEffect(player) {
         while (true) {
             duration = player.duration.coerceAtLeast(0L)
             position = player.currentPosition.coerceAtLeast(0L)
             playing = player.isPlaying
-            delay(500)
+            delay(400)
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AndroidView(modifier = Modifier.fillMaxWidth().height(270.dp).background(Color.Black, RoundedCornerShape(12.dp)),
-            factory = { viewContext -> PlayerView(viewContext).apply {
-                useController = false
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                this.player = player
-            } }, update = { it.player = player })
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Surface(onClick = { if (player.isPlaying) player.pause() else player.play() },
-                color = Blue, shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, Cyan)) {
-                Text(if (playing) "Ⅱ" else "▶", Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 18.sp)
-            }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(270.dp).background(Color.Black, RoundedCornerShape(12.dp)),
+            factory = { ctx -> PlayerView(ctx).apply { useController = false; this.resizeMode = resizeMode; player.let { this.player = it } },
+            update = { it.player = player; it.resizeMode = resizeMode }
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            PlayerMenuButton(if (playing) "PAUSA" else "REPRODUZIR") { if (player.isPlaying) player.pause() else player.play() }
+            PlayerMenuButton("−10s") { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }
+            PlayerMenuButton("+10s") { player.seekTo((player.currentPosition + 10000L).coerceAtMost(player.duration.coerceAtLeast(0L))) }
+            PlayerMenuButton("ÁUDIO") { activeMenu = "audio" }
+            PlayerMenuButton("LEGENDAS") { activeMenu = "legendas" }
+            PlayerMenuButton("IMAGEM") { activeMenu = "imagem" }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("%02d:%02d".format(position / 60000, (position / 1000) % 60), color = Color.White, fontSize = 12.sp)
-            Slider(value = if (duration > 0) position.toFloat() / duration else 0f, onValueChange = { player.seekTo((it * duration).toLong()) },
-                modifier = Modifier.weight(1f))
+            Slider(value = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+                onValueChange = { if (duration > 0) player.seekTo((it * duration).toLong()) }, modifier = Modifier.weight(1f))
             Text("%02d:%02d".format(duration / 60000, (duration / 1000) % 60), color = Muted, fontSize = 12.sp)
         }
-        Text("PLAYER • VOD • CONTROLOS Rflex", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+    if (activeMenu.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { activeMenu = "" },
+            containerColor = Color(0xF0102638),
+            title = { Text(when (activeMenu) { "audio" -> "Áudio"; "legendas" -> "Legendas"; else -> "Formato de imagem" }, color = Color.White) },
+            text = {
+                Column {
+                    when (activeMenu) {
+                        "audio" -> Text("Seleção de faixa de áudio disponível através das faixas fornecidas pelo stream.", color = Muted)
+                        "legendas" -> Text("As legendas dependem das faixas disponibilizadas pelo stream.", color = Muted)
+                        "imagem" -> listOf(
+                            "Ajustar" to AspectRatioFrameLayout.RESIZE_MODE_FIT,
+                            "Preencher" to AspectRatioFrameLayout.RESIZE_MODE_FILL,
+                            "Zoom" to AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        ).forEach { (label, mode) ->
+                            TextButton(onClick = { resizeMode = mode; activeMenu = "" }) { Text(label, color = Color.White) }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { activeMenu = "" }) { Text("FECHAR", color = Cyan) } }
+        )
+    }
+}
+
+@Composable
+private fun PlayerMenuButton(label: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Surface(onClick = onClick, modifier = Modifier.onFocusChanged { focused = it.isFocused },
+        color = if (focused) Blue else Color(0xCC152B49), shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) Cyan else Color(0x6679C8E5))) {
+        Text(label, Modifier.padding(horizontal = 10.dp, vertical = 9.dp), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -685,7 +727,14 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
             playWhenReady = true
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    var playbackError by remember(url) { mutableStateOf(false) }
+    DisposableEffect(player) {
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { playbackError = true }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.release() }
+    }
     AndroidView(
         modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
         factory = { viewContext -> PlayerView(viewContext).apply {
@@ -695,7 +744,7 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
         } },
         update = { it.player = player }
     )
-    if (failed) Text("Não foi possível reproduzir este canal.", color = Color(0xFFFFC5A8))
+    if (playbackError) Text("Não foi possível reproduzir este canal.", color = Color(0xFFFFC5A8))
 }
 
 @Composable
