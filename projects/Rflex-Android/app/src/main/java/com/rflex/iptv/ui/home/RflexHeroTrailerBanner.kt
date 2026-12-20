@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +35,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -57,6 +63,7 @@ fun RflexHeroTrailerBanner(
     contentOverlay: @Composable BoxScope.() -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var isVideoReady by remember(trailerStreamUrl) { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(true) }
     var muteFocused by remember { mutableStateOf(false) }
@@ -95,7 +102,19 @@ fun RflexHeroTrailerBanner(
         trailerPlayer.volume = if (isMuted) 0f else 1f
     }
 
-    DisposableEffect(trailerPlayer) {
+    DisposableEffect(trailerPlayer, lifecycleOwner, isBannerActive, trailerStreamUrl) {
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> trailerPlayer.pause()
+                Lifecycle.Event.ON_RESUME -> {
+                    if (isBannerActive && !trailerStreamUrl.isNullOrBlank()) {
+                        trailerPlayer.play()
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 isVideoReady = true
@@ -107,6 +126,7 @@ fun RflexHeroTrailerBanner(
         }
         trailerPlayer.addListener(listener)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             trailerPlayer.removeListener(listener)
             trailerPlayer.release()
         }
@@ -176,7 +196,12 @@ fun RflexHeroTrailerBanner(
                     )
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(if (isMuted) "MUDO" else "SOM", color = Color.White, fontSize = 10.sp)
+                    Icon(
+                        imageVector = if (isMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                        contentDescription = if (isMuted) "Ativar som do trailer" else "Silenciar trailer",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }
