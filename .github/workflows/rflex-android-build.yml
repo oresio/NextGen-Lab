@@ -44,9 +44,9 @@ jobs:
       - name: Rename signed APK
         run: |
           mkdir -p dist
-          cp projects/Rflex-Android/app/build/outputs/apk/release/*.apk "dist/Rflex iptv 0.01.03.apk"
+          cp projects/Rflex-Android/app/build/outputs/apk/release/*.apk "dist/Rflex iptv 0.01.04.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Rflex iptv 0.01.03
-          path: dist/Rflex iptv 0.01.03.apk
+          name: Rflex iptv 0.01.04
+          path: dist/Rflex iptv 0.01.04.apk
           if-no-files-found: error
