@@ -656,7 +656,7 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
+        AndroidView(modifier = Modifier.fillMaxWidth().height(270.dp).background(Color.Black, RoundedCornerShape(12.dp)),
             factory = { viewContext -> PlayerView(viewContext).apply {
                 useController = false
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
