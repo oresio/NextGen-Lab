@@ -212,7 +212,7 @@ private fun RflexApp(initialPage: String = "Início") {
                 when (page) {
                     "TV" -> TvScreen()
                     "Filmes" -> VodScreen()
-                    "Séries" -> CatalogScreen("Séries em Alta", listOf("The Last of Us", "House of the Dragon", "Shogun", "Stranger Things", "The Boys", "Fallout"), selectedContent.title) { selectedContent = featuredContent(it) }
+                    "Séries" -> SeriesScreen()
                     "Pesquisar" -> SearchScreen()
                     "Perfil" -> SettingsScreen()
                     "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
@@ -362,6 +362,67 @@ private fun ActionPill(text: String, primary: Boolean) {
         color = if (primary || focused) Blue else Panel2,
         border = BorderStroke(if (focused) 2.dp else 1.dp, if (primary || focused) Cyan else Color(0x885B7889))) {
         Text(text, Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun SeriesScreen() {
+    val context = LocalContext.current
+    var series by remember { mutableStateOf<List<com.rflex.iptv.data.SeriesStream>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        try {
+            val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            val account = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "", prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "", prefs.getString("list_name", "Lista") ?: "Lista")
+            if (account.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
+            else {
+                series = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getSeries(account) }
+                if (series.isEmpty()) error = "A lista não devolveu séries."
+            }
+        } catch (e: Exception) { error = e.message ?: "Falha ao carregar séries." }
+        loading = false
+    }
+    val filtered = remember(series, query) { series.filter { it.name.contains(query, true) } }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SectionTitle("Séries")
+        InputField("Pesquisar séries", query, { query = it }, "Título da série")
+        when {
+            loading -> Text("A carregar séries Xtream…", color = Muted)
+            error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8))
+            else -> {
+                Text("${filtered.size} séries disponíveis", color = Muted, fontSize = 13.sp)
+                androidx.compose.foundation.lazy.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.GridCells.Adaptive(150.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(filtered.size) { index ->
+                        val item = filtered[index]
+                        var focused by remember { mutableStateOf(false) }
+                        Surface(onClick = { }, modifier = Modifier.height(230.dp).onFocusChanged { focused = it.isFocused },
+                            color = Color.Transparent, shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) Cyan else Color(0x555B7889))) {
+                            Box {
+                                if (item.cover.isNotBlank()) AsyncImage(model = item.cover, contentDescription = item.name,
+                                    modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE061521))))
+                                    .padding(9.dp)) {
+                                    Text(item.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
