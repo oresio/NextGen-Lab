@@ -221,6 +221,8 @@ private fun RflexApp(initialPage: String = "Início") {
     var seriesEpisodes by remember { mutableStateOf<List<com.rflex.iptv.data.SeriesEpisode>>(emptyList()) }
     var selectedEpisode by remember { mutableStateOf<com.rflex.iptv.data.SeriesEpisode?>(null) }
     var selectedMovie by remember { mutableStateOf<com.rflex.iptv.data.VodStream?>(null) }
+    var selectedLiveChannel by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
+    val navigationScope = rememberCoroutineScope()
     var seriesLoading by remember { mutableStateOf(false) }
     var seriesError by remember { mutableStateOf("") }
     val metadataService = remember { com.rflex.iptv.data.RflexMetadataService() }
@@ -299,6 +301,15 @@ private fun RflexApp(initialPage: String = "Início") {
                         }
                     }
                 }
+                page == "Player TV" && selectedLiveChannel != null && account != null -> {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Surface(onClick = { page = "TV" }, color = Color(0xFF10243A), shape = RoundedCornerShape(18.dp)) {
+                            Text("‹  Voltar ao guia", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White)
+                        }
+                        Text(selectedLiveChannel!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        TvLivePlayer(account!!, selectedLiveChannel!!)
+                    }
+                }
                 page == "Player episódio" && selectedEpisode != null && selectedSeries != null -> {
                     com.rflex.iptv.ui.player.RflexSeriesEpisodePlayer(
                         episode = selectedEpisode!!,
@@ -320,11 +331,47 @@ private fun RflexApp(initialPage: String = "Início") {
                         Header(page) { page = it }
                         Spacer(Modifier.height(18.dp))
                         when (page) {
-                            "TV" -> TvScreen()
+                            "TV" -> TvScreen { channel ->
+                                selectedLiveChannel = channel
+                                page = "Player TV"
+                            }
                             "Filmes" -> VodScreen()
                             "Séries" -> SeriesScreen()
-                            "Pesquisar" -> SearchScreen()
-                            "Perfil" -> SettingsScreen()
+                            "Pesquisar" -> SearchScreen { item ->
+                                val credentials = account
+                                if (credentials != null) navigationScope.launch {
+                                    runCatching {
+                                        when (item.kind) {
+                                            "Filmes" -> withContext(Dispatchers.IO) {
+                                                XtreamClient.getVodStreams(credentials).firstOrNull { it.streamId == item.id }
+                                            }?.let { selectedMovie = it; page = "Player VOD" }
+                                            "Séries" -> {
+                                                val found = withContext(Dispatchers.IO) {
+                                                    XtreamClient.getSeries(credentials).firstOrNull { it.seriesId == item.id }
+                                                }
+                                                if (found != null) {
+                                                    selectedSeries = found
+                                                    selectedSeriesMetadata = withContext(Dispatchers.IO) {
+                                                        metadataService.fetchMetadata(found.name, isSeries = true)
+                                                    }
+                                                    page = "Detalhes da série"
+                                                }
+                                            }
+                                            "Canais TV" -> withContext(Dispatchers.IO) {
+                                                XtreamClient.getLiveChannels(credentials).firstOrNull { it.streamId == item.id }
+                                            }?.let { selectedLiveChannel = it; page = "Player TV" }
+                                        }
+                                    }.onFailure {
+                                        RflexToastManager.show("Não foi possível abrir o título selecionado", RflexToastType.ERROR)
+                                    }
+                                }
+                            }
+                            "Perfil" -> SettingsScreen {
+                                context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", false).apply()
+                                context.getSharedPreferences("rflex_secure", 0).edit().clear().apply()
+                                account = null
+                                page = "Adicionar lista"
+                            }
                             "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
                             else -> Text("Ecrã não disponível.", color = Color.White)
                         }
@@ -898,7 +945,7 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
 }
 
 @Composable
-private fun TvScreen() {
+private fun TvScreen(onOpenChannel: (com.rflex.iptv.data.LiveChannel) -> Unit) {
     val context = LocalContext.current
     var channels by remember { mutableStateOf<List<com.rflex.iptv.data.LiveChannel>>(emptyList()) }
     var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
@@ -927,9 +974,7 @@ private fun TvScreen() {
             account = account!!,
             channels = channels,
             onOpenFullScreenPlayer = { streamId ->
-                channels.firstOrNull { it.streamId == streamId }?.let { selected ->
-                    RflexToastManager.show("A abrir ${selected.name}", RflexToastType.INFO)
-                }
+                channels.firstOrNull { it.streamId == streamId }?.let { onOpenChannel(it) }
             }
         )
     }
@@ -1015,7 +1060,7 @@ private fun TvChannelLogo(name: String, providerLogoUrl: String = "", large: Boo
 }
 
 @Composable
-private fun SearchScreen() {
+private fun SearchScreen(onSelectItem: (com.rflex.iptv.ui.screens.RflexSearchEntry) -> Unit) {
     val context = LocalContext.current
     var entries by remember { mutableStateOf<List<com.rflex.iptv.ui.screens.RflexSearchEntry>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -1043,13 +1088,11 @@ private fun SearchScreen() {
         loading = false
     }
     if (loading) Text("A carregar catálogo para pesquisa…", color = Muted)
-    else com.rflex.iptv.ui.screens.RflexSearchScreen(entries) { item ->
-        RflexToastManager.show("Selecionado: ${item.title}", RflexToastType.INFO)
-    }
+    else com.rflex.iptv.ui.screens.RflexSearchScreen(entries, onSelectItem)
 }
 
 @Composable
-private fun SettingsScreen() {
+private fun SettingsScreen(onLogout: () -> Unit) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf("Minha Lista") }
     var server by remember { mutableStateOf("") }
@@ -1063,11 +1106,7 @@ private fun SettingsScreen() {
             server = prefs.getString("server", "") ?: ""
         }
     }
-    com.rflex.iptv.ui.screens.RflexSettingsScreen(profile, server) {
-        context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", false).apply()
-        context.getSharedPreferences("rflex_secure", 0).edit().clear().apply()
-        RflexToastManager.show("Sessão terminada", RflexToastType.INFO)
-    }
+    com.rflex.iptv.ui.screens.RflexSettingsScreen(profile, server, onLogout)
 }
 
 @Composable
