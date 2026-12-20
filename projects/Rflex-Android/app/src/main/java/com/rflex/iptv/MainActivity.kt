@@ -8,6 +8,7 @@ import android.util.Rational
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -228,6 +229,16 @@ private fun RflexApp(initialPage: String = "Início") {
     val metadataService = remember { com.rflex.iptv.data.RflexMetadataService() }
     val trailerResolver = remember { com.rflex.iptv.playback.youtube.RflexTmdbTrailerResolver() }
 
+    BackHandler(enabled = page != "Início" && page != "Adicionar lista") {
+        page = when (page) {
+            "Player episódio" -> "Detalhes da série"
+            "Detalhes da série" -> "Início"
+            "Player TV" -> "TV"
+            "Player VOD" -> "Início"
+            else -> "Início"
+        }
+    }
+
     LaunchedEffect(Unit) {
         runCatching {
             val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
@@ -293,8 +304,7 @@ private fun RflexApp(initialPage: String = "Início") {
                             series = selectedSeries!!,
                             metadata = selectedSeriesMetadata,
                             episodes = seriesEpisodes,
-                            onPlayEpisode = { episode -> selectedEpisode = episode; page = "Player episódio" },
-                            onBack = { page = "Início" }
+                            onPlayEpisode = { episode -> selectedEpisode = episode; page = "Player episódio" }
                         )
                         if (seriesError.isNotBlank()) {
                             Text(seriesError, Modifier.align(Alignment.BottomStart).padding(24.dp), color = Color(0xFFFFC5A8))
