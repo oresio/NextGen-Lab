@@ -293,23 +293,85 @@ private fun featuredContent(title: String): FeaturedContent {
 
 @Composable
 private fun HomeScreen(selected: FeaturedContent, onSelect: (FeaturedContent) -> Unit) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BannerHero(selected)
-        PosterRow("Mais Vistos", listOf("Dune: Parte Dois", "The Batman", "Oppenheimer", "The Last of Us", "Blade Runner 2049", "Interstellar", "Matrix", "Spider-Man"), selected.title, onSelect)
-        PosterRow("Continuar a Ver", listOf("The Last of Us", "Dune: Parte Dois", "Oppenheimer", "Matrix", "Interstellar"), selected.title, onSelect)
+    val context = LocalContext.current
+    var movies by remember { mutableStateOf<List<com.rflex.iptv.data.VodStream>>(emptyList()) }
+    var series by remember { mutableStateOf<List<com.rflex.iptv.data.SeriesStream>>(emptyList()) }
+    var backdrop by remember(selected.title) { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        try {
+            val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            val account = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "", prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "", prefs.getString("list_name", "Lista") ?: "Lista")
+            if (account.server.isNotBlank()) {
+                val result = withContext(Dispatchers.IO) {
+                    Pair(com.rflex.iptv.data.XtreamClient.getVodStreams(account).take(30),
+                        com.rflex.iptv.data.XtreamClient.getSeries(account).take(30))
+                }
+                movies = result.first
+                series = result.second
+            }
+        } catch (_: Exception) { }
+    }
+    LaunchedEffect(selected.title) {
+        backdrop = withContext(Dispatchers.IO) {
+            com.rflex.iptv.data.TmdbClient.findMovie(selected.title)?.backdropUrl.orEmpty()
+        }
+    }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BannerHero(selected, backdrop)
+        if (movies.isNotEmpty()) {
+            SectionTitle("Filmes")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(movies) { item -> HomeArtworkTile(item.name, item.streamIcon, false) { onSelect(featuredContent(item.name)) } }
+            }
+        } else {
+            PosterRow("Mais Vistos", listOf("Dune: Parte Dois", "The Batman", "Oppenheimer", "The Last of Us", "Blade Runner 2049"), selected.title, onSelect)
+        }
+        if (series.isNotEmpty()) {
+            SectionTitle("Séries")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(series) { item -> HomeArtworkTile(item.name, item.cover, true) { onSelect(featuredContent(item.name)) } }
+            }
+        }
     }
 }
 
 @Composable
-private fun BannerHero(content: FeaturedContent) {
+private fun HomeArtworkTile(title: String, imageUrl: String, landscape: Boolean, onSelect: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Surface(onClick = onSelect, modifier = Modifier.width(if (landscape) 220.dp else 150.dp)
+        .height(if (landscape) 124.dp else 214.dp).onFocusChanged { focused = it.isFocused },
+        color = Color.Transparent, shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(if (focused) 2.dp else 1.dp, if (focused) Cyan else Color(0x665B7889))) {
+        Box {
+            if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = title,
+                modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE8061521))))
+                .padding(8.dp)) {
+                Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BannerHero(content: FeaturedContent, backdropUrl: String = "") {
     var trailerStarted by remember(content.title) { mutableStateOf(false) }
     LaunchedEffect(content.title) {
         trailerStarted = false
         delay(5_000)
         trailerStarted = true
     }
-    Box(Modifier.fillMaxWidth().height(330.dp).background(Color(0xFF142A38), RoundedCornerShape(18.dp))) {
-        Box(Modifier.fillMaxSize().background(Brush.linearGradient(content.background)))
+    Box(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF142A38))) {
+        if (backdropUrl.isNotBlank()) {
+            AsyncImage(model = backdropUrl, contentDescription = content.title, modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        } else Box(Modifier.fillMaxSize().background(Brush.linearGradient(content.background)))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0061521), Color(0xA0061521), Color(0x22061521)))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66061521)))))
         Column(Modifier.fillMaxHeight().fillMaxWidth(0.66f).padding(start = 22.dp, top = 24.dp, bottom = 20.dp), verticalArrangement = Arrangement.Center) {
