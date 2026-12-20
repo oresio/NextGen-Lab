@@ -607,7 +607,7 @@ private fun TvScreen() {
                         Text("TV em directo", color = Cyan, fontSize = 14.sp)
                     }
                 }
-                Text("O logótipo é obtido directamente do campo stream_icon fornecido pelo servidor Xtream.",
+                Text("Logótipo local da biblioteca Rflex; não depende do endereço de imagem do servidor Xtream.",
                     color = Muted, fontSize = 13.sp)
             }
         }
