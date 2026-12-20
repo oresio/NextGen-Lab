@@ -1,24 +1,27 @@
 package com.rflex.iptv.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.rflex.iptv.data.SeriesEpisode
 
-/** Full-screen episode playback using the stream URL returned by Xtream get_series_info. */
+/**
+ * Full-screen episode player.
+ *
+ * The video surface occupies the complete content area. Navigation is owned by
+ * RflexApp so the Android/TV Back action returns to the series details screen.
+ */
 @Composable
 fun RflexSeriesEpisodePlayer(
     episode: SeriesEpisode,
@@ -33,27 +36,32 @@ fun RflexSeriesEpisodePlayer(
             playWhenReady = true
         }
     }
-    DisposableEffect(player) { onDispose { player.release() } }
-    Column(Modifier.fillMaxSize().background(Color(0xFF050B14)).padding(18.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Surface(onClick = onBack, color = Color(0xFF10243A)) {
-                Text("‹  Voltar", Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = Color.White, fontSize = 14.sp)
-            }
-            Spacer(Modifier.width(18.dp))
-            Text("$seriesTitle  •  T${episode.season}:E${episode.episodeNum}  •  ${episode.title}",
-                color = Color.White, fontSize = 16.sp, maxLines = 1)
-        }
-        Spacer(Modifier.height(12.dp))
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black),
+            modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = true
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    this.player = player
+                    controllerAutoShow = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    keepScreenOn = true
+                    player = player
                 }
             },
-            update = { it.player = player }
+            update = { view ->
+                view.player = player
+                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            },
+            onRelease = { view ->
+                view.player = null
+                view.keepScreenOn = false
+            }
         )
     }
 }
