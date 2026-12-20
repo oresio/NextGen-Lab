@@ -64,6 +64,7 @@ import com.rflex.iptv.ui.components.RflexToastHost
 import com.rflex.iptv.ui.components.RflexToastManager
 import com.rflex.iptv.ui.components.RflexToastType
 import com.rflex.iptv.ui.theme.RflexBrandLogo
+import com.rflex.iptv.ui.home.RflexHeroTrailerBanner
 
 private val Night = Color(0xFF061521)
 private val Panel = Color(0xD91B3040)
@@ -363,20 +364,17 @@ private fun HomeArtworkTile(title: String, imageUrl: String, landscape: Boolean,
 
 @Composable
 private fun BannerHero(content: FeaturedContent, backdropUrl: String = "") {
-    var trailerStarted by remember(content.title) { mutableStateOf(false) }
-    LaunchedEffect(content.title) {
-        trailerStarted = false
-        delay(5_000)
-        trailerStarted = true
-    }
-    Box(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF142A38))) {
-        if (backdropUrl.isNotBlank()) {
-            AsyncImage(model = backdropUrl, contentDescription = content.title, modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        } else Box(Modifier.fillMaxSize().background(Brush.linearGradient(content.background)))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0061521), Color(0xA0061521), Color(0x22061521)))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x66061521)))))
-        Column(Modifier.fillMaxHeight().fillMaxWidth(0.66f).padding(start = 22.dp, top = 24.dp, bottom = 20.dp), verticalArrangement = Arrangement.Center) {
+    RflexHeroTrailerBanner(
+        backdropUrl = backdropUrl.takeIf { it.isNotBlank() },
+        trailerStreamUrl = null,
+        isBannerActive = true,
+        modifier = Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(18.dp))
+    ) {
+        Column(
+            Modifier.fillMaxHeight().fillMaxWidth(0.66f)
+                .padding(start = 22.dp, top = 24.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.Center
+        ) {
             Text(content.logo, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light, maxLines = 1)
             Text("${content.year}   ${content.details}", color = Muted, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
@@ -389,12 +387,8 @@ private fun BannerHero(content: FeaturedContent, backdropUrl: String = "") {
                 ActionPill("ⓘ  Detalhes", false)
             }
         }
-        if (trailerStarted) {
-            Text("TRAILER", Modifier.align(Alignment.TopEnd).padding(18.dp).background(Color(0x9906111B), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp), color = Color.White, fontSize = 14.sp)
-        }
     }
 }
-
 @Composable
 private fun PosterRow(title: String, names: List<String>, selectedTitle: String, onSelect: (FeaturedContent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
