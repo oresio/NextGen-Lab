@@ -67,7 +67,12 @@ fun RflexLiveTvHubScreen(
             }
         }
     }
-    val selected = channels.firstOrNull { it.streamId == selectedId } ?: visible.firstOrNull()
+    LaunchedEffect(visible) {
+        if (visible.none { it.streamId == selectedId }) {
+            selectedId = visible.firstOrNull()?.streamId ?: -1
+        }
+    }
+    val selected = visible.firstOrNull { it.streamId == selectedId } ?: visible.firstOrNull()
     val preview = remember { ExoPlayer.Builder(context).build() }
     LaunchedEffect(selected?.streamId) {
         guide = selected?.let { withContext(Dispatchers.IO) {
@@ -108,13 +113,16 @@ fun RflexLiveTvHubScreen(
                 items(visible, key = { it.streamId }) { ch ->
                     var focused by remember { mutableStateOf(false) }
                     Surface(onClick = { selectedId = ch.streamId; onOpenFullScreenPlayer(ch.streamId) },
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+                        modifier = Modifier.fillMaxWidth().onFocusChanged {
+                            focused = it.isFocused
+                            if (it.isFocused) selectedId = ch.streamId
+                        },
                         color = if (focused || selectedId == ch.streamId) Color(0x4420BDEB) else Color(0x6610243A),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(if (focused || selectedId == ch.streamId) 2.dp else 1.dp,
                             if (focused || selectedId == ch.streamId) RflexCyan else Color(0x335E829A))) {
                         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(ch.streamId.toString(), color = RflexMuted, fontSize = 12.sp, modifier = Modifier.width(38.dp))
+                            Text((channels.indexOfFirst { it.streamId == ch.streamId } + 1).toString(), color = RflexMuted, fontSize = 12.sp, modifier = Modifier.width(38.dp))
                             AsyncImage(model = ch.streamIcon, contentDescription = ch.name,
                                 modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Fit)
                             Spacer(Modifier.width(10.dp))
@@ -127,7 +135,15 @@ fun RflexLiveTvHubScreen(
                                 }
                                 Text(if (selectedId == ch.streamId) guide.firstOrNull()?.title ?: "A carregar EPG…" else "Selecionar canal",
                                     color = RflexMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                LinearProgressIndicator(progress = { if (selectedId == ch.streamId && guide.isNotEmpty()) 0.55f else 0.08f },
+                                val currentProgramme = if (selectedId == ch.streamId) guide.firstOrNull() else null
+                                val progress = currentProgramme?.let { programme ->
+                                    val now = System.currentTimeMillis() / 1000L
+                                    if (programme.endTimestamp > programme.startTimestamp) {
+                                        ((now - programme.startTimestamp).toFloat() /
+                                            (programme.endTimestamp - programme.startTimestamp).toFloat()).coerceIn(0f, 1f)
+                                    } else 0f
+                                } ?: 0f
+                                LinearProgressIndicator(progress = { progress },
                                     color = RflexCyan, trackColor = Color(0x332FFFFFF), modifier = Modifier.fillMaxWidth().height(3.dp))
                             }
                         }
