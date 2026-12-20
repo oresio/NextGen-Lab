@@ -36,7 +36,9 @@ data class SeriesEpisode(
     val title: String,
     val containerExtension: String,
     val streamUrl: String,
-    val season: Int
+    val season: Int,
+    val thumbnailUrl: String? = null,
+    val durationText: String = ""
 )
 
 data class EpgProgramme(
@@ -156,7 +158,16 @@ object XtreamClient {
                     val episodeNum = item.optInt("episode_num", i + 1)
                     val episodeTitle = item.optString("title", "Episódio $episodeNum")
                     val streamUrl = "$base/series/$user/$pass/$id.$ext"
-                    result += SeriesEpisode(id, episodeNum, episodeTitle, ext, streamUrl, season)
+                    val info = item.optJSONObject("info")
+                    val thumbnail = info?.optString("movie_image", "")
+                        ?.takeIf { it.isNotBlank() && it != "null" }
+                        ?: item.optString("movie_image", "").takeIf { it.isNotBlank() && it != "null" }
+                    val duration = info?.optString("duration", "")?.takeIf { it.isNotBlank() }
+                        ?: info?.optLong("duration_secs", 0L)?.takeIf { it > 0L }?.let { seconds ->
+                            val minutes = (seconds / 60L).toInt()
+                            if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+                        }.orEmpty()
+                    result += SeriesEpisode(id, episodeNum, episodeTitle, ext, streamUrl, season, thumbnail, duration)
                 }
             }
             return result.sortedWith(compareBy<SeriesEpisode> { it.season }.thenBy { it.episodeNum })
