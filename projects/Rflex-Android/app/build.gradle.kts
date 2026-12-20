@@ -46,7 +46,7 @@ dependencies {
  implementation("androidx.compose.material3:material3")
  implementation("androidx.tv:tv-material:1.0.0")
  // Keep every Media3 module on the same version to avoid runtime/API mismatches.
- val media3Version = "1.11.1"
+ val media3Version = "1.6.1"
  implementation("androidx.media3:media3-exoplayer:$media3Version")
  implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
  implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
