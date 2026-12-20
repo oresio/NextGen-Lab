@@ -78,6 +78,7 @@ import com.rflex.iptv.ui.components.RflexToastType
 import com.rflex.iptv.ui.theme.RflexBrandLogo
 import com.rflex.iptv.ui.theme.rflexGlassCard
 import com.rflex.iptv.ui.home.RflexHeroTrailerBanner
+import com.rflex.iptv.data.XtreamClient
 
 private val Night = Color(0xFF061521)
 private val Panel = Color(0xD91B3040)
@@ -212,21 +213,122 @@ private fun RflexSplash(hasList: Boolean, onAddList: () -> Unit) {
 }
 @Composable
 private fun RflexApp(initialPage: String = "Início") {
+    val context = LocalContext.current
     var page by remember { mutableStateOf(initialPage) }
-    var selectedContent by remember { mutableStateOf(featuredContent("Dune: Parte Dois")) }
+    var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
+    var selectedSeries by remember { mutableStateOf<com.rflex.iptv.data.SeriesStream?>(null) }
+    var selectedSeriesMetadata by remember { mutableStateOf<com.rflex.iptv.data.EnrichedMediaMetadata?>(null) }
+    var seriesEpisodes by remember { mutableStateOf<List<com.rflex.iptv.data.SeriesEpisode>>(emptyList()) }
+    var selectedEpisode by remember { mutableStateOf<com.rflex.iptv.data.SeriesEpisode?>(null) }
+    var selectedMovie by remember { mutableStateOf<com.rflex.iptv.data.VodStream?>(null) }
+    var seriesLoading by remember { mutableStateOf(false) }
+    var seriesError by remember { mutableStateOf("") }
+    val metadataService = remember { com.rflex.iptv.data.RflexMetadataService() }
+    val trailerResolver = remember { com.rflex.iptv.playback.youtube.RflexTmdbTrailerResolver() }
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            account = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "",
+                prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "",
+                prefs.getString("list_name", "Lista") ?: "Lista"
+            ).takeIf { it.server.isNotBlank() }
+        }
+    }
+
+    LaunchedEffect(selectedSeries?.seriesId) {
+        val series = selectedSeries ?: return@LaunchedEffect
+        val credentials = account ?: return@LaunchedEffect
+        seriesLoading = true
+        seriesError = ""
+        seriesEpisodes = emptyList()
+        try {
+            val results = withContext(Dispatchers.IO) {
+                XtreamClient.getSeriesEpisodes(credentials, series.seriesId)
+            }
+            seriesEpisodes = results
+            if (selectedSeriesMetadata == null) {
+                selectedSeriesMetadata = metadataService.fetchMetadata(series.name, isSeries = true)
+            }
+            if (results.isEmpty()) seriesError = "O servidor não devolveu episódios para esta série."
+        } catch (error: Exception) {
+            seriesError = error.message ?: "Não foi possível carregar os episódios."
+        } finally {
+            seriesLoading = false
+        }
+    }
+
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071521), Color(0xFF09283A), Night)))) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                Header(page) { page = it }
-                Spacer(Modifier.height(18.dp))
-                when (page) {
-                    "TV" -> TvScreen()
-                    "Filmes" -> VodScreen()
-                    "Séries" -> SeriesScreen()
-                    "Pesquisar" -> SearchScreen()
-                    "Perfil" -> SettingsScreen()
-                    "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
-                    else -> HomeScreen(selectedContent) { selectedContent = it }
+            when {
+                page == "Início" && account != null -> {
+                    com.rflex.iptv.ui.home.RflexUnifiedHomeScreen(
+                        account = account!!,
+                        extractTrailer = { tmdbId, isSeries -> trailerResolver.resolve(tmdbId, isSeries) },
+                        isScreenActive = true,
+                        onPlayVod = { movie -> selectedMovie = movie; page = "Player VOD" },
+                        onOpenSeriesDetails = { series, metadata ->
+                            selectedSeries = series
+                            selectedSeriesMetadata = metadata
+                            page = "Detalhes da série"
+                        },
+                        onOpenLiveTv = { page = "TV" },
+                        onOpenSearch = { page = "Pesquisar" },
+                        onOpenSettings = { page = "Perfil" }
+                    )
+                }
+                page == "Início" -> AddListScreen(onSuccess = { page = "Início" })
+                page == "Detalhes da série" && selectedSeries != null -> {
+                    if (seriesLoading && seriesEpisodes.isEmpty()) {
+                        Text("A carregar temporadas e episódios…", Modifier.padding(32.dp), color = Color.White)
+                    } else {
+                        com.rflex.iptv.ui.details.RflexSeriesDetailsScreen(
+                            series = selectedSeries!!,
+                            metadata = selectedSeriesMetadata,
+                            episodes = seriesEpisodes,
+                            onPlayEpisode = { episode -> selectedEpisode = episode; page = "Player episódio" },
+                            onBack = { page = "Início" }
+                        )
+                        if (seriesError.isNotBlank()) {
+                            Text(seriesError, Modifier.align(Alignment.BottomStart).padding(24.dp), color = Color(0xFFFFC5A8))
+                        }
+                    }
+                }
+                page == "Player episódio" && selectedEpisode != null && selectedSeries != null -> {
+                    com.rflex.iptv.ui.player.RflexSeriesEpisodePlayer(
+                        episode = selectedEpisode!!,
+                        seriesTitle = selectedSeries!!.name,
+                        onBack = { page = "Detalhes da série" }
+                    )
+                }
+                page == "Player VOD" && selectedMovie != null && account != null -> {
+                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Surface(onClick = { page = "Início" }, color = Color(0xFF10243A), shape = RoundedCornerShape(18.dp)) {
+                            Text("‹  Voltar", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White)
+                        }
+                        Text(selectedMovie!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        VodPlayer(account!!, selectedMovie!!)
+                    }
+                }
+                else -> {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                        Header(page) { page = it }
+                        Spacer(Modifier.height(18.dp))
+                        when (page) {
+                            "TV" -> TvScreen()
+                            "Filmes" -> VodScreen()
+                            "Séries" -> SeriesScreen()
+                            "Pesquisar" -> SearchScreen()
+                            "Perfil" -> SettingsScreen()
+                            "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
+                            else -> Text("Ecrã não disponível.", color = Color.White)
+                        }
+                    }
                 }
             }
             RflexToastHost()
