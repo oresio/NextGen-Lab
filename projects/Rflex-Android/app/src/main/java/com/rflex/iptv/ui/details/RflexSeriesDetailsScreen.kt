@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -51,8 +50,7 @@ fun RflexSeriesDetailsScreen(
     series: SeriesStream,
     metadata: EnrichedMediaMetadata?,
     episodes: List<SeriesEpisode>,
-    onPlayEpisode: (SeriesEpisode) -> Unit,
-    onBack: () -> Unit
+    onPlayEpisode: (SeriesEpisode) -> Unit
 ) {
     val availableSeasons = remember(episodes) { episodes.map { it.season }.distinct().sorted() }
     var selectedSeason by remember(availableSeasons) { mutableIntStateOf(availableSeasons.firstOrNull() ?: 1) }
@@ -61,7 +59,7 @@ fun RflexSeriesDetailsScreen(
     }
     var isInWatchlist by remember { mutableStateOf(false) }
     val primaryPlayFocus = remember { FocusRequester() }
-    val bgImage = metadata?.backdropUrl ?: series.cover.takeIf { it.isNotBlank() } ?: metadata?.posterUrl
+    val bgImage = metadata?.backdropUrl
 
     LaunchedEffect(Unit) {
         runCatching { primaryPlayFocus.requestFocus() }
@@ -79,23 +77,7 @@ fun RflexSeriesDetailsScreen(
         )))
 
         Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 26.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                var backFocused by remember { mutableStateOf(false) }
-                Surface(
-                    onClick = onBack,
-                    color = if (backFocused) Color(0xFF00A8FF) else Color(0x660E1B2E),
-                    shape = CircleShape,
-                    modifier = Modifier.size(42.dp).onFocusChanged { backFocused = it.isFocused }
-                        .focusable().border(1.5.dp,
-                            if (backFocused) Color(0xFF80E5FF) else Color(0x4D38BDF8), CircleShape)
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar", tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
-                }
-                RflexBrandLogo()
-            }
-
+            RflexBrandLogo()
             Spacer(Modifier.height(22.dp))
             Column(Modifier.width(540.dp)) {
                 val clearLogo = metadata?.clearLogoUrl
@@ -202,7 +184,7 @@ fun RflexSeriesDetailsScreen(
                                 Surface(onClick = { onPlayEpisode(episode) }, color = Color.Transparent, modifier = Modifier.fillMaxSize()) {
                                     Box(contentAlignment = Alignment.Center) {
                                         val image = episode.thumbnailUrl?.takeIf { it.isNotBlank() }
-                                            ?: metadata?.backdropUrl ?: series.cover.takeIf { it.isNotBlank() } ?: bgImage
+                                            ?: metadata?.backdropUrl ?: bgImage
                                         if (!image.isNullOrBlank()) {
                                             AsyncImage(image, episode.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                         }
