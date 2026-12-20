@@ -201,7 +201,8 @@ fun RflexSeriesDetailsScreen(
                             ) {
                                 Surface(onClick = { onPlayEpisode(episode) }, color = Color.Transparent, modifier = Modifier.fillMaxSize()) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        val image = metadata?.backdropUrl ?: series.cover.takeIf { it.isNotBlank() } ?: bgImage
+                                        val image = episode.thumbnailUrl?.takeIf { it.isNotBlank() }
+                                            ?: metadata?.backdropUrl ?: series.cover.takeIf { it.isNotBlank() } ?: bgImage
                                         if (!image.isNullOrBlank()) {
                                             AsyncImage(image, episode.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                         }
@@ -216,7 +217,8 @@ fun RflexSeriesDetailsScreen(
                             Text("E${episode.episodeNum} • ${episode.title}",
                                 color = if (isFocused) Color(0xFF00E5FF) else Color.White,
                                 fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Temporada ${episode.season}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                            Text(episode.durationText.ifBlank { "Temporada ${episode.season}" },
+                                color = Color(0xFF94A3B8), fontSize = 11.sp)
                         }
                     }
                 }
