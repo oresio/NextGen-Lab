@@ -171,7 +171,7 @@ private fun RflexSplash(hasList: Boolean, onAddList: () -> Unit) {
         )))
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
-                painter = painterResource(com.rflex.iptv.R.mipmap.rflex_launcher),
+                painter = painterResource(com.rflex.iptv.R.drawable.rflex_launcher),
                 contentDescription = "Rflex IPTV",
                 modifier = Modifier.size(260.dp).graphicsLayer { alpha = glow },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
