@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.rflex.iptv.data.*
+import com.rflex.iptv.playback.youtube.RflexTmdbTrailerResolver
+import com.rflex.iptv.playback.youtube.TrailerStreams
 import com.rflex.iptv.ui.theme.RflexBrandLogo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -47,7 +49,7 @@ private data class RflexUnifiedCard(
 @Composable
 fun RflexUnifiedHomeScreen(
     account: XtreamAccount,
-    extractTrailerUrl: suspend (tmdbId: Int, isSeries: Boolean) -> String?,
+    extractTrailer: suspend (tmdbId: Int, isSeries: Boolean) -> TrailerStreams?,
     isScreenActive: Boolean = true,
     onPlayVod: (VodStream) -> Unit,
     onOpenSeriesDetails: (SeriesStream, EnrichedMediaMetadata?) -> Unit,
@@ -62,7 +64,7 @@ fun RflexUnifiedHomeScreen(
     var loadError by remember { mutableStateOf("") }
     var focused by remember { mutableStateOf<RflexUnifiedCard?>(null) }
     var metadata by remember { mutableStateOf<EnrichedMediaMetadata?>(null) }
-    var trailerUrl by remember { mutableStateOf<String?>(null) }
+    var trailer by remember { mutableStateOf<TrailerStreams?>(null) }
     val metadataService = remember { RflexMetadataService() }
 
     LaunchedEffect(account) {
@@ -100,18 +102,19 @@ fun RflexUnifiedHomeScreen(
     LaunchedEffect(focused) {
         val card = focused ?: return@LaunchedEffect
         metadata = null
-        trailerUrl = null
+        trailer = null
         delay(550L)
         val resolved = metadataService.fetchMetadata(card.title, card.isSeries)
         metadata = resolved
         if (resolved != null) {
-            trailerUrl = runCatching { extractTrailerUrl(resolved.tmdbId, card.isSeries) }.getOrNull()
+            trailer = runCatching { extractTrailer(resolved.tmdbId, card.isSeries) }.getOrNull()
         }
     }
 
     RflexHeroTrailerBanner(
         backdropUrl = metadata?.backdropUrl ?: focused?.poster,
-        trailerStreamUrl = trailerUrl,
+        trailerStreamUrl = trailer?.video?.url,
+        trailerAudioUrl = trailer?.audio?.url,
         isBannerActive = isScreenActive
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 22.dp)) {
