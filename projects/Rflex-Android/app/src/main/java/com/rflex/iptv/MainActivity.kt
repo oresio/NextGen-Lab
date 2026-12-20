@@ -689,7 +689,6 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
             playWhenReady = true
         }
     }
-    var failed by remember(url) { mutableStateOf(false) }
     DisposableEffect(player) { onDispose { player.release() } }
     AndroidView(
         modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
@@ -856,6 +855,12 @@ private fun TvChannelLogo(name: String, providerLogoUrl: String = "", large: Boo
             localPicon != null -> androidx.compose.foundation.Image(
                 painter = painterResource(localPicon),
                 contentDescription = "Logótipo Rflex $name",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+            providerLogoUrl.isNotBlank() -> AsyncImage(
+                model = providerLogoUrl,
+                contentDescription = "Logótipo $name",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
