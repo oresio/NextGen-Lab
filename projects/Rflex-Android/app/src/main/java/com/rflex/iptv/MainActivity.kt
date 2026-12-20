@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -461,13 +464,12 @@ private fun SeriesScreen() {
             error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8))
             else -> {
                 Text("${filtered.size} séries disponíveis", color = Muted, fontSize = 13.sp)
-                androidx.compose.foundation.lazy.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.GridCells.Adaptive(150.dp),
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(150.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(filtered.size) { index ->
-                        val item = filtered[index]
+                    gridItems(filtered) { item ->
                         var focused by remember { mutableStateOf(false) }
                         Surface(onClick = { }, modifier = Modifier.height(230.dp).onFocusChanged { focused = it.isFocused },
                             color = Color.Transparent, shape = RoundedCornerShape(10.dp),
@@ -782,7 +784,7 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
         onDispose { player.removeListener(listener); player.release() }
     }
     AndroidView(
-        modifier = Modifier.fillMaxWidth().weight(1f).background(Color.Black, RoundedCornerShape(12.dp)),
+        modifier = Modifier.fillMaxWidth().height(390.dp).background(Color.Black, RoundedCornerShape(12.dp)),
         factory = { viewContext -> PlayerView(viewContext).apply {
             useController = false
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
