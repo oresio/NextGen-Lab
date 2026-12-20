@@ -134,7 +134,7 @@ fun RflexUnifiedHomeScreen(
     }
 
     RflexHeroTrailerBanner(
-        backdropUrl = heroMetadata?.backdropUrl ?: focusedCard?.posterUrl,
+        backdropUrl = heroMetadata?.backdropUrl,
         trailerStreamUrl = activeTrailer?.video?.url,
         trailerAudioUrl = activeTrailer?.audio?.url,
         isBannerActive = isScreenActive
