@@ -304,7 +304,8 @@ private fun RflexApp(initialPage: String = "Início") {
                             series = selectedSeries!!,
                             metadata = selectedSeriesMetadata,
                             episodes = seriesEpisodes,
-                            onPlayEpisode = { episode -> selectedEpisode = episode; page = "Player episódio" }
+                            onPlayEpisode = { episode -> selectedEpisode = episode; page = "Player episódio" },
+                            onBack = { page = "Início" }
                         )
                         if (seriesError.isNotBlank()) {
                             Text(seriesError, Modifier.align(Alignment.BottomStart).padding(24.dp), color = Color(0xFFFFC5A8))
