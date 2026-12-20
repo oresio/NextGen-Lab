@@ -200,12 +200,15 @@ fun RflexUnifiedHomeScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    heroMetadata?.year?.takeIf { it.isNotBlank() }?.let {
-                        HomeMetaChip(it, Color(0x33FFFFFF), Color.White)
+                    val tmdbScore = heroMetadata?.tmdbScore?.toString() ?: "--"
+                    val imdbScore = heroMetadata?.imdbScore
+                    val rottenScore = heroMetadata?.rottenTomatoes
+                    heroMetadata?.year?.takeIf { it.isNotBlank() }?.let { year ->
+                        HomeMetaChip(year, Color(0x33FFFFFF), Color.White)
                     }
-                    HomeMetaChip("TMDB ${heroMetadata?.tmdbScore ?: "--}", Color(0x3300E5FF), Color(0xFF00E5FF))
-                    heroMetadata?.imdbScore?.let { HomeMetaChip("IMDb $it", Color(0x33F5C518), Color(0xFFF5C518)) }
-                    heroMetadata?.rottenTomatoes?.let { HomeMetaChip("🍅 $it", Color(0x33FA320A), Color(0xFFFF6B4A)) }
+                    HomeMetaChip("TMDB " + tmdbScore, Color(0x3300E5FF), Color(0xFF00E5FF))
+                    imdbScore?.let { score -> HomeMetaChip("IMDb " + score, Color(0x33F5C518), Color(0xFFF5C518)) }
+                    rottenScore?.let { score -> HomeMetaChip("RT " + score, Color(0x33FA320A), Color(0xFFFF6B4A)) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(heroMetadata?.overview?.takeIf { it.isNotBlank() }
