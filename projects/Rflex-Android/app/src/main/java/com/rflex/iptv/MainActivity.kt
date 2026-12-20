@@ -313,12 +313,12 @@ private fun RflexApp(initialPage: String = "Início") {
                     }
                 }
                 page == "Player TV" && selectedLiveChannel != null && account != null -> {
-                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Surface(onClick = { page = "TV" }, color = Color(0xFF10243A), shape = RoundedCornerShape(18.dp)) {
-                            Text("‹  Voltar ao guia", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White)
-                        }
-                        Text(selectedLiveChannel!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        TvLivePlayer(account!!, selectedLiveChannel!!)
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        TvLivePlayer(
+                            account = account!!,
+                            channel = selectedLiveChannel!!,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
                 page == "Player episódio" && selectedEpisode != null && selectedSeries != null -> {
@@ -329,13 +329,7 @@ private fun RflexApp(initialPage: String = "Início") {
                     )
                 }
                 page == "Player VOD" && selectedMovie != null && account != null -> {
-                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Surface(onClick = { page = "Início" }, color = Color(0xFF10243A), shape = RoundedCornerShape(18.dp)) {
-                            Text("‹  Voltar", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), color = Color.White)
-                        }
-                        Text(selectedMovie!!.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        VodPlayer(account!!, selectedMovie!!)
-                    }
+                    VodPlayer(account!!, selectedMovie!!, fullScreen = true)
                 }
                 else -> {
                     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
@@ -797,11 +791,19 @@ private fun VodScreen() {
     }
 }
 @Composable
-private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rflex.iptv.data.VodStream) {
+private fun VodPlayer(
+    account: com.rflex.iptv.data.XtreamAccount,
+    movie: com.rflex.iptv.data.VodStream,
+    fullScreen: Boolean = false
+) {
     val context = LocalContext.current
     val url = remember(account, movie) { com.rflex.iptv.data.XtreamClient.buildVodUrl(account, movie) }
-    val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply { setMediaItem(MediaItem.fromUri(url)); prepare() }
+    val player = remember(url, fullScreen) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = fullScreen
+        }
     }
     var playing by remember(url) { mutableStateOf(false) }
     var duration by remember(url) { mutableStateOf(0L) }
@@ -809,6 +811,7 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
     var activeMenu by remember(url) { mutableStateOf("") }
     var availableTracks by remember(url) { mutableStateOf<Tracks?>(null) }
     var resizeMode by remember(url) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+
     DisposableEffect(player) {
         val listener = object : androidx.media3.common.Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
@@ -817,6 +820,7 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
         player.addListener(listener)
         onDispose { player.removeListener(listener); player.release() }
     }
+
     LaunchedEffect(player) {
         while (true) {
             duration = player.duration.coerceAtLeast(0L)
@@ -825,41 +829,93 @@ private fun VodPlayer(account: com.rflex.iptv.data.XtreamAccount, movie: com.rfl
             delay(400)
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+    Column(
+        modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black) else Modifier,
+        verticalArrangement = Arrangement.spacedBy(if (fullScreen) 0.dp else 8.dp)
+    ) {
+        if (fullScreen) {
+            Text(
+                movie.name,
+                Modifier.fillMaxWidth().background(Color(0xCC050B14)).padding(horizontal = 24.dp, vertical = 10.dp),
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
         AndroidView(
-            modifier = Modifier.fillMaxWidth().height(270.dp).background(Color.Black, RoundedCornerShape(12.dp)),
+            modifier = if (fullScreen) {
+                Modifier.fillMaxWidth().weight(1f).background(Color.Black)
+            } else {
+                Modifier.fillMaxWidth().height(270.dp).background(Color.Black, RoundedCornerShape(12.dp))
+            },
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
-                    this.resizeMode = resizeMode
-                    this.player = player
+                    this.resizeMode = if (fullScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else resizeMode
+                    keepScreenOn = fullScreen
+                    player = player
                 }
             },
             update = { view ->
                 view.player = player
-                view.resizeMode = resizeMode
+                view.resizeMode = if (fullScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else resizeMode
+                view.keepScreenOn = fullScreen
+            },
+            onRelease = { view ->
+                view.player = null
+                view.keepScreenOn = false
             }
         )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            PlayerMenuButton(if (playing) "PAUSA" else "REPRODUZIR") { if (player.isPlaying) player.pause() else player.play() }
-            PlayerMenuButton("−10s") { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }
-            PlayerMenuButton("+10s") { player.seekTo((player.currentPosition + 10000L).coerceAtMost(player.duration.coerceAtLeast(0L))) }
-            PlayerMenuButton("ÁUDIO") { activeMenu = "audio" }
-            PlayerMenuButton("LEGENDAS") { activeMenu = "legendas" }
-            PlayerMenuButton("IMAGEM") { activeMenu = "imagem" }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("%02d:%02d".format(position / 60000, (position / 1000) % 60), color = Color.White, fontSize = 12.sp)
-            Slider(value = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
-                onValueChange = { if (duration > 0) player.seekTo((it * duration).toLong()) }, modifier = Modifier.weight(1f))
-            Text("%02d:%02d".format(duration / 60000, (duration / 1000) % 60), color = Muted, fontSize = 12.sp)
+        Column(
+            Modifier.fillMaxWidth()
+                .background(if (fullScreen) Color(0xF2050B14) else Color.Transparent)
+                .padding(horizontal = if (fullScreen) 22.dp else 0.dp, vertical = if (fullScreen) 10.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                PlayerMenuButton(if (playing) "PAUSA" else "REPRODUZIR") {
+                    if (player.isPlaying) player.pause() else player.play()
+                }
+                PlayerMenuButton("−10s") { player.seekTo((player.currentPosition - 10000L).coerceAtLeast(0L)) }
+                PlayerMenuButton("+10s") {
+                    player.seekTo((player.currentPosition + 10000L).coerceAtMost(player.duration.coerceAtLeast(0L)))
+                }
+                PlayerMenuButton("ÁUDIO") { activeMenu = "audio" }
+                PlayerMenuButton("LEGENDAS") { activeMenu = "legendas" }
+                PlayerMenuButton("IMAGEM") { activeMenu = "imagem" }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("%02d:%02d".format(position / 60000, (position / 1000) % 60), color = Color.White, fontSize = 12.sp)
+                Slider(
+                    value = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+                    onValueChange = { if (duration > 0) player.seekTo((it * duration).toLong()) },
+                    modifier = Modifier.weight(1f)
+                )
+                Text("%02d:%02d".format(duration / 60000, (duration / 1000) % 60), color = Muted, fontSize = 12.sp)
+            }
         }
     }
+
     if (activeMenu.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { activeMenu = "" },
             containerColor = Color(0xF0102638),
-            title = { Text(when (activeMenu) { "audio" -> "Áudio"; "legendas" -> "Legendas"; else -> "Formato de imagem" }, color = Color.White) },
+            title = {
+                Text(
+                    when (activeMenu) {
+                        "audio" -> "Áudio"
+                        "legendas" -> "Legendas"
+                        else -> "Formato de imagem"
+                    },
+                    color = Color.White
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     when (activeMenu) {
@@ -923,7 +979,11 @@ private fun PlayerMenuButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: com.rflex.iptv.data.LiveChannel) {
+private fun TvLivePlayer(
+    account: com.rflex.iptv.data.XtreamAccount,
+    channel: com.rflex.iptv.data.LiveChannel,
+    modifier: Modifier = Modifier.fillMaxSize()
+) {
     val context = LocalContext.current
     val url = remember(account, channel.streamId) {
         com.rflex.iptv.data.XtreamClient.buildLiveUrl(account, channel)
@@ -943,16 +1003,35 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
         player.addListener(listener)
         onDispose { player.removeListener(listener); player.release() }
     }
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().height(390.dp).background(Color.Black, RoundedCornerShape(12.dp)),
-        factory = { viewContext -> PlayerView(viewContext).apply {
-            useController = false
-            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-            this.player = player
-        } },
-        update = { it.player = player }
-    )
-    if (playbackError) Text("Não foi possível reproduzir este canal.", color = Color(0xFFFFC5A8))
+    Box(modifier.background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = false
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    keepScreenOn = true
+                    player = player
+                }
+            },
+            update = { view ->
+                view.player = player
+                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            },
+            onRelease = { view ->
+                view.player = null
+                view.keepScreenOn = false
+            }
+        )
+        if (playbackError) {
+            Text(
+                "Não foi possível reproduzir este canal.",
+                Modifier.align(Alignment.BottomCenter).padding(24.dp)
+                    .background(Color(0xCC050B14), RoundedCornerShape(10.dp)).padding(12.dp),
+                color = Color(0xFFFFC5A8)
+            )
+        }
+    }
 }
 
 @Composable
