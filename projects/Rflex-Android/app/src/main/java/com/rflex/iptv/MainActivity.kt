@@ -664,7 +664,7 @@ private fun piconAliases(channelName: String): List<String> {
 }
 
 @Composable
-private fun TvChannelLogo(name: String, providerLogoUrl: String, large: Boolean = false) {
+private fun TvChannelLogo(name: String, providerLogoUrl: String = "", large: Boolean = false) {
     val context = LocalContext.current
     val size = if (large) 92.dp else 54.dp
     val localPicon = remember(name) {
@@ -684,9 +684,6 @@ private fun TvChannelLogo(name: String, providerLogoUrl: String, large: Boolean 
                 modifier = Modifier.fillMaxSize().padding(5.dp),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit
             )
-            providerLogoUrl.isNotBlank() -> AsyncImage(model = providerLogoUrl, contentDescription = "Logótipo alternativo $name",
-                modifier = Modifier.fillMaxSize().padding(5.dp),
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             else -> Text(name.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
                 color = Cyan, fontSize = if (large) 27.sp else 17.sp, fontWeight = FontWeight.Bold)
         }
