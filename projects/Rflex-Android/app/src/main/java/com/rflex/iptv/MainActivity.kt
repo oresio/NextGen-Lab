@@ -799,145 +799,37 @@ private fun TvLivePlayer(account: com.rflex.iptv.data.XtreamAccount, channel: co
 private fun TvScreen() {
     val context = LocalContext.current
     var channels by remember { mutableStateOf<List<com.rflex.iptv.data.LiveChannel>>(emptyList()) }
+    var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
-    var account by remember { mutableStateOf<com.rflex.iptv.data.XtreamAccount?>(null) }
-    var guide by remember { mutableStateOf<List<com.rflex.iptv.data.EpgProgramme>>(emptyList()) }
-    var showGuide by remember { mutableStateOf(false) }
-    var favorite by remember { mutableStateOf(false) }
-    var tvMessage by remember { mutableStateOf("") }
-
     LaunchedEffect(Unit) {
         try {
             val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
             val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
-            val savedAccount = com.rflex.iptv.data.XtreamAccount(
-                prefs.getString("server", "") ?: "",
-                prefs.getString("username", "") ?: "",
-                prefs.getString("password", "") ?: "",
-                prefs.getString("list_name", "Lista") ?: "Lista"
-            )
-            account = savedAccount
-            if (savedAccount.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
-            else {
-                channels = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getLiveChannels(savedAccount) }
-                selected = channels.firstOrNull()
-                if (channels.isEmpty()) error = "A lista não devolveu canais de televisão."
-            }
-        } catch (e: Exception) {
-            error = e.message ?: "Não foi possível carregar os canais."
-        }
+            val saved = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "", prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "", prefs.getString("list_name", "Lista") ?: "Lista")
+            account = saved
+            if (saved.server.isBlank()) error = "Adiciona primeiro uma lista Xtream."
+            else channels = withContext(Dispatchers.IO) { com.rflex.iptv.data.XtreamClient.getLiveChannels(saved) }
+            if (channels.isEmpty() && error.isBlank()) error = "A lista não devolveu canais de televisão."
+        } catch (e: Exception) { error = e.message ?: "Não foi possível carregar os canais." }
         loading = false
     }
-
-    LaunchedEffect(selected?.streamId, account) {
-        val channel = selected
-        val saved = account
-        guide = if (channel != null && saved != null) {
-            withContext(Dispatchers.IO) {
-                runCatching { com.rflex.iptv.data.XtreamClient.getShortEpg(saved, channel.streamId, 6) }.getOrDefault(emptyList())
-            }
-        } else emptyList()
-        favorite = channel?.let {
-            context.getSharedPreferences("rflex_favorites", 0).getBoolean(it.streamId.toString(), false)
-        } ?: false
-        showGuide = false
-        tvMessage = ""
-    }
-
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1.05f).fillMaxHeight().shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x5500D4FF))
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
-            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
-            .padding(16.dp)) {
-            SectionTitle("Canais")
-            when {
-                loading -> Text("A carregar canais Xtream…", color = Muted)
-                error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8), fontSize = 15.sp)
-                else -> {
-                    Text("${channels.size} canais disponíveis", color = Muted, fontSize = 13.sp)
-                    androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(channels) { channel ->
-                            val active = selected?.streamId == channel.streamId
-                            Surface(onClick = { selected = channel },
-                                color = if (active) Blue.copy(alpha = 0.58f) else Panel2.copy(alpha = 0.68f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(if (active) 2.dp else 1.dp, if (active) Cyan else Color(0x5579C8E5))) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    TvChannelLogo(channel.name, channel.streamIcon)
-                                    Spacer(Modifier.width(12.dp))
-                                    Text(channel.name, color = Color.White, fontSize = 15.sp,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
+    when {
+        loading -> Text("A carregar canais Xtream…", color = Muted)
+        error.isNotBlank() -> Text(error, color = Color(0xFFFFC5A8), fontSize = 15.sp)
+        account != null -> com.rflex.iptv.ui.screens.RflexLiveTvHubScreen(
+            account = account!!,
+            channels = channels,
+            onOpenFullScreenPlayer = { streamId ->
+                channels.firstOrNull { it.streamId == streamId }?.let { selected ->
+                    RflexToastManager.show("A abrir ${selected.name}", RflexToastType.INFO)
                 }
             }
-        }
-        Column(Modifier.weight(1.25f).fillMaxHeight().shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x5500D4FF))
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))))
-            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0xAAFFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(20.dp))
-            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionTitle("Informação do canal")
-            if (selected == null) {
-                Text("Selecciona um canal da lista.", color = Muted)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TvChannelLogo(selected!!.name, selected!!.streamIcon, large = true)
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Text(selected!!.name, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                        Text("TV em directo", color = Cyan, fontSize = 14.sp)
-                    }
-                }
-                if (account != null) TvLivePlayer(account!!, selected!!)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlayerMenuButton("LISTA DE CANAIS") { tvMessage = "A lista de canais está disponível no painel à esquerda." }
-                    PlayerMenuButton("EPG / GUIA") { showGuide = !showGuide }
-                    PlayerMenuButton("PiP") {
-                        val activity = context as? Activity
-                        if (Build.VERSION.SDK_INT >= 26 && activity != null) {
-                            activity.enterPictureInPictureMode(
-                                PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-                            )
-                        } else {
-                            tvMessage = "Picture-in-Picture não é suportado neste dispositivo."
-                        }
-                    }
-                    PlayerMenuButton(if (favorite) "★ FAVORITO" else "☆ FAVORITO") {
-                        val next = !favorite
-                        context.getSharedPreferences("rflex_favorites", 0).edit()
-                            .putBoolean(selected!!.streamId.toString(), next).apply()
-                        favorite = next
-                    }
-                }
-                if (showGuide) {
-                    SectionTitle("EPG / Guia")
-                    if (guide.isEmpty()) {
-                        Text("Não há informação de programação disponível para este canal.", color = Muted, fontSize = 13.sp)
-                    } else {
-                        guide.forEach { programme ->
-                            val startTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                                .format(java.util.Date(programme.startTimestamp * 1000L))
-                            val endTime = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                                .format(java.util.Date(programme.endTimestamp * 1000L))
-                            Column(Modifier.fillMaxWidth().background(Panel2.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(9.dp)) {
-                                Text("$startTime–$endTime  \${programme.title}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                if (programme.description.isNotBlank()) Text(programme.description, color = Muted, fontSize = 11.sp, maxLines = 2)
-                            }
-                        }
-                    }
-                }
-                if (tvMessage.isNotBlank()) Text(tvMessage, color = Cyan, fontSize = 12.sp)
-            }
-        }
+        )
     }
 }
 
@@ -1022,72 +914,60 @@ private fun TvChannelLogo(name: String, providerLogoUrl: String = "", large: Boo
 
 @Composable
 private fun SearchScreen() {
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("⌕  Pesquisar conteúdo", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Text("Introduza o título a procurar", color = Muted, fontSize = 17.sp)
-            val rows = listOf("1 2 3 4 5 6 7 8 9 0", "Q W E R T Y U I O P", "A S D F G H J K L", "Z X C V B N M")
-            rows.forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                row.split(" ").forEach { key -> Surface(onClick = {}, color = Panel2, shape = RoundedCornerShape(7.dp), border = BorderStroke(1.dp, Color(0x775B8294))) { Text(key, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = Color.White, fontSize = 18.sp) } }
-            } }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SectionTitle("Resultados")
-            PosterRow("Todos", listOf("Dune: Parte Dois", "Dune", "Dune: Prophecy", "Blade Runner 2049"), "Dune: Parte Dois") { }
-        }
+    val context = LocalContext.current
+    var entries by remember { mutableStateOf<List<com.rflex.iptv.ui.screens.RflexSearchEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        try {
+            val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            val account = com.rflex.iptv.data.XtreamAccount(
+                prefs.getString("server", "") ?: "", prefs.getString("username", "") ?: "",
+                prefs.getString("password", "") ?: "", prefs.getString("list_name", "Lista") ?: "Lista")
+            if (account.server.isNotBlank()) {
+                val data = withContext(Dispatchers.IO) {
+                    val movies = runCatching { com.rflex.iptv.data.XtreamClient.getVodStreams(account) }.getOrDefault(emptyList())
+                    val series = runCatching { com.rflex.iptv.data.XtreamClient.getSeries(account) }.getOrDefault(emptyList())
+                    val channels = runCatching { com.rflex.iptv.data.XtreamClient.getLiveChannels(account) }.getOrDefault(emptyList())
+                    movies.map { com.rflex.iptv.ui.screens.RflexSearchEntry(it.name, it.streamIcon, "Filmes", it.streamId) } +
+                    series.map { com.rflex.iptv.ui.screens.RflexSearchEntry(it.name, it.cover, "Séries", it.seriesId) } +
+                    channels.map { com.rflex.iptv.ui.screens.RflexSearchEntry(it.name, it.streamIcon, "Canais TV", it.streamId) }
+                }
+                entries = data
+            }
+        } catch (_: Exception) { }
+        loading = false
+    }
+    if (loading) Text("A carregar catálogo para pesquisa…", color = Muted)
+    else com.rflex.iptv.ui.screens.RflexSearchScreen(entries) { item ->
+        RflexToastManager.show("Selecionado: ${item.title}", RflexToastType.INFO)
     }
 }
 
 @Composable
 private fun SettingsScreen() {
-    var selected by remember { mutableStateOf("Conta e Subscrição") }
-    var notice by remember { mutableStateOf("") }
-    val sections = listOf("Conta e Subscrição", "Reprodução e Vídeo", "Áudio e Legendas",
-        "Controlo Parental", "Rede e Armazenamento", "Acerca da App", "Adicionar lista IPTV")
-    val details = when (selected) {
-        "Reprodução e Vídeo" -> listOf("Qualidade de reprodução", "Ajuste de imagem", "Reprodução automática")
-        "Áudio e Legendas" -> listOf("Idioma de áudio", "Idioma das legendas", "Tamanho das legendas")
-        "Controlo Parental" -> listOf("Controlo parental ainda não configurado")
-        "Rede e Armazenamento" -> listOf("DNS: Automático", "Limpar cache")
-        "Acerca da App" -> listOf("Rflex IPTV", "Versão ${BuildConfig.VERSION_NAME}")
-        else -> listOf("Perfil activo", "Estado da subscrição", "Dispositivos ligados", "Gerir perfis", "Terminar sessão")
+    val context = LocalContext.current
+    var profile by remember { mutableStateOf("Minha Lista") }
+    var server by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val master = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+        runCatching {
+            val prefs = EncryptedSharedPreferences.create(context, "rflex_secure", master,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+            profile = prefs.getString("list_name", "Minha Lista") ?: "Minha Lista"
+            server = prefs.getString("server", "") ?: ""
+        }
     }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { SectionTitle("Definições") }
-            items(sections) { item ->
-                Surface(onClick = {
-                    selected = item
-                    notice = if (item == "Adicionar lista IPTV") "Use a opção Adicionar lista no ecrã inicial para configurar o acesso." else ""
-                }, color = if (selected == item) Blue.copy(alpha = 0.78f) else Panel2.copy(alpha = 0.68f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, if (selected == item) Cyan else Color(0x6679C8E5))) {
-                    Text(item, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        Column(Modifier.weight(0.9f).fillMaxHeight().shadow(16.dp, RoundedCornerShape(18.dp), ambientColor = Color(0x4400D4FF))
-            .background(Brush.verticalGradient(listOf(Color(0xB83C7892), Color(0xA9143045), Color(0xD9081B2B))), RoundedCornerShape(18.dp))
-            .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x5548D8F4)))), RoundedCornerShape(18.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(selected, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            details.forEach { item ->
-                Surface(onClick = {
-                    notice = when (item) {
-                        "Limpar cache" -> "A limpeza de cache será disponibilizada após ligar o armazenamento da aplicação."
-                        "Terminar sessão" -> "Não existe sessão de conta Rflex activa."
-                        else -> "Esta opção ainda não está ligada a uma configuração persistente."
-                    }
-                }, color = Panel2.copy(alpha = 0.72f), shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color(0x5579C8E5))) {
-                    Text(item, Modifier.fillMaxWidth().padding(14.dp), color = Color.White, fontSize = 17.sp)
-                }
-            }
-            if (notice.isNotBlank()) Text(notice, color = Cyan, fontSize = 14.sp)
-        }
+    com.rflex.iptv.ui.screens.RflexSettingsScreen(profile, server) {
+        context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", false).apply()
+        context.getSharedPreferences("rflex_secure", 0).edit().clear().apply()
+        RflexToastManager.show("Sessão terminada", RflexToastType.INFO)
     }
 }
+
 @Composable
 private fun AddListScreen(onSuccess: () -> Unit = {}) {
     val context = androidx.compose.ui.platform.LocalContext.current
