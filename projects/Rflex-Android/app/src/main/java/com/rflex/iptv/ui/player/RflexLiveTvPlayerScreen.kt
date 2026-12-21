@@ -199,45 +199,117 @@ private fun LiveTvMinimalBottomBar(channel: LiveChannel, epg: EpgProgramme?, isP
 }
 
 @Composable
-private fun LiveTvGradientChannelDrawer(account: XtreamAccount, channels: List<LiveChannel>, activeChannelId: Int,
-    drawerFocusRequester: FocusRequester, onSelectChannel: (LiveChannel) -> Unit) {
+private fun LiveTvGradientChannelDrawer(
+    account: XtreamAccount,
+    channels: List<LiveChannel>,
+    activeChannelId: Int,
+    drawerFocusRequester: FocusRequester,
+    onSelectChannel: (LiveChannel) -> Unit
+) {
     val epgCache = remember { mutableStateMapOf<Int, String>() }
-    val activeIndex = remember(channels, activeChannelId) { channels.indexOfFirst { it.streamId == activeChannelId }.coerceAtLeast(0) }
+    val activeIndex = remember(channels, activeChannelId) {
+        channels.indexOfFirst { it.streamId == activeChannelId }.coerceAtLeast(0)
+    }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = activeIndex)
-    Box(Modifier.width(440.dp).fillMaxHeight()
-        .background(Brush.horizontalGradient(listOf(Color(0xD9050B14), Color(0x80050B14), Color.Transparent)))
-        .padding(start = 32.dp, end = 56.dp, top = 28.dp, bottom = 28.dp)) {
+
+    Box(
+        modifier = Modifier
+            .width(440.dp)
+            .fillMaxHeight()
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to Color(0xD9050B14),
+                    0.65f to Color(0x80050B14),
+                    1.0f to Color.Transparent
+                )
+            )
+            .padding(start = 32.dp, end = 56.dp, top = 28.dp, bottom = 28.dp)
+    ) {
         Column {
-            Text("▎ CANAIS AO VIVO", color = Color(0xFF00E5FF), fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 14.dp))
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "▎ CANAIS AO VIVO",
+                color = Color(0xFF00E5FF),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
+
+            LazyColumn(
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 itemsIndexed(channels, key = { _, ch -> ch.streamId }) { index, channel ->
                     var focused by remember { mutableStateOf(false) }
-                    val current = channel.streamId == activeChannelId
+                    val isCurrent = channel.streamId == activeChannelId
+
                     LaunchedEffect(channel.streamId) {
                         if (!epgCache.containsKey(channel.streamId)) {
                             val title = withContext(Dispatchers.IO) {
-                                runCatching { XtreamClient.getShortEpg(account, channel.streamId).firstOrNull()?.title }.getOrNull()
+                                runCatching {
+                                    XtreamClient.getShortEpg(account, channel.streamId).firstOrNull()?.title
+                                }.getOrNull()
                             }
                             epgCache[channel.streamId] = title ?: "Emissão em direto"
                         }
                     }
-                    Surface(onClick = { onSelectChannel(channel) },
-                        color = when { focused -> Color(0x590077FF); current -> Color(0x330E1B2E); else -> Color.Transparent },
+
+                    val itemModifier = if (index == activeIndex) {
+                        Modifier.focusRequester(drawerFocusRequester)
+                    } else {
+                        Modifier
+                    }
+
+                    Surface(
+                        onClick = { onSelectChannel(channel) },
+                        color = when {
+                            focused -> Color(0x590077FF)
+                            isCurrent -> Color(0x330E1B2E)
+                            else -> Color.Transparent
+                        },
                         shape = RoundedCornerShape(12.dp),
-                        modifier = (if (index == activeIndex) Modifier.focusRequester(drawerFocusRequester) else Modifier)
-                            .fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
-                            .border(if (focused) 1.5.dp else 0.dp, if (focused) Color(0xFF00E5FF) else Color.Transparent, RoundedCornerShape(12.dp))) {
-                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AsyncImage(channel.streamIcon, channel.name, contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x4D0E1B2E)).padding(4.dp))
+                        modifier = itemModifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused }
+                            .focusable()
+                            .border(
+                                width = if (focused) 1.5.dp else 0.dp,
+                                color = if (focused) Color(0xFF00E5FF) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AsyncImage(
+                                model = channel.streamIcon,
+                                contentDescription = channel.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0x4D0E1B2E))
+                                    .padding(4.dp)
+                            )
+
                             Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("${String.format(Locale.getDefault(), "%02d", index + 1)} • ${channel.name}", color = Color.White,
-                                    fontSize = 15.sp, fontWeight = if (focused || current) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(epgCache[channel.streamId] ?: "A carregar EPG...", color = if (focused) Color(0xFF80E5FF) else Color(0xFFCBD5E1),
-                                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${String.format(Locale.getDefault(), "%02d", index + 1)} • ${channel.name}",
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (focused || isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = epgCache[channel.streamId] ?: "A carregar EPG...",
+                                    color = if (focused) Color(0xFF80E5FF) else Color(0xFFCBD5E1),
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
