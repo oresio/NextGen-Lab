@@ -79,6 +79,7 @@ import com.rflex.iptv.ui.components.RflexToastType
 import com.rflex.iptv.ui.theme.RflexBrandLogo
 import com.rflex.iptv.ui.theme.rflexGlassCard
 import com.rflex.iptv.ui.home.RflexHeroTrailerBanner
+import com.rflex.iptv.ui.search.RflexSearchScreen
 import com.rflex.iptv.data.XtreamClient
 
 private val Night = Color(0xFF061521)
@@ -361,33 +362,37 @@ private fun RflexApp(initialPage: String = "Início") {
                             }
                             "Filmes" -> VodScreen()
                             "Séries" -> SeriesScreen()
-                            "Pesquisar" -> SearchScreen { item ->
-                                val credentials = account
-                                if (credentials != null) navigationScope.launch {
-                                    runCatching {
-                                        when (item.kind) {
-                                            "Filmes" -> withContext(Dispatchers.IO) {
-                                                XtreamClient.getVodStreams(credentials).firstOrNull { it.streamId == item.id }
-                                            }?.let { selectedMovie = it; page = "Player VOD" }
-                                            "Séries" -> {
-                                                val found = withContext(Dispatchers.IO) {
-                                                    XtreamClient.getSeries(credentials).firstOrNull { it.seriesId == item.id }
-                                                }
-                                                if (found != null) {
-                                                    selectedSeries = found
-                                                    selectedSeriesMetadata = withContext(Dispatchers.IO) {
-                                                        metadataService.fetchMetadata(found.name, isSeries = true)
-                                                    }
-                                                    page = "Detalhes da série"
-                                                }
+                            "Pesquisar" -> {
+                                val currentAccount = account
+                                if (currentAccount != null) {
+                                    RflexSearchScreen(
+                                        account = currentAccount,
+                                        onPlayVod = { movie ->
+                                            selectedMovie = movie
+                                            page = "Player VOD"
+                                        },
+                                        onOpenSeriesDetails = { series ->
+                                            selectedSeries = series
+                                            selectedSeriesMetadata = null
+                                            page = "Detalhes da série"
+                                        },
+                                        onPlayLiveChannel = { _, channel ->
+                                            selectedLiveChannel = channel
+                                            page = "Player TV"
+                                        },
+                                        onSelectTab = { tab ->
+                                            page = when (tab) {
+                                                com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
+                                                com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
+                                                com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
+                                                com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
                                             }
-                                            "Canais TV" -> withContext(Dispatchers.IO) {
-                                                XtreamClient.getLiveChannels(credentials).firstOrNull { it.streamId == item.id }
-                                            }?.let { selectedLiveChannel = it; page = "Player TV" }
-                                        }
-                                    }.onFailure {
-                                        RflexToastManager.show("Não foi possível abrir o título selecionado", RflexToastType.ERROR)
-                                    }
+                                        },
+                                        onOpenSettings = { page = "Perfil" },
+                                        onBack = { page = "Início" }
+                                    )
+                                } else {
+                                    Text("Conta Xtream indisponível.", color = Color.White)
                                 }
                             }
                             "Perfil" -> {
