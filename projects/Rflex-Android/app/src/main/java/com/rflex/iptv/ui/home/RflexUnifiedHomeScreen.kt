@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,9 +85,13 @@ fun RflexUnifiedHomeScreen(
     onOpenSeriesDetails: (SeriesStream, EnrichedMediaMetadata?) -> Unit,
     onOpenLiveTv: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    initialTab: String = "Início",
+    onTabSelected: (String) -> Unit = {}
 ) {
-    var activeTab by remember { mutableStateOf(RflexCatalogTab.INICIO) }
+    var activeTab by remember(initialTab) {
+        mutableStateOf(RflexCatalogTab.values().firstOrNull { it.label.equals(initialTab, ignoreCase = true) && it != RflexCatalogTab.TV } ?: RflexCatalogTab.INICIO)
+    }
     var vodStreams by remember { mutableStateOf<List<VodStream>>(emptyList()) }
     var seriesStreams by remember { mutableStateOf<List<SeriesStream>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
@@ -193,7 +198,12 @@ fun RflexUnifiedHomeScreen(
                     val isSelected = activeTab == tab
                     Surface(
                         onClick = {
-                            if (tab == RflexCatalogTab.TV) onOpenLiveTv() else activeTab = tab
+                            if (tab == RflexCatalogTab.TV) {
+                                onOpenLiveTv()
+                            } else {
+                                activeTab = tab
+                                onTabSelected(tab.label)
+                            }
                         },
                         color = when {
                             tabFocused -> Color(0xFF00B4FF)
@@ -243,6 +253,7 @@ fun RflexUnifiedHomeScreen(
                 .fillMaxWidth()
                 .height(290.dp)
                 .clip(bannerShape)
+                .focusProperties { canFocus = false }
                 .background(RflexDeepNavy)
                 .border(
                     width = 1.5.dp,
@@ -345,7 +356,10 @@ fun RflexUnifiedHomeScreen(
                     onItemClicked = { item ->
                         when (item) {
                             is RflexCatalogItem.Movie -> onPlayVod(item.stream)
-                            is RflexCatalogItem.Series -> onOpenSeriesDetails(item.stream, heroMetadata)
+                            is RflexCatalogItem.Series -> onOpenSeriesDetails(
+                                item.stream,
+                                heroMetadata.takeIf { selectedItem?.key == item.key }
+                            )
                         }
                     }
                 )
