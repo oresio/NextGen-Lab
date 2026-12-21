@@ -72,28 +72,39 @@ fun RflexLiveTvScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
     var allChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
     var selectedCategory by remember { mutableStateOf("Todos") }
     var isDrawerOpen by remember { mutableStateOf(false) }
     var focusedChannel by remember { mutableStateOf<LiveChannel?>(null) }
     var epgList by remember { mutableStateOf<List<EpgProgramme>>(emptyList()) }
+
     val firstChannelFocus = remember { FocusRequester() }
     val drawerFocus = remember { FocusRequester() }
-    val previewPlayer = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
+
+    val previewPlayer = remember {
+        ExoPlayer.Builder(context).build().apply { playWhenReady = true }
+    }
 
     LaunchedEffect(account) {
         val loaded = withContext(Dispatchers.IO) {
             runCatching { XtreamClient.getLiveChannels(account) }.getOrDefault(emptyList())
         }
         allChannels = loaded
-        if (focusedChannel == null && loaded.isNotEmpty()) focusedChannel = loaded.first()
+        if (focusedChannel == null && loaded.isNotEmpty()) {
+            focusedChannel = loaded.first()
+        }
     }
+
     val categories = remember(allChannels) {
         listOf("Todos") + allChannels.map { it.categoryId }.filter { it.isNotBlank() }.distinct()
     }
+
     val filteredChannels = remember(allChannels, selectedCategory) {
-        if (selectedCategory == "Todos") allChannels else allChannels.filter { it.categoryId == selectedCategory }
+        if (selectedCategory == "Todos") allChannels
+        else allChannels.filter { it.categoryId == selectedCategory }
     }
+
     LaunchedEffect(filteredChannels) {
         if (filteredChannels.isNotEmpty() && !isDrawerOpen) {
             if (focusedChannel == null || filteredChannels.none { it.streamId == focusedChannel?.streamId }) {
@@ -102,19 +113,27 @@ fun RflexLiveTvScreen(
             runCatching { firstChannelFocus.requestFocus() }
         }
     }
+
     LaunchedEffect(isDrawerOpen) {
-        if (isDrawerOpen) runCatching { drawerFocus.requestFocus() }
-        else runCatching { firstChannelFocus.requestFocus() }
+        if (isDrawerOpen) {
+            runCatching { drawerFocus.requestFocus() }
+        } else {
+            runCatching { firstChannelFocus.requestFocus() }
+        }
     }
+
     LaunchedEffect(focusedChannel?.streamId) {
         val ch = focusedChannel ?: return@LaunchedEffect
-        previewPlayer.setMediaItem(MediaItem.fromUri(XtreamClient.buildLiveUrl(account, ch)))
+        val url = XtreamClient.buildLiveUrl(account, ch)
+        previewPlayer.setMediaItem(MediaItem.fromUri(url))
         previewPlayer.prepare()
         previewPlayer.play()
+
         epgList = withContext(Dispatchers.IO) {
             runCatching { XtreamClient.getShortEpg(account, ch.streamId) }.getOrDefault(emptyList())
         }
     }
+
     DisposableEffect(lifecycleOwner, previewPlayer) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -124,44 +143,95 @@ fun RflexLiveTvScreen(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); previewPlayer.release() }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            previewPlayer.release()
+        }
     }
-    BackHandler(enabled = isDrawerOpen) { isDrawerOpen = false }
 
-    Box(Modifier.fillMaxSize().background(RflexDeepNavy).padding(horizontal = 48.dp, vertical = 22.dp)) {
-        Column(Modifier.fillMaxSize()) {
-            LiveTvTopHeader(onSelectTab, onOpenSearch, onOpenSettings)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Text("CANAIS • ${selectedCategory.uppercase()} • ${filteredChannels.size} CANAIS",
-                        color = Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 10.dp))
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+    BackHandler(enabled = isDrawerOpen) {
+        isDrawerOpen = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(RflexDeepNavy)
+            .padding(horizontal = 48.dp, vertical = 22.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            LiveTvTopHeader(
+                onSelectTab = onSelectTab,
+                onOpenSearch = onOpenSearch,
+                onOpenSettings = onOpenSettings
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Text(
+                        text = "CANAIS • ${selectedCategory.uppercase()} • ${filteredChannels.size} CANAIS",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
+
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                         itemsIndexed(filteredChannels, key = { _, ch -> ch.streamId }) { index, channel ->
-                            LiveChannelItemCard(index + 1, channel, focusedChannel?.streamId == channel.streamId,
-                                if (index == 0) Modifier.focusRequester(firstChannelFocus) else Modifier,
-                                { focusedChannel = channel }, {
+                            val isFirst = index == 0
+                            LiveChannelItemCard(
+                                index = index + 1,
+                                channel = channel,
+                                isSelected = focusedChannel?.streamId == channel.streamId,
+                                focusModifier = if (isFirst) Modifier.focusRequester(firstChannelFocus) else Modifier,
+                                onFocused = { focusedChannel = channel },
+                                onClick = {
                                     previewPlayer.pause()
                                     onOpenFullscreenChannel(filteredChannels, channel)
-                                }, { isDrawerOpen = true })
+                                },
+                                onOpenDrawer = { isDrawerOpen = true }
+                            )
                         }
                     }
                 }
-                Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    LivePreviewWindow(previewPlayer, focusedChannel)
-                    LiveEpgCard(focusedChannel, epgList)
+
+                Column(
+                    modifier = Modifier.weight(1.1f).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    LivePreviewWindow(player = previewPlayer, channel = focusedChannel)
+                    LiveEpgCard(channel = focusedChannel, epgList = epgList)
                 }
             }
         }
-        AnimatedVisibility(isDrawerOpen, enter = slideInHorizontally { -it } + fadeIn(),
-            exit = slideOutHorizontally { -it } + fadeOut(), modifier = Modifier.align(Alignment.CenterStart)) {
-            LiveCategoryDrawer(categories, selectedCategory, drawerFocus, { selectedCategory = it; isDrawerOpen = false },
-                { isDrawerOpen = false })
+
+        AnimatedVisibility(
+            visible = isDrawerOpen,
+            enter = slideInHorizontally { -it } + fadeIn(),
+            exit = slideOutHorizontally { -it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart)
+        ) {
+            LiveCategoryDrawer(
+                categories = categories,
+                selectedCategory = selectedCategory,
+                drawerFocus = drawerFocus,
+                onSelectCategory = { cat ->
+                    selectedCategory = cat
+                    isDrawerOpen = false
+                },
+                onClose = { isDrawerOpen = false }
+            )
         }
     }
 }
-
 @Composable
 private fun LiveTvTopHeader(
     onSelectTab: (RflexMainTab) -> Unit,
