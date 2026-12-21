@@ -354,7 +354,7 @@ private fun RflexApp(initialPage: String = "Início") {
                     )
                 }
                 page == "Player VOD" && selectedMovie != null && account != null -> {
-                    VodPlayer(account!!, selectedMovie!!, fullScreen = true)
+                    VodPlayer(account!!, selectedMovie!!, fullScreen = true, onBack = { page = "Início" })
                 }
                 else -> {
                     Column(Modifier.fillMaxSize()) {
@@ -878,10 +878,11 @@ private fun VodScreen() {
 private fun VodPlayer(
     account: com.rflex.iptv.data.XtreamAccount,
     movie: com.rflex.iptv.data.VodStream,
-    fullScreen: Boolean = false
+    fullScreen: Boolean = false,
+    onBack: () -> Unit = {}
 ) {
     if (fullScreen) {
-        com.rflex.iptv.ui.player.RflexVodEdgeToEdgePlayer(account, movie) { }
+        com.rflex.iptv.ui.player.RflexVodEdgeToEdgePlayer(account, movie, onBack)
         return
     }
     val context = LocalContext.current
