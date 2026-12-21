@@ -54,6 +54,8 @@ android {
   jvmTarget = "17"
  }
  buildFeatures { compose = true; buildConfig = true }
+ androidResources { generateLocaleConfig = false }
+ defaultConfig { vectorDrawables.useSupportLibrary = true }
 }
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2024.12.01"))
