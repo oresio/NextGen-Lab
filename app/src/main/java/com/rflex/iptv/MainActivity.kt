@@ -79,6 +79,11 @@ import com.rflex.iptv.ui.components.RflexToastType
 import com.rflex.iptv.ui.theme.RflexBrandLogo
 import com.rflex.iptv.ui.theme.rflexGlassCard
 import com.rflex.iptv.ui.home.RflexHeroTrailerBanner
+import com.rflex.iptv.ui.components.RflexFixedTopBar
+import com.rflex.iptv.ui.home.RflexMainTab
+import com.rflex.iptv.ui.home.RflexHomeScreen
+import com.rflex.iptv.ui.movies.RflexMoviesScreen
+import com.rflex.iptv.ui.series.RflexSeriesScreen
 import com.rflex.iptv.ui.search.RflexSearchScreen
 import com.rflex.iptv.ui.livetv.RflexLiveTvScreen
 import com.rflex.iptv.ui.player.RflexLiveTvPlayerScreen
@@ -230,7 +235,6 @@ private fun RflexApp(initialPage: String = "Início") {
     var selectedMovie by remember { mutableStateOf<com.rflex.iptv.data.VodStream?>(null) }
     var selectedLiveChannel by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
     var selectedLiveChannels by remember { mutableStateOf<List<com.rflex.iptv.data.LiveChannel>>(emptyList()) }
-    val navigationScope = rememberCoroutineScope()
     var seriesLoading by remember { mutableStateOf(false) }
     var seriesError by remember { mutableStateOf("") }
     val metadataService = remember { com.rflex.iptv.data.RflexMetadataService() }
@@ -239,7 +243,6 @@ private fun RflexApp(initialPage: String = "Início") {
     BackHandler(enabled = page != "Início" && page != "Adicionar lista" && page != "Detalhes da série") {
         page = when (page) {
             "Player episódio" -> "Detalhes da série"
-            "Detalhes da série" -> "Início"
             "Player TV" -> "TV"
             "Player VOD" -> "Início"
             else -> "Início"
@@ -283,26 +286,72 @@ private fun RflexApp(initialPage: String = "Início") {
         }
     }
 
+    fun selectTab(tab: RflexMainTab) {
+        page = when (tab) {
+            RflexMainTab.INICIO -> "Início"
+            RflexMainTab.TV -> "TV"
+            RflexMainTab.FILMES -> "Filmes"
+            RflexMainTab.SERIES -> "Séries"
+        }
+    }
+
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071521), Color(0xFF09283A), Night)))) {
             when {
                 page in setOf("Início", "Filmes", "Séries") && account != null -> {
-                    com.rflex.iptv.ui.home.RflexUnifiedHomeScreen(
-                        account = account!!,
-                        extractTrailer = { tmdbId, isSeries -> trailerResolver.resolve(tmdbId, isSeries) },
-                        isScreenActive = true,
-                        onPlayVod = { movie -> selectedMovie = movie; page = "Player VOD" },
-                        onOpenSeriesDetails = { series, metadata ->
-                            selectedSeries = series
-                            selectedSeriesMetadata = metadata
-                            page = "Detalhes da série"
-                        },
-                        onOpenLiveTv = { page = "TV" },
-                        onOpenSearch = { page = "Pesquisar" },
-                        onOpenSettings = { page = "Perfil" },
-                        initialTab = page,
-                        onTabSelected = { selectedTab -> page = selectedTab }
-                    )
+                    Column(Modifier.fillMaxSize()) {
+                        RflexFixedTopBar(
+                            activeTab = when (page) {
+                                "Início" -> RflexMainTab.INICIO
+                                "Filmes" -> RflexMainTab.FILMES
+                                "Séries" -> RflexMainTab.SERIES
+                                else -> null
+                            },
+                            onSelectTab = ::selectTab,
+                            onOpenSearch = { page = "Pesquisar" },
+                            onOpenSettings = { page = "Perfil" }
+                        )
+                        Box(Modifier.fillMaxSize().weight(1f)) {
+                            when (page) {
+                                "Início" -> RflexHomeScreen(
+                                    account = account!!,
+                                    metadataService = metadataService,
+                                    extractTrailer = { tmdbId, isSeries -> trailerResolver.resolve(tmdbId, isSeries) },
+                                    isScreenActive = true,
+                                    onPlayVod = { movie, metadata ->
+                                        selectedMovie = movie
+                                        page = "Player VOD"
+                                    },
+                                    onOpenSeriesDetails = { series, metadata ->
+                                        selectedSeries = series
+                                        selectedSeriesMetadata = metadata
+                                        page = "Detalhes da série"
+                                    }
+                                )
+                                "Filmes" -> RflexMoviesScreen(
+                                    account = account!!,
+                                    metadataService = metadataService,
+                                    extractTrailer = { tmdbId, isSeries -> trailerResolver.resolve(tmdbId, isSeries) },
+                                    isScreenActive = true,
+                                    onPlayVod = { movie, metadata ->
+                                        selectedMovie = movie
+                                        page = "Player VOD"
+                                    }
+                                )
+                                "Séries" -> RflexSeriesScreen(
+                                    account = account!!,
+                                    metadataService = metadataService,
+                                    extractTrailer = { tmdbId, isSeries -> trailerResolver.resolve(tmdbId, isSeries) },
+                                    isScreenActive = true,
+                                    onOpenSeriesDetails = { series, metadata ->
+                                        selectedSeries = series
+                                        selectedSeriesMetadata = metadata
+                                        page = "Detalhes da série"
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
                 page == "Início" -> AddListScreen(onSuccess = { page = "Início" })
                 page == "Detalhes da série" && selectedSeries != null -> {
@@ -318,14 +367,7 @@ private fun RflexApp(initialPage: String = "Início") {
                                 selectedEpisode = episode
                                 page = "Player episódio"
                             },
-                            onSelectTab = { tab ->
-                                page = when (tab) {
-                                    com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
-                                    com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
-                                    com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
-                                    com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
-                                }
-                            },
+                            onSelectTab = ::selectTab,
                             onOpenSearch = { page = "Pesquisar" },
                             onOpenSettings = { page = "Perfil" },
                             onBack = { page = "Início" }
@@ -358,14 +400,6 @@ private fun RflexApp(initialPage: String = "Início") {
                 }
                 else -> {
                     Column(Modifier.fillMaxSize()) {
-                        // Os ecrãs TV, pesquisa e definições gerem o seu próprio cabeçalho.
-                        // Não desenhar um segundo Header por cima desses componentes.
-                        if (page !in setOf("TV", "Pesquisar", "Perfil")) {
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                                Header(page) { page = it }
-                                Spacer(Modifier.height(18.dp))
-                            }
-                        }
                         when (page) {
                             "TV" -> {
                                 val currentAccount = account
@@ -377,21 +411,12 @@ private fun RflexApp(initialPage: String = "Início") {
                                             selectedLiveChannel = channel
                                             page = "Player TV"
                                         },
-                                        onSelectTab = { tab ->
-                                            page = when (tab) {
-                                                com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
-                                                com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
-                                                com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
-                                                com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
-                                            }
-                                        },
+                                        onSelectTab = ::selectTab,
                                         onOpenSearch = { page = "Pesquisar" },
                                         onOpenSettings = { page = "Perfil" }
                                     )
                                 } else Text("Conta Xtream indisponível.", color = Color.White)
                             }
-                            "Filmes" -> VodScreen()
-                            "Séries" -> SeriesScreen()
                             "Pesquisar" -> {
                                 val currentAccount = account
                                 if (currentAccount != null) {
@@ -411,20 +436,11 @@ private fun RflexApp(initialPage: String = "Início") {
                                             selectedLiveChannel = channel
                                             page = "Player TV"
                                         },
-                                        onSelectTab = { tab ->
-                                            page = when (tab) {
-                                                com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
-                                                com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
-                                                com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
-                                                com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
-                                            }
-                                        },
+                                        onSelectTab = ::selectTab,
                                         onOpenSettings = { page = "Perfil" },
                                         onBack = { page = "Início" }
                                     )
-                                } else {
-                                    Text("Conta Xtream indisponível.", color = Color.White)
-                                }
+                                } else Text("Conta Xtream indisponível.", color = Color.White)
                             }
                             "Perfil" -> {
                                 val currentAccount = account
@@ -445,20 +461,11 @@ private fun RflexApp(initialPage: String = "Início") {
                                             page = "Adicionar lista"
                                         },
                                         onClearCache = { metadataService.clearCache() },
-                                        onSelectTab = { tab ->
-                                            page = when (tab) {
-                                                com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
-                                                com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
-                                                com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
-                                                com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
-                                            }
-                                        },
+                                        onSelectTab = ::selectTab,
                                         onOpenSearch = { page = "Pesquisar" },
                                         onBack = { page = "Início" }
                                     )
-                                } else {
-                                    Text("Conta Xtream indisponível.", color = Color.White)
-                                }
+                                } else Text("Conta Xtream indisponível.", color = Color.White)
                             }
                             "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
                             else -> Text("Ecrã não disponível.", color = Color.White)
