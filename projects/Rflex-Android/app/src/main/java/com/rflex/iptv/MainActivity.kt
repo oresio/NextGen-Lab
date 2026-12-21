@@ -232,7 +232,7 @@ private fun RflexApp(initialPage: String = "Início") {
     val metadataService = remember { com.rflex.iptv.data.RflexMetadataService() }
     val trailerResolver = remember { com.rflex.iptv.playback.youtube.RflexTmdbTrailerResolver() }
 
-    BackHandler(enabled = page != "Início" && page != "Adicionar lista") {
+    BackHandler(enabled = page != "Início" && page != "Adicionar lista" && page != "Detalhes da série") {
         page = when (page) {
             "Player episódio" -> "Detalhes da série"
             "Detalhes da série" -> "Início"
@@ -306,10 +306,24 @@ private fun RflexApp(initialPage: String = "Início") {
                         Text("A carregar temporadas e episódios…", Modifier.padding(32.dp), color = Color.White)
                     } else {
                         com.rflex.iptv.ui.details.RflexSeriesDetailsScreen(
+                            account = account!!,
                             series = selectedSeries!!,
                             metadata = selectedSeriesMetadata,
-                            episodes = seriesEpisodes,
-                            onPlayEpisode = { episode -> selectedEpisode = episode; page = "Player episódio" },
+                            onPlayEpisode = { episodes, episode ->
+                                seriesEpisodes = episodes
+                                selectedEpisode = episode
+                                page = "Player episódio"
+                            },
+                            onSelectTab = { tab ->
+                                page = when (tab) {
+                                    com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
+                                    com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
+                                    com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
+                                    com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
+                                }
+                            },
+                            onOpenSearch = { page = "Pesquisar" },
+                            onOpenSettings = { page = "Perfil" },
                             onBack = { page = "Início" }
                         )
                         if (seriesError.isNotBlank()) {
