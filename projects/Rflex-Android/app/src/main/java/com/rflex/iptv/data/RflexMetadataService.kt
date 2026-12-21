@@ -71,7 +71,12 @@ class RflexMetadataService(
                         val payload = getJson(url)
                         val results = payload.optJSONArray("results")
                         if (results != null && results.length() > 0) {
-                            hit = results.optJSONObject(0)
+                            val candidates = (0 until results.length()).mapNotNull { results.optJSONObject(it) }
+                            hit = candidates.maxByOrNull { candidate ->
+                                candidateMatchScore(candidate, cleanTitle, rawTitle, isSeries)
+                            }?.takeIf { candidate ->
+                                candidateMatchScore(candidate, cleanTitle, rawTitle, isSeries) >= 35
+                            }
                             if (hit != null) break
                         }
                     }
@@ -157,6 +162,47 @@ class RflexMetadataService(
                 null
             }
         }
+
+    private fun candidateMatchScore(
+        candidate: JSONObject,
+        cleanTitle: String,
+        rawTitle: String,
+        isSeries: Boolean
+    ): Int {
+        val titleField = if (isSeries) "name" else "title"
+        val originalField = if (isSeries) "original_name" else "original_title"
+        val candidateTitles = listOf(
+            candidate.optString(titleField),
+            candidate.optString(originalField)
+        ).filter { it.isNotBlank() && it != "null" }
+        val wanted = normalizeTitle(cleanTitle)
+        val wantedRaw = normalizeTitle(rawTitle)
+        val candidateKeys = candidateTitles.map(::normalizeTitle)
+        var score = 0
+        if (candidateKeys.any { it == wanted || it == wantedRaw }) score += 100
+        else if (candidateKeys.any { it.contains(wanted) || wanted.contains(it) }) score += 65
+        else {
+            val wantedWords = wanted.split(' ').filter { it.length > 1 }.toSet()
+            val candidateWords = candidateKeys.flatMap { it.split(' ') }.toSet()
+            val overlap = if (wantedWords.isEmpty()) 0.0 else
+                wantedWords.intersect(candidateWords).size.toDouble() / wantedWords.size
+            score += (overlap * 60).toInt()
+        }
+
+        val yearMatch = Regex("\\b(19|20)\\d{2}\\b").find(rawTitle)?.value
+        if (yearMatch != null) {
+            val dateField = if (isSeries) "first_air_date" else "release_date"
+            if (candidate.optString(dateField).startsWith(yearMatch)) score += 25
+            else score -= 15
+        }
+        return score
+    }
+
+    private fun normalizeTitle(value: String): String = value
+        .lowercase(Locale.ROOT)
+        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 
     private fun imageUrl(path: String?, size: String): String? =
         path?.takeIf { it.isNotBlank() && it != "null" }?.let { "https://image.tmdb.org/t/p/$size$it" }
