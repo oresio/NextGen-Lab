@@ -59,7 +59,8 @@ fun RflexHeroTrailerBanner(
     overview: String,
     trailerStreams: TrailerStreams?,
     isBannerActive: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -370,6 +371,8 @@ fun RflexHeroTrailerBanner(
                 }
             }
         }
+
+        content()
     }
 }
 
