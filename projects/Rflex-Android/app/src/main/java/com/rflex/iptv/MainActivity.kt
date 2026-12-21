@@ -354,9 +354,15 @@ private fun RflexApp(initialPage: String = "Início") {
                     VodPlayer(account!!, selectedMovie!!, fullScreen = true)
                 }
                 else -> {
-                    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp)) {
-                        Header(page) { page = it }
-                        Spacer(Modifier.height(18.dp))
+                    Column(Modifier.fillMaxSize()) {
+                        // Os ecrãs TV, pesquisa e definições gerem o seu próprio cabeçalho.
+                        // Não desenhar um segundo Header por cima desses componentes.
+                        if (page !in setOf("TV", "Pesquisar", "Perfil")) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                                Header(page) { page = it }
+                                Spacer(Modifier.height(18.dp))
+                            }
+                        }
                         when (page) {
                             "TV" -> {
                                 val currentAccount = account
