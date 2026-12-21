@@ -223,30 +223,86 @@ private fun LiveChannelItemCard(index: Int, channel: LiveChannel, isSelected: Bo
     }
 }
 @Composable
-private fun LiveCategoryDrawer(categories: List<String>, selectedCategory: String, drawerFocus: FocusRequester,
-    onSelectCategory: (String) -> Unit, onClose: () -> Unit) {
-    val selectedIdx = remember(categories, selectedCategory) { categories.indexOf(selectedCategory).coerceAtLeast(0) }
+private fun LiveCategoryDrawer(
+    categories: List<String>,
+    selectedCategory: String,
+    drawerFocus: FocusRequester,
+    onSelectCategory: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    val selectedIdx = remember(categories, selectedCategory) {
+        categories.indexOf(selectedCategory).coerceAtLeast(0)
+    }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIdx)
-    Box(Modifier.width(300.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xF5050B14), Color(0xE6081626), Color.Transparent)))
-        .padding(start = 16.dp, end = 32.dp, top = 76.dp, bottom = 20.dp)) {
+
+    Box(
+        modifier = Modifier
+            .width(300.dp)
+            .fillMaxHeight()
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to Color(0xF5050B14),
+                    0.85f to Color(0xE6081626),
+                    1.0f to Color.Transparent
+                )
+            )
+            .padding(start = 16.dp, end = 32.dp, top = 76.dp, bottom = 20.dp)
+    ) {
         Column {
-            Text("▎ CATEGORIAS", color = Color(0xFF00E5FF), fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 12.dp))
-            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "▎ CATEGORIAS",
+                color = Color(0xFF00E5FF),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+
+            LazyColumn(
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 itemsIndexed(categories) { index, category ->
                     var focused by remember { mutableStateOf(false) }
-                    val current = category == selectedCategory
-                    Surface(onClick = { onSelectCategory(category) },
-                        color = when { focused -> Color(0xFF0077FF); current -> Color(0x660E1B2E); else -> Color(0x330E1B2E) },
-                        shape = RoundedCornerShape(12.dp), modifier = (if (index == selectedIdx) Modifier.focusRequester(drawerFocus) else Modifier)
-                            .fillMaxWidth().onFocusChanged { focused = it.isFocused }
+                    val isCurrent = category == selectedCategory
+                    val mod = if (index == selectedIdx) {
+                        Modifier.focusRequester(drawerFocus)
+                    } else {
+                        Modifier
+                    }
+
+                    Surface(
+                        onClick = { onSelectCategory(category) },
+                        color = when {
+                            focused -> Color(0xFF0077FF)
+                            isCurrent -> Color(0x660E1B2E)
+                            else -> Color(0x330E1B2E)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = mod
+                            .fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused }
                             .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) { onClose(); true } else false
-                            }.focusable().border(if (focused || current) 1.5.dp else 1.dp,
-                                if (focused) Color(0xFF00E5FF) else Color(0x26FFFFFF), RoundedCornerShape(12.dp))) {
-                        Text(category, color = Color.White, fontSize = 14.sp,
-                            fontWeight = if (focused || current) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight) {
+                                    onClose()
+                                    true
+                                } else false
+                            }
+                            .focusable()
+                            .border(
+                                width = if (focused || isCurrent) 1.5.dp else 1.dp,
+                                color = if (focused) Color(0xFF00E5FF) else Color(0x26FFFFFF),
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                    ) {
+                        Text(
+                            text = category,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = if (focused || isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
                     }
                 }
             }
