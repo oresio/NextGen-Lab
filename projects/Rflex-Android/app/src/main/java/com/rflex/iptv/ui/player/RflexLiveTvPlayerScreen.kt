@@ -72,6 +72,7 @@ fun RflexLiveTvPlayerScreen(account: XtreamAccount, channels: List<LiveChannel>,
     val pauseFocusRequester = remember { FocusRequester() }
     val drawerFocusRequester = remember { FocusRequester() }
     val player = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
+    val currentIsPlaying by rememberUpdatedState(isPlaying)
 
     LaunchedEffect(activeChannel.streamId) {
         player.setMediaItem(MediaItem.fromUri(XtreamClient.buildLiveUrl(account, activeChannel)))
@@ -99,7 +100,7 @@ fun RflexLiveTvPlayerScreen(account: XtreamAccount, channels: List<LiveChannel>,
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_RESUME -> if (isPlaying) player.play()
+                Lifecycle.Event.ON_RESUME -> if (currentIsPlaying) player.play()
                 else -> Unit
             }
         }
