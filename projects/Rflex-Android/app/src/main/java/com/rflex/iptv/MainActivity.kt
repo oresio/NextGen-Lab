@@ -390,11 +390,39 @@ private fun RflexApp(initialPage: String = "Início") {
                                     }
                                 }
                             }
-                            "Perfil" -> SettingsScreen {
-                                context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", false).apply()
-                                context.getSharedPreferences("rflex_secure", 0).edit().clear().apply()
-                                account = null
-                                page = "Adicionar lista"
+                            "Perfil" -> {
+                                val currentAccount = account
+                                if (currentAccount != null) {
+                                    com.rflex.iptv.ui.settings.RflexSettingsScreen(
+                                        account = currentAccount,
+                                        onRefreshPlaylist = { page = "Início" },
+                                        onSwitchAccount = {
+                                            context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", false).apply()
+                                            context.getSharedPreferences("rflex_secure", 0).edit().clear().apply()
+                                            account = null
+                                            page = "Adicionar lista"
+                                        },
+                                        onLogout = {
+                                            context.getSharedPreferences("rflex", 0).edit().putBoolean("has_list", false).apply()
+                                            context.getSharedPreferences("rflex_secure", 0).edit().clear().apply()
+                                            account = null
+                                            page = "Adicionar lista"
+                                        },
+                                        onClearCache = { metadataService.clearCache() },
+                                        onSelectTab = { tab ->
+                                            page = when (tab) {
+                                                com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
+                                                com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
+                                                com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
+                                                com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
+                                            }
+                                        },
+                                        onOpenSearch = { page = "Pesquisar" },
+                                        onBack = { page = "Início" }
+                                    )
+                                } else {
+                                    Text("Conta Xtream indisponível.", color = Color.White)
+                                }
                             }
                             "Adicionar lista" -> AddListScreen(onSuccess = { page = "Início" })
                             else -> Text("Ecrã não disponível.", color = Color.White)
