@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -102,7 +103,7 @@ fun RflexHeroTrailerBanner(
     }
 
     LaunchedEffect(isMuted, trailerPlayer) {
-        trailerPlayer.volume = if (isMuted) 0f else 1f
+        trailerPlayer.volume = if (isMuted) 0f else 0.5f
     }
 
     DisposableEffect(trailerPlayer, lifecycleOwner) {
@@ -191,6 +192,7 @@ fun RflexHeroTrailerBanner(
                 color = if (muteFocused) Color(0xFF00A8FF) else Color(0x800E1B2E),
                 shape = CircleShape,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 48.dp).size(46.dp)
+                    .focusProperties { canFocus = false }
                     .onFocusChanged { muteFocused = it.isFocused }
                     .border(
                         width = if (muteFocused) 2.dp else 1.dp,
