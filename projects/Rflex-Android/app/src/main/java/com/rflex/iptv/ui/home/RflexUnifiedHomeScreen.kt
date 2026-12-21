@@ -3,7 +3,6 @@ package com.rflex.iptv.ui.home
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -186,7 +185,7 @@ fun RflexUnifiedHomeScreen(
                             },
                             shape = CircleShape,
                             modifier = Modifier.height(38.dp).onFocusChanged { tabFocused = it.isFocused }
-                                .focusable()
+                                
                         ) {
                             Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(tab.icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
