@@ -1,4 +1,5 @@
 name: Rflex Android debug APK
+# Build workflow retained for the integrated Rflex debug package.
 
 on:
   push:
