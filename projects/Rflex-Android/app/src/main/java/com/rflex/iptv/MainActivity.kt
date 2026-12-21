@@ -834,16 +834,6 @@ private fun VodPlayer(
         modifier = if (fullScreen) Modifier.fillMaxSize().background(Color.Black) else Modifier,
         verticalArrangement = Arrangement.spacedBy(if (fullScreen) 0.dp else 8.dp)
     ) {
-        if (fullScreen) {
-            Text(
-                movie.name,
-                Modifier.fillMaxWidth().background(Color(0xCC050B14)).padding(horizontal = 24.dp, vertical = 10.dp),
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-        }
         AndroidView(
             modifier = if (fullScreen) {
                 Modifier.fillMaxWidth().weight(1f).background(Color.Black)
