@@ -39,6 +39,11 @@ class RflexMetadataService(
     var lastError: String? = null
         private set
 
+    fun clearCache() {
+        cache.clear()
+        lastError = null
+    }
+
     suspend fun fetchMetadata(rawTitle: String, isSeries: Boolean = false): EnrichedMediaMetadata? =
         withContext(Dispatchers.IO) {
             lastError = null
