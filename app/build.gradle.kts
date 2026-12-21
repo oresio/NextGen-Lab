@@ -16,10 +16,10 @@ android {
   vectorDrawables.useSupportLibrary = true
   minSdk = 23
   targetSdk = 35
-  versionCode = 104
-  versionName = "0.01.04"
-  buildConfigField("String", "TMDB_API_KEY", "\""+ (System.getenv("TMDB_API_KEY") ?: "") + "\"")
-  buildConfigField("String", "OMDB_API_KEY", "\""+ (System.getenv("OMDB_API_KEY") ?: "") + "\"")
+  versionCode = 105
+  versionName = "0.01.05"
+  buildConfigField("String", "TMDB_API_KEY", "\"" + (System.getenv("TMDB_API_KEY") ?: "") + "\"")
+  buildConfigField("String", "OMDB_API_KEY", "\"" + (System.getenv("OMDB_API_KEY") ?: "") + "\"")
  }
  val releaseRequested = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
  val releaseStoreFile = System.getenv("RFLEX_KEYSTORE_FILE")
