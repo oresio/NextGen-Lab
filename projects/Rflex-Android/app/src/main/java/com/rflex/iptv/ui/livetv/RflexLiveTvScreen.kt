@@ -163,38 +163,85 @@ fun RflexLiveTvScreen(
 }
 
 @Composable
-private fun LiveTvTopHeader(onSelectTab: (RflexMainTab) -> Unit, onOpenSearch: () -> Unit, onOpenSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+private fun LiveTvTopHeader(
+    onSelectTab: (RflexMainTab) -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         RflexBrandLogo()
-        Row(Modifier.background(Color(0x800E1B2E), CircleShape).border(1.dp, Color(0x4D38BDF8), CircleShape)
-            .padding(horizontal = 8.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RflexMainTab.values().forEach { tab ->
+
+        Row(
+            modifier = Modifier
+                .background(Color(0x800E1B2E), CircleShape)
+                .border(1.dp, Color(0x4D38BDF8), CircleShape)
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            RflexMainTab.entries.forEach { tab ->
                 var focused by remember { mutableStateOf(false) }
                 val isSelected = tab == RflexMainTab.TV
-                Surface(onClick = { if (!isSelected) onSelectTab(tab) },
-                    color = when { focused -> Color(0xFF00B4FF); isSelected -> Color(0xFF0077FF); else -> Color.Transparent },
-                    shape = CircleShape, modifier = Modifier.height(38.dp).onFocusChanged { focused = it.isFocused }.focusable()
-                        .border(if (focused) 1.5.dp else 0.dp, if (focused) Color(0xFF80E5FF) else Color.Transparent, CircleShape)) {
-                    Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(tab.label, color = Color.White, fontSize = 14.sp,
-                            fontWeight = if (isSelected || focused) FontWeight.Bold else FontWeight.Medium)
+
+                Surface(
+                    onClick = { if (!isSelected) onSelectTab(tab) },
+                    color = when {
+                        focused -> Color(0xFF00B4FF)
+                        isSelected -> Color(0xFF0077FF)
+                        else -> Color.Transparent
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .height(38.dp)
+                        .onFocusChanged { focused = it.isFocused }
+                        .focusable()
+                        .border(
+                            width = if (focused) 1.5.dp else 0.dp,
+                            color = if (focused) Color(0xFF80E5FF) else Color.Transparent,
+                            shape = CircleShape
+                        )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    ) {
+                        Text(
+                            text = tab.label,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected || focused) FontWeight.Bold else FontWeight.Medium
+                        )
                     }
                 }
             }
         }
+
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LiveCircleNavButton(Icons.Rounded.Search, onOpenSearch)
             LiveCircleNavButton(Icons.Rounded.Person, onOpenSettings)
         }
     }
 }
+
 @Composable
 private fun LiveCircleNavButton(icon: ImageVector, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Surface(onClick = onClick, color = if (focused) Color(0xFF00A8FF) else Color(0x800E1B2E), shape = CircleShape,
-        modifier = Modifier.size(44.dp).onFocusChanged { focused = it.isFocused }.focusable()
-            .border(1.5.dp, if (focused) Color(0xFF80E5FF) else Color(0x4D38BDF8), CircleShape)) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+    Surface(
+        onClick = onClick,
+        color = if (focused) Color(0xFF00A8FF) else Color(0x800E1B2E),
+        shape = CircleShape,
+        modifier = Modifier
+            .size(44.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable()
+            .border(1.5.dp, if (focused) Color(0xFF80E5FF) else Color(0x4D38BDF8), CircleShape)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
     }
 }
 @Composable
