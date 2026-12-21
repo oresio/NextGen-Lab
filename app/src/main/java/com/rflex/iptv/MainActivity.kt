@@ -617,8 +617,15 @@ private fun HomeArtworkTile(title: String, imageUrl: String, landscape: Boolean,
 @Composable
 private fun BannerHero(content: FeaturedContent, backdropUrl: String = "") {
     RflexHeroTrailerBanner(
+        title = content.title,
         backdropUrl = backdropUrl.takeIf { it.isNotBlank() },
-        trailerStreamUrl = null,
+        clearLogoUrl = null,
+        year = content.year,
+        tmdbScore = content.rating.substringAfter("TMDB", "").substringBefore("IMDb").trim().ifBlank { "--" },
+        imdbScore = content.rating.substringAfter("IMDb", "").trim().takeIf { it.isNotBlank() },
+        rottenTomatoes = null,
+        overview = content.synopsis,
+        trailerStreams = null,
         isBannerActive = true,
         modifier = Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(18.dp))
     ) {
