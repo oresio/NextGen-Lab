@@ -198,26 +198,81 @@ private fun LiveCircleNavButton(icon: ImageVector, onClick: () -> Unit) {
     }
 }
 @Composable
-private fun LiveChannelItemCard(index: Int, channel: LiveChannel, isSelected: Boolean, focusModifier: Modifier,
-    onFocused: () -> Unit, onClick: () -> Unit, onOpenDrawer: () -> Unit) {
+private fun LiveChannelItemCard(
+    index: Int,
+    channel: LiveChannel,
+    isSelected: Boolean,
+    focusModifier: Modifier,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    onOpenDrawer: () -> Unit
+) {
     var focused by remember { mutableStateOf(false) }
-    Surface(onClick = onClick, color = if (focused || isSelected) Color(0xCC0E1B2E) else Color(0x660E1B2E),
-        shape = RoundedCornerShape(14.dp), modifier = focusModifier.fillMaxWidth()
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+
+    Surface(
+        onClick = onClick,
+        color = if (focused || isSelected) Color(0xCC0E1B2E) else Color(0x660E1B2E),
+        shape = RoundedCornerShape(14.dp),
+        modifier = focusModifier
+            .fillMaxWidth()
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) { onOpenDrawer(); true } else false
-            }.focusable().border(if (focused) 2.dp else 1.dp,
-                if (focused) Color(0xFF00E5FF) else Color(0x26FFFFFF), RoundedCornerShape(14.dp))) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(String.format(Locale.getDefault(), "%02d", index), color = if (focused) Color(0xFF00E5FF) else Color(0xFF94A3B8),
-                fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(30.dp))
-            AsyncImage(channel.streamIcon, channel.name, contentScale = ContentScale.Fit,
-                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x66050B14)).padding(4.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(channel.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (focused || isSelected) "● AO VIVO • Prima OK para ecrã inteiro" else "Transmissão em direto",
-                    color = if (focused) Color(0xFF80E5FF) else Color(0xFF94A3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
+                    onOpenDrawer()
+                    true
+                } else false
+            }
+            .focusable()
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) Color(0xFF00E5FF) else Color(0x26FFFFFF),
+                shape = RoundedCornerShape(14.dp)
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = String.format(Locale.getDefault(), "%02d", index),
+                color = if (focused) Color(0xFF00E5FF) else Color(0xFF94A3B8),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.width(30.dp)
+            )
+
+            AsyncImage(
+                model = channel.streamIcon,
+                contentDescription = channel.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0x66050B14))
+                    .padding(4.dp)
+            )
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = channel.name,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (focused || isSelected) "● AO VIVO • Prima OK para ecrã inteiro" else "Transmissão em direto",
+                    color = if (focused) Color(0xFF80E5FF) else Color(0xFF94A3B8),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
