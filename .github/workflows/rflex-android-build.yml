@@ -1,8 +1,5 @@
 name: Rflex Android Build
 on:
-  push:
-    branches:
-      - fix/rflex-fullscreen-player-navigation
   workflow_dispatch:
 
 permissions:
