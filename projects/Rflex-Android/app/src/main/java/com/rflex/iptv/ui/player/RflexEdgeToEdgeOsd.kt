@@ -102,7 +102,7 @@ internal fun EdgeToEdgeOsdBar(posterUrl:String?,title:String,metadata:EnrichedMe
 }
 
 @Composable
-internal fun EdgeToEdgeEpisodesRow(episodes:List<SeriesEpisode>,currentEpisodeId:String?,onSelectEpisode:(SeriesEpisode)->Unit){
+internal fun EdgeToEdgeEpisodesRow(episodes:List<SeriesEpisode>,currentEpisodeId:Int?,onSelectEpisode:(SeriesEpisode)->Unit){
  Column(Modifier.fillMaxWidth().background(Color(0xF2081626)).padding(vertical=12.dp)){
   Text("▎ EPISÓDIOS",color=Color.White,fontSize=14.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=36.dp,bottom=8.dp))
   LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(horizontal=36.dp)){items(episodes,key={it.id}){ep->
