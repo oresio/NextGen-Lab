@@ -81,6 +81,7 @@ fun RflexUnifiedHomeScreen(
     var loadError by remember { mutableStateOf("") }
     var focusedCard by remember { mutableStateOf<RflexHomeCard?>(null) }
     var heroMetadata by remember { mutableStateOf<EnrichedMediaMetadata?>(null) }
+    var metadataError by remember { mutableStateOf<String?>(null) }
     var activeTrailer by remember { mutableStateOf<TrailerStreams?>(null) }
     val watchButtonFocus = remember { FocusRequester() }
     val metadataService = remember { RflexMetadataService() }
@@ -128,10 +129,12 @@ fun RflexUnifiedHomeScreen(
     LaunchedEffect(focusedCard) {
         val card = focusedCard ?: return@LaunchedEffect
         heroMetadata = null
+        metadataError = null
         activeTrailer = null
         delay(550L)
         val meta = metadataService.fetchMetadata(card.title, isSeries = card.isSeries)
         heroMetadata = meta
+        metadataError = if (meta == null) metadataService.lastError else null
         if (meta != null) activeTrailer = runCatching {
             extractTrailer(meta.tmdbId, card.isSeries)
         }.getOrNull()
@@ -219,9 +222,13 @@ fun RflexUnifiedHomeScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(heroMetadata?.overview?.takeIf { it.isNotBlank() }
-                    ?: if (isLoading) "A carregar catálogo…" else "Selecione um título para explorar…",
+                    ?: if (isLoading) "A carregar catálogo…" else "Sinopse não disponível.",
                     color = Color(0xFFCBD5E1), fontSize = 14.sp, lineHeight = 20.sp,
                     maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (!metadataError.isNullOrBlank()) {
+                    Text("TMDB: $metadataError", color = Color(0xFFFFB4A2),
+                        fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     var watchFocused by remember { mutableStateOf(false) }
