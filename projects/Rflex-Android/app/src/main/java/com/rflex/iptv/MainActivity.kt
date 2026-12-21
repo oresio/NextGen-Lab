@@ -791,6 +791,7 @@ private fun VodScreen() {
     }
 }
 @Composable
+// Full-screen VOD uses the same Media3 instance and track-selection controls as the inline preview.
 private fun VodPlayer(
     account: com.rflex.iptv.data.XtreamAccount,
     movie: com.rflex.iptv.data.VodStream,
