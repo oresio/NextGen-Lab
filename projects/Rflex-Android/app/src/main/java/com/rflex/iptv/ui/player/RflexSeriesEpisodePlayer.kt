@@ -51,7 +51,7 @@ fun RflexSeriesEpisodePlayer(
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                     keepScreenOn = true
-                    player = player
+                    this.player = player
                 }
             },
             update = { view ->
