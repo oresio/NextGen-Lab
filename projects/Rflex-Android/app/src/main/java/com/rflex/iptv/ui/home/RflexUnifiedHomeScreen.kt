@@ -5,31 +5,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -38,43 +36,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.rflex.iptv.data.EnrichedMediaMetadata
-import com.rflex.iptv.data.RflexMetadataService
-import com.rflex.iptv.data.SeriesStream
-import com.rflex.iptv.data.VodStream
-import com.rflex.iptv.data.XtreamAccount
-import com.rflex.iptv.data.XtreamClient
+import com.rflex.iptv.data.*
 import com.rflex.iptv.playback.youtube.TrailerStreams
 import com.rflex.iptv.ui.theme.RflexBrandLogo
-import com.rflex.iptv.ui.theme.RflexDeepNavy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private enum class RflexCatalogTab(val label: String, val icon: ImageVector) {
+enum class RflexMainTab(val label: String, val icon: ImageVector) {
     INICIO("Início", Icons.Rounded.Home),
     TV("Tv", Icons.Rounded.LiveTv),
     FILMES("Filmes", Icons.Rounded.Movie),
-    SERIES("Séries", Icons.Rounded.VideoLibrary)
+    SERIES("Series", Icons.Rounded.VideoLibrary)
 }
 
-private sealed class RflexCatalogItem {
-    abstract val key: String
-    abstract val title: String
-    abstract val poster: String?
-
-    data class Movie(val stream: VodStream) : RflexCatalogItem() {
-        override val key: String = "vod_${stream.streamId}"
-        override val title: String = stream.name
-        override val poster: String? = stream.streamIcon.takeIf { it.isNotBlank() }
-    }
-
-    data class Series(val stream: SeriesStream) : RflexCatalogItem() {
-        override val key: String = "series_${stream.seriesId}"
-        override val title: String = stream.name
-        override val poster: String? = stream.cover.takeIf { it.isNotBlank() }
-    }
-}
+private data class RflexHomeCard(
+    val id: String,
+    val title: String,
+    val posterUrl: String?,
+    val isSeries: Boolean,
+    val vod: VodStream? = null,
+    val series: SeriesStream? = null
+)
 
 @Composable
 fun RflexUnifiedHomeScreen(
@@ -89,18 +72,17 @@ fun RflexUnifiedHomeScreen(
     initialTab: String = "Início",
     onTabSelected: (String) -> Unit = {}
 ) {
-    var activeTab by remember(initialTab) {
-        mutableStateOf(RflexCatalogTab.values().firstOrNull { it.label.equals(initialTab, ignoreCase = true) && it != RflexCatalogTab.TV } ?: RflexCatalogTab.INICIO)
+    var currentTab by remember(initialTab) {
+        mutableStateOf(RflexMainTab.values().firstOrNull { it.label.equals(initialTab, ignoreCase = true) } ?: RflexMainTab.INICIO)
     }
-    var vodStreams by remember { mutableStateOf<List<VodStream>>(emptyList()) }
-    var seriesStreams by remember { mutableStateOf<List<SeriesStream>>(emptyList()) }
+    var movies by remember { mutableStateOf<List<VodStream>>(emptyList()) }
+    var series by remember { mutableStateOf<List<SeriesStream>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf("") }
-    var selectedItem by remember { mutableStateOf<RflexCatalogItem?>(null) }
+    var focusedCard by remember { mutableStateOf<RflexHomeCard?>(null) }
     var heroMetadata by remember { mutableStateOf<EnrichedMediaMetadata?>(null) }
-    var trailerStreams by remember { mutableStateOf<TrailerStreams?>(null) }
-
-    val firstPosterFocus = remember { FocusRequester() }
+    var activeTrailer by remember { mutableStateOf<TrailerStreams?>(null) }
+    val watchButtonFocus = remember { FocusRequester() }
     val metadataService = remember { RflexMetadataService() }
 
     LaunchedEffect(account) {
@@ -108,11 +90,16 @@ fun RflexUnifiedHomeScreen(
         loadError = ""
         try {
             val result = withContext(Dispatchers.IO) {
-                XtreamClient.getVodStreams(account).take(250) to
-                    XtreamClient.getSeries(account).take(250)
+                XtreamClient.getVodStreams(account).take(250) to XtreamClient.getSeries(account).take(250)
             }
-            vodStreams = result.first
-            seriesStreams = result.second
+            movies = result.first
+            series = result.second
+            focusedCard = movies.firstOrNull()?.let {
+                RflexHomeCard("movie_${it.streamId}", it.name, it.streamIcon, false, vod = it)
+            } ?: series.firstOrNull()?.let {
+                RflexHomeCard("series_${it.seriesId}", it.name, it.cover, true, series = it)
+            }
+            runCatching { watchButtonFocus.requestFocus() }
         } catch (error: Exception) {
             loadError = error.message ?: "Não foi possível carregar o catálogo Xtream."
         } finally {
@@ -120,332 +107,197 @@ fun RflexUnifiedHomeScreen(
         }
     }
 
-    val movieItems = remember(vodStreams) { vodStreams.map { RflexCatalogItem.Movie(it) } }
-    val seriesItems = remember(seriesStreams) { seriesStreams.map { RflexCatalogItem.Series(it) } }
-
-    // Mantém a ordem recebida do servidor. Xtream não fornece popularidade nem data de estreia.
-    val firstRowItems = remember(activeTab, movieItems, seriesItems) {
-        when (activeTab) {
-            RflexCatalogTab.FILMES -> movieItems.take(20)
-            RflexCatalogTab.SERIES -> seriesItems.take(20)
-            else -> (movieItems.take(10) + seriesItems.take(10)).take(20)
-        }
+    val movieCards = remember(movies) {
+        movies.map { RflexHomeCard("movie_${it.streamId}", it.name, it.streamIcon, false, vod = it) }
     }
-    val secondRowItems = remember(activeTab, movieItems, seriesItems) {
-        when (activeTab) {
-            RflexCatalogTab.FILMES ->
-                movieItems.drop(20).take(20).ifEmpty { movieItems.drop(10).take(20) }
-            RflexCatalogTab.SERIES ->
-                seriesItems.drop(20).take(20).ifEmpty { seriesItems.drop(10).take(20) }
-            else -> (movieItems.drop(10).take(10) + seriesItems.drop(10).take(10)).take(20)
+    val seriesCards = remember(series) {
+        series.map { RflexHomeCard("series_${it.seriesId}", it.name, it.cover, true, series = it) }
+    }
+    val displayedItems = remember(currentTab, movieCards, seriesCards) {
+        when (currentTab) {
+            RflexMainTab.FILMES -> movieCards
+            RflexMainTab.SERIES -> seriesCards
+            else -> movieCards.take(15) + seriesCards.take(15)
         }
     }
 
-    // Ao mudar de separador, seleciona o primeiro cartaz e pede-lhe foco.
-    LaunchedEffect(activeTab, firstRowItems.firstOrNull()?.key, isLoading) {
-        val first = firstRowItems.firstOrNull()
-        if (!isLoading && first != null) {
-            selectedItem = first
-            delay(120)
-            runCatching { firstPosterFocus.requestFocus() }
-        }
+    LaunchedEffect(currentTab, displayedItems) {
+        if (displayedItems.isNotEmpty() && focusedCard !in displayedItems) focusedCard = displayedItems.first()
     }
 
-    // Cada mudança de foco cancela a espera anterior. Só extrai o trailer após 5 segundos.
-    LaunchedEffect(selectedItem?.key, isScreenActive) {
-        val item = selectedItem ?: return@LaunchedEffect
+    LaunchedEffect(focusedCard) {
+        val card = focusedCard ?: return@LaunchedEffect
         heroMetadata = null
-        trailerStreams = null
-        if (!isScreenActive) return@LaunchedEffect
-
-        val isSeries = item is RflexCatalogItem.Series
-        val metadata = withContext(Dispatchers.IO) {
-            metadataService.fetchMetadata(item.title, isSeries = isSeries)
-        }
-        heroMetadata = metadata
-        delay(5_000L)
-
-        if (isScreenActive && metadata != null) {
-            trailerStreams = runCatching {
-                extractTrailer(metadata.tmdbId, isSeries)
-            }.getOrNull()
-        }
+        activeTrailer = null
+        delay(550L)
+        val meta = metadataService.fetchMetadata(card.title, isSeries = card.isSeries)
+        heroMetadata = meta
+        if (meta != null) activeTrailer = runCatching {
+            extractTrailer(meta.tmdbId, card.isSeries)
+        }.getOrNull()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(RflexDeepNavy)
-            .padding(horizontal = 48.dp, vertical = 22.dp)
+    RflexHeroTrailerBanner(
+        backdropUrl = heroMetadata?.backdropUrl,
+        trailerStreamUrl = activeTrailer?.video?.url,
+        trailerAudioUrl = activeTrailer?.audio?.url,
+        isBannerActive = isScreenActive
     ) {
-        // Navegação superior do layout fornecido.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RflexBrandLogo()
-
+        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 26.dp)) {
+            // Barra superior: logótipo, separadores com ícones, pesquisa e definições.
             Row(
-                modifier = Modifier
-                    .background(Color(0x800E1B2E), CircleShape)
-                    .border(1.dp, Color(0x4D38BDF8), CircleShape)
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                RflexCatalogTab.values().forEach { tab ->
-                    var tabFocused by remember { mutableStateOf(false) }
-                    val isSelected = activeTab == tab
+                RflexBrandLogo()
+                Row(
+                    Modifier.background(Color(0x800E1B2E), CircleShape)
+                        .border(1.dp, Color(0x4D38BDF8), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RflexMainTab.values().forEach { tab ->
+                        var tabFocused by remember { mutableStateOf(false) }
+                        val selected = currentTab == tab
+                        Surface(
+                            onClick = {
+                                if (tab == RflexMainTab.TV) onOpenLiveTv() else {
+                                    currentTab = tab
+                                    onTabSelected(tab.label)
+                                }
+                            },
+                            color = when {
+                                tabFocused -> Color(0xFF00B4FF)
+                                selected -> Color(0xFF0077FF)
+                                else -> Color.Transparent
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier.height(38.dp).onFocusChanged { tabFocused = it.isFocused }.focusable()
+                        ) {
+                            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(tab.icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(tab.label, color = Color.White, fontSize = 14.sp,
+                                    fontWeight = if (selected || tabFocused) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TopIconCircle(Icons.Rounded.Search, "Pesquisar", onOpenSearch)
+                    TopIconCircle(Icons.Rounded.Settings, "Definições", onOpenSettings)
+                }
+            }
+
+            Spacer(Modifier.height(26.dp))
+
+            // Hero com a mesma coluna e hierarquia visual do componente fornecido.
+            Column(
+                Modifier.width(520.dp).weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val clearLogo = heroMetadata?.clearLogoUrl
+                if (!clearLogo.isNullOrBlank()) {
+                    AsyncImage(clearLogo, focusedCard?.title, Modifier.height(82.dp).widthIn(max = 360.dp),
+                        contentScale = ContentScale.Fit)
+                } else {
+                    Text(heroMetadata?.title ?: focusedCard?.title ?: "Rflex", color = Color.White,
+                        fontSize = 34.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val tmdbScore = heroMetadata?.tmdbScore?.toString() ?: "--"
+                    val imdbScore = heroMetadata?.imdbScore
+                    val rottenScore = heroMetadata?.rottenTomatoes
+                    heroMetadata?.year?.takeIf { it.isNotBlank() }?.let { year ->
+                        HomeMetaChip(year, Color(0x33FFFFFF), Color.White)
+                    }
+                    HomeMetaChip("TMDB " + tmdbScore, Color(0x3300E5FF), Color(0xFF00E5FF))
+                    imdbScore?.let { score -> HomeMetaChip("IMDb " + score, Color(0x33F5C518), Color(0xFFF5C518)) }
+                    rottenScore?.let { score -> HomeMetaChip("RT " + score, Color(0x33FA320A), Color(0xFFFF6B4A)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(heroMetadata?.overview?.takeIf { it.isNotBlank() }
+                    ?: if (isLoading) "A carregar catálogo…" else "Selecione um título para explorar…",
+                    color = Color(0xFFCBD5E1), fontSize = 14.sp, lineHeight = 20.sp,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    var watchFocused by remember { mutableStateOf(false) }
                     Surface(
                         onClick = {
-                            if (tab == RflexCatalogTab.TV) {
-                                onOpenLiveTv()
-                            } else {
-                                activeTab = tab
-                                onTabSelected(tab.label)
-                            }
+                            val card = focusedCard
+                            if (card?.series != null) onOpenSeriesDetails(card.series, heroMetadata)
+                            else card?.vod?.let(onPlayVod)
                         },
-                        color = when {
-                            tabFocused -> Color(0xFF00B4FF)
-                            isSelected -> Color(0xFF0077FF)
-                            else -> Color.Transparent
-                        },
+                        color = if (watchFocused) Color(0xFF00B4FF) else Color(0xFF0077FF),
                         shape = CircleShape,
-                        modifier = Modifier
-                            .height(38.dp)
-                            .onFocusChanged { tabFocused = it.isFocused }
+                        modifier = Modifier.height(46.dp).focusRequester(watchButtonFocus)
+                            .onFocusChanged { watchFocused = it.isFocused }.focusable()
+                            .border(if (watchFocused) 2.dp else 1.dp,
+                                if (watchFocused) Color(0xFF80E5FF) else Color(0x6638BDF8), CircleShape)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 18.dp)
-                        ) {
-                            Icon(tab.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(
-                                tab.label,
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = if (isSelected || tabFocused) FontWeight.Bold else FontWeight.Medium
-                            )
+                            Text("Assistir", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                RflexTopNavIcon(Icons.Rounded.Search, onOpenSearch)
-                RflexTopNavIcon(Icons.Rounded.Person, onOpenSettings)
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // Banner de 290 dp do layout original. O banner existente gere o backdrop,
-        // o trailer Media3 com áudio/vídeo separados e a ordem das camadas.
-        val bannerShape = RoundedCornerShape(
-            topStart = 26.dp,
-            bottomStart = 26.dp,
-            topEnd = 0.dp,
-            bottomEnd = 0.dp
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(290.dp)
-                .clip(bannerShape)
-                .focusProperties { canFocus = false }
-                .background(RflexDeepNavy)
-                .border(
-                    width = 1.5.dp,
-                    brush = Brush.horizontalGradient(
-                        0.0f to Color(0x9938BDF8),
-                        0.18f to Color(0x4D00E5FF),
-                        0.48f to Color.Transparent,
-                        1.0f to Color.Transparent
-                    ),
-                    shape = bannerShape
-                )
-        ) {
-            RflexHeroTrailerBanner(
-                backdropUrl = heroMetadata?.backdropUrl ?: heroMetadata?.posterUrl ?: selectedItem?.poster,
-                trailerStreamUrl = trailerStreams?.video?.url,
-                trailerAudioUrl = trailerStreams?.audio?.url,
-                isBannerActive = isScreenActive,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .width(480.dp)
-                        .fillMaxHeight()
-                        .padding(horizontal = 26.dp, vertical = 18.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    val clearLogo = heroMetadata?.clearLogoUrl
-                    if (!clearLogo.isNullOrBlank()) {
-                        AsyncImage(
-                            model = clearLogo,
-                            contentDescription = selectedItem?.title,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(72.dp).widthIn(max = 320.dp)
-                        )
-                    } else {
-                        Text(
-                            heroMetadata?.title ?: selectedItem?.title ?: "Rflex",
-                            color = Color.White,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    var detailsFocused by remember { mutableStateOf(false) }
+                    Surface(
+                        onClick = { focusedCard?.series?.let { onOpenSeriesDetails(it, heroMetadata) } },
+                        color = if (detailsFocused) Color(0xFF00B4FF) else Color(0x660E1B2E),
+                        shape = CircleShape,
+                        modifier = Modifier.height(46.dp).onFocusChanged { detailsFocused = it.isFocused }.focusable()
+                            .border(if (detailsFocused) 2.dp else 1.dp,
+                                if (detailsFocused) Color(0xFF80E5FF) else Color(0x6638BDF8), CircleShape)
                     ) {
-                        heroMetadata?.year?.takeIf { it.isNotBlank() }?.let {
-                            RflexBannerTag(it, Color(0x33FFFFFF), Color.White)
+                        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Info, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Detalhes", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
-                        RflexBannerTag(
-                            "TMDB ${heroMetadata?.tmdbScore ?: "--"}",
-                            Color(0x3300E5FF),
-                            Color(0xFF00E5FF)
-                        )
-                        heroMetadata?.imdbScore?.let {
-                            RflexBannerTag("IMDb $it", Color(0x33F5C518), Color(0xFFF5C518))
-                        }
-                        heroMetadata?.rottenTomatoes?.let {
-                            RflexBannerTag("🍅 $it", Color(0x33FA320A), Color(0xFFFF6B4A))
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        heroMetadata?.overview?.takeIf { it.isNotBlank() } ?: "A carregar sinopse…",
-                        color = Color(0xFFCBD5E1),
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-                    // Os elementos Assistir/Detalhes são visuais, como no layout enviado.
-                    // A ação real continua nos cartões para não criar controlos sem callback.
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        RflexBannerAction("▶", "Assistir", primary = true)
-                        RflexBannerAction("ⓘ", "Detalhes", primary = false)
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.height(14.dp))
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item(key = "catalog_most_seen") {
-                RflexCatalogPosterRow(
-                    title = "Mais Vistos",
-                    items = firstRowItems,
-                    firstItemFocusRequester = firstPosterFocus,
-                    onItemFocused = { selectedItem = it },
-                    onItemClicked = { item ->
-                        when (item) {
-                            is RflexCatalogItem.Movie -> onPlayVod(item.stream)
-                            is RflexCatalogItem.Series -> onOpenSeriesDetails(
-                                item.stream,
-                                heroMetadata.takeIf { selectedItem?.key == item.key }
-                            )
-                        }
-                    }
-                )
+            val sectionTitle = when (currentTab) {
+                RflexMainTab.FILMES -> "▎ Filmes Populares"
+                RflexMainTab.SERIES -> "▎ Séries em Alta"
+                else -> "▎ Mais Vistos"
             }
-            item(key = "catalog_recent") {
-                RflexCatalogPosterRow(
-                    title = "Recentes",
-                    items = secondRowItems,
-                    onItemFocused = { selectedItem = it },
-                    onItemClicked = { item ->
-                        when (item) {
-                            is RflexCatalogItem.Movie -> onPlayVod(item.stream)
-                            is RflexCatalogItem.Series -> onOpenSeriesDetails(item.stream, heroMetadata)
-                        }
-                    }
-                )
-            }
-            if (isLoading) {
-                item { Text("A carregar catálogo…", color = Color(0xFFCBD5E1), fontSize = 13.sp) }
-            }
-            if (loadError.isNotBlank()) {
-                item { Text(loadError, color = Color(0xFFFFC5A8), fontSize = 12.sp) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RflexCatalogPosterRow(
-    title: String,
-    items: List<RflexCatalogItem>,
-    firstItemFocusRequester: FocusRequester? = null,
-    onItemFocused: (RflexCatalogItem) -> Unit,
-    onItemClicked: (RflexCatalogItem) -> Unit
-) {
-    Column {
-        Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            contentPadding = PaddingValues(end = 48.dp)
-        ) {
-            itemsIndexed(items, key = { _, item -> item.key }) { index, item ->
-                var isFocused by remember { mutableStateOf(false) }
-                val scale by animateFloatAsState(
-                    targetValue = if (isFocused) 1.07f else 1f,
-                    label = "rflexCatalogCardScale"
-                )
-                val focusModifier = if (index == 0 && firstItemFocusRequester != null) {
-                    Modifier.focusRequester(firstItemFocusRequester)
-                } else Modifier
-
-                Surface(
-                    onClick = { onItemClicked(item) },
-                    color = Color(0xFF0E1B2E),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = focusModifier
-                        .width(152.dp)
-                        .height(224.dp)
-                        .scale(scale)
-                        .onFocusChanged {
-                            isFocused = it.isFocused
-                            if (it.isFocused) onItemFocused(item)
-                        }
-                        .focusable()
-                        .border(
-                            width = if (isFocused) 3.dp else 1.dp,
-                            color = if (isFocused) Color(0xFF00E5FF) else Color(0x26FFFFFF),
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                ) {
-                    if (!item.poster.isNullOrBlank()) {
-                        AsyncImage(
-                            model = item.poster,
-                            contentDescription = item.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                item.title,
-                                color = Color.White,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
-                            )
+            Text(sectionTitle, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            when {
+                isLoading -> Text("A carregar filmes e séries Xtream…", color = Color(0xFFCBD5E1))
+                loadError.isNotBlank() -> Text(loadError, color = Color(0xFFFFC5A8))
+                displayedItems.isEmpty() -> Text("Não existem títulos nesta categoria.", color = Color(0xFFCBD5E1))
+                else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(end = 48.dp)) {
+                    items(displayedItems.take(35), key = { it.id }) { card ->
+                        var isFocused by remember { mutableStateOf(false) }
+                        val scale by animateFloatAsState(if (isFocused) 1.08f else 1f, label = "cardScale")
+                        Surface(
+                            onClick = {
+                                focusedCard = card
+                                if (card.series != null) onOpenSeriesDetails(card.series, heroMetadata)
+                                else card.vod?.let(onPlayVod)
+                            },
+                            color = Color(0xFF0E1B2E),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.width(134.dp).height(194.dp).scale(scale)
+                                .onFocusChanged {
+                                    isFocused = it.isFocused
+                                    if (it.isFocused) focusedCard = card
+                                }.focusable()
+                                .border(if (isFocused) 3.dp else 1.dp,
+                                    if (isFocused) Color(0xFF00E5FF) else Color(0x26FFFFFF),
+                                    RoundedCornerShape(14.dp))
+                        ) {
+                            if (!card.posterUrl.isNullOrBlank()) {
+                                AsyncImage(card.posterUrl, card.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            }
                         }
                     }
                 }
@@ -455,57 +307,25 @@ private fun RflexCatalogPosterRow(
 }
 
 @Composable
-private fun RflexTopNavIcon(icon: ImageVector, onClick: () -> Unit) {
+private fun TopIconCircle(icon: ImageVector, description: String, onClick: () -> Unit) {
     var isFocused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         color = if (isFocused) Color(0xFF00A8FF) else Color(0x800E1B2E),
         shape = CircleShape,
-        modifier = Modifier
-            .size(44.dp)
-            .onFocusChanged { isFocused = it.isFocused }
-            .border(
-                1.5.dp,
-                if (isFocused) Color(0xFF80E5FF) else Color(0x4D38BDF8),
-                CircleShape
-            )
+        modifier = Modifier.size(44.dp).onFocusChanged { isFocused = it.isFocused }.focusable()
+            .border(1.5.dp, if (isFocused) Color(0xFF80E5FF) else Color(0x4D38BDF8), CircleShape)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, description, tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
 
 @Composable
-private fun RflexBannerTag(text: String, bgColor: Color, textColor: Color) {
+private fun HomeMetaChip(text: String, bgColor: Color, textColor: Color) {
     Surface(color = bgColor, shape = RoundedCornerShape(8.dp)) {
-        Text(
-            text,
-            color = textColor,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
-}
-
-@Composable
-private fun RflexBannerAction(symbol: String, label: String, primary: Boolean) {
-    Surface(
-        color = if (primary) Color(0xFF0077FF) else Color(0x660E1B2E),
-        shape = CircleShape,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (primary) Color(0x8080E5FF) else Color(0x6638BDF8)
-        )
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
-        ) {
-            Text(symbol, color = Color.White, fontSize = 15.sp)
-            Spacer(Modifier.width(6.dp))
-            Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
+        Text(text, color = textColor, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
