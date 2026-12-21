@@ -148,7 +148,10 @@ fun RflexHeroTrailerBanner(
                 model = backdropUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.62f)
+                    .align(Alignment.CenterEnd)
             )
         }
 
@@ -173,7 +176,11 @@ fun RflexHeroTrailerBanner(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFA050B14), Color(0xCC050B14), Color(0x4D050B14), Color(0x1A050B14))
+                    0.0f to Color(0xFA050B14),
+                    0.48f to Color(0xF2050B14),
+                    0.68f to Color(0xA6050B14),
+                    0.84f to Color(0x33050B14),
+                    1.0f to Color.Transparent
                 )
             )
         )
