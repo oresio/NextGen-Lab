@@ -141,63 +141,145 @@ fun RflexLiveTvPlayerScreen(account: XtreamAccount, channels: List<LiveChannel>,
 }
 
 @Composable
-private fun LiveTvMinimalBottomBar(channel: LiveChannel, epg: EpgProgramme?, isPlaying: Boolean,
-    pauseFocusRequester: FocusRequester, onTogglePlayPause: () -> Unit) {
+private fun LiveTvMinimalBottomBar(
+    channel: LiveChannel,
+    epg: EpgProgramme?,
+    isPlaying: Boolean,
+    pauseFocusRequester: FocusRequester,
+    onTogglePlayPause: () -> Unit
+) {
     var btnFocused by remember { mutableStateOf(false) }
+
     val progress = remember(epg) {
-        val start = epg?.startTimestamp ?: return@remember 0f; val end = epg.endTimestamp
+        val start = epg?.startTimestamp ?: return@remember 0f
+        val end = epg.endTimestamp
         if (end <= start) return@remember 0f
-        ((System.currentTimeMillis() / 1000L - start).toFloat() / (end - start).toFloat()).coerceIn(0f, 1f)
+        val now = System.currentTimeMillis() / 1000L
+        ((now - start).toFloat() / (end - start).toFloat()).coerceIn(0f, 1f)
     }
+
     val timeWindow = remember(epg) {
-        val start = epg?.startTimestamp ?: return@remember ""; val end = epg.endTimestamp
+        val start = epg?.startTimestamp ?: return@remember ""
+        val end = epg.endTimestamp
         if (end <= start) return@remember ""
         val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
         "${fmt.format(Date(start * 1000L))} - ${fmt.format(Date(end * 1000L))}"
     }
-    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3050B14), Color(0xF2050B14))))
-        .padding(horizontal = 42.dp, vertical = 24.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(channel.streamIcon, channel.name, contentScale = ContentScale.Fit,
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x660E1B2E)).padding(8.dp))
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.35f to Color(0xB3050B14),
+                    1.0f to Color(0xF2050B14)
+                )
+            )
+            .padding(horizontal = 42.dp, vertical = 24.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = channel.streamIcon,
+                contentDescription = channel.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0x660E1B2E))
+                    .padding(8.dp)
+            )
+
             Spacer(Modifier.width(20.dp))
-            Column(Modifier.weight(1f)) {
+
+            Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(channel.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text = channel.name,
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     Spacer(Modifier.width(10.dp))
                     Surface(color = Color(0x3300E5FF), shape = RoundedCornerShape(6.dp)) {
-                        Text("● AO VIVO", color = Color(0xFF00E5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                        Text(
+                            text = "● AO VIVO",
+                            color = Color(0xFF00E5FF),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
                     }
                 }
+
                 Spacer(Modifier.height(4.dp))
-                Text(epg?.title ?: "Emissão em direto", color = Color(0xFFE2E8F0), fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+                Text(
+                    text = epg?.title ?: "Emissão em direto",
+                    color = Color(0xFFE2E8F0),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
                 if (timeWindow.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(260.dp).height(4.dp).clip(CircleShape).background(Color(0x33FFFFFF))) {
-                            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Color(0xFF00E5FF)))
+                        Box(
+                            modifier = Modifier
+                                .width(260.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x33FFFFFF))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progress)
+                                    .fillMaxHeight()
+                                    .background(Color(0xFF00E5FF))
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Text(timeWindow, color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        Text(text = timeWindow, color = Color(0xFF94A3B8), fontSize = 12.sp)
                     }
                 }
+
                 Spacer(Modifier.height(12.dp))
-                Surface(onClick = onTogglePlayPause, shape = CircleShape,
+
+                Surface(
+                    onClick = onTogglePlayPause,
+                    shape = CircleShape,
                     color = if (btnFocused) Color(0xFF00B4FF) else Color(0xFF0077FF),
-                    modifier = Modifier.size(42.dp).focusRequester(pauseFocusRequester).onFocusChanged { btnFocused = it.isFocused }
-                        .focusable().border(if (btnFocused) 2.dp else 0.dp,
-                            if (btnFocused) Color(0xFF80E5FF) else Color.Transparent, CircleShape)) {
+                    modifier = Modifier
+                        .size(42.dp)
+                        .focusRequester(pauseFocusRequester)
+                        .onFocusChanged { btnFocused = it.isFocused }
+                        .focusable()
+                        .border(
+                            width = if (btnFocused) 2.dp else 0.dp,
+                            color = if (btnFocused) Color(0xFF80E5FF) else Color.Transparent,
+                            shape = CircleShape
+                        )
+                ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }
         }
     }
 }
-
 @Composable
 private fun LiveTvGradientChannelDrawer(
     account: XtreamAccount,
