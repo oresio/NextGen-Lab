@@ -61,28 +61,40 @@ import java.util.Locale
 
 @OptIn(UnstableApi::class)
 @Composable
-fun RflexLiveTvPlayerScreen(account: XtreamAccount, channels: List<LiveChannel>, initialChannel: LiveChannel, onBack: () -> Unit) {
+fun RflexLiveTvPlayerScreen(
+    account: XtreamAccount,
+    channels: List<LiveChannel>,
+    initialChannel: LiveChannel,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+
     var activeChannel by remember(initialChannel) { mutableStateOf(initialChannel) }
     var currentEpg by remember { mutableStateOf<EpgProgramme?>(null) }
     var showBottomBar by remember { mutableStateOf(false) }
     var showChannelDrawer by remember { mutableStateOf(false) }
     var isPlaying by remember { mutableStateOf(true) }
+
     val pauseFocusRequester = remember { FocusRequester() }
     val drawerFocusRequester = remember { FocusRequester() }
-    val player = remember { ExoPlayer.Builder(context).build().apply { playWhenReady = true } }
-    val currentIsPlaying by rememberUpdatedState(isPlaying)
+
+    val player = remember {
+        ExoPlayer.Builder(context).build().apply { playWhenReady = true }
+    }
 
     LaunchedEffect(activeChannel.streamId) {
-        player.setMediaItem(MediaItem.fromUri(XtreamClient.buildLiveUrl(account, activeChannel)))
+        val url = XtreamClient.buildLiveUrl(account, activeChannel)
+        player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         player.play()
         isPlaying = true
+
         currentEpg = withContext(Dispatchers.IO) {
             runCatching { XtreamClient.getShortEpg(account, activeChannel.streamId).firstOrNull() }.getOrNull()
         }
     }
+
     LaunchedEffect(showBottomBar) {
         if (showBottomBar) {
             runCatching { pauseFocusRequester.requestFocus() }
@@ -90,56 +102,131 @@ fun RflexLiveTvPlayerScreen(account: XtreamAccount, channels: List<LiveChannel>,
             showBottomBar = false
         }
     }
+
     LaunchedEffect(showChannelDrawer) {
         if (showChannelDrawer) {
             showBottomBar = false
             runCatching { drawerFocusRequester.requestFocus() }
         }
     }
+
     DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_RESUME -> if (currentIsPlaying) player.play()
+                Lifecycle.Event.ON_RESUME -> if (isPlaying) player.play()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); player.release() }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            player.release()
+        }
     }
+
     BackHandler {
-        when { showChannelDrawer -> showChannelDrawer = false; showBottomBar -> showBottomBar = false; else -> onBack() }
+        when {
+            showChannelDrawer -> showChannelDrawer = false
+            showBottomBar -> showBottomBar = false
+            else -> onBack()
+        }
     }
-    Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        when (event.key) {
-            Key.DirectionCenter, Key.Enter -> if (!showChannelDrawer && !showBottomBar) { showBottomBar = true; true } else false
-            Key.DirectionDown -> if (!showChannelDrawer) { showBottomBar = !showBottomBar; true } else false
-            Key.DirectionLeft -> if (!showChannelDrawer) { showBottomBar = false; showChannelDrawer = true; true } else false
-            Key.DirectionRight -> if (showChannelDrawer) { showChannelDrawer = false; true } else false
-            else -> false
-        }
-    }) {
-        AndroidView(factory = { ctx -> PlayerView(ctx).apply {
-            useController = false; keepScreenOn = true; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; this.player = player
-            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        } }, modifier = Modifier.fillMaxSize())
-        AnimatedVisibility(showBottomBar && !showChannelDrawer, enter = fadeIn(), exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            LiveTvMinimalBottomBar(activeChannel, currentEpg, isPlaying, pauseFocusRequester) {
-                if (player.isPlaying) { player.pause(); isPlaying = false } else { player.play(); isPlaying = true }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter -> {
+                        if (!showChannelDrawer && !showBottomBar) {
+                            showBottomBar = true
+                            true
+                        } else false
+                    }
+                    Key.DirectionDown -> {
+                        if (!showChannelDrawer) {
+                            showBottomBar = !showBottomBar
+                            true
+                        } else false
+                    }
+                    Key.DirectionLeft -> {
+                        if (!showChannelDrawer) {
+                            showBottomBar = false
+                            showChannelDrawer = true
+                            true
+                        } else false
+                    }
+                    Key.DirectionRight -> {
+                        if (showChannelDrawer) {
+                            showChannelDrawer = false
+                            true
+                        } else false
+                    }
+                    else -> false
+                }
             }
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    keepScreenOn = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    this.player = player
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        AnimatedVisibility(
+            visible = showBottomBar && !showChannelDrawer,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        ) {
+            LiveTvMinimalBottomBar(
+                channel = activeChannel,
+                epg = currentEpg,
+                isPlaying = isPlaying,
+                pauseFocusRequester = pauseFocusRequester,
+                onTogglePlayPause = {
+                    if (player.isPlaying) {
+                        player.pause()
+                        isPlaying = false
+                    } else {
+                        player.play()
+                        isPlaying = true
+                    }
+                }
+            )
         }
-        AnimatedVisibility(showChannelDrawer, enter = slideInHorizontally { -it } + fadeIn(),
-            exit = slideOutHorizontally { -it } + fadeOut(), modifier = Modifier.align(Alignment.CenterStart)) {
-            LiveTvGradientChannelDrawer(account, channels, activeChannel.streamId, drawerFocusRequester) {
-                activeChannel = it
-                showChannelDrawer = false
-            }
+
+        AnimatedVisibility(
+            visible = showChannelDrawer,
+            enter = slideInHorizontally { -it } + fadeIn(),
+            exit = slideOutHorizontally { -it } + fadeOut(),
+            modifier = Modifier.align(Alignment.CenterStart)
+        ) {
+            LiveTvGradientChannelDrawer(
+                account = account,
+                channels = channels,
+                activeChannelId = activeChannel.streamId,
+                drawerFocusRequester = drawerFocusRequester,
+                onSelectChannel = { selected ->
+                    activeChannel = selected
+                    showChannelDrawer = false
+                }
+            )
         }
     }
 }
-
 @Composable
 private fun LiveTvMinimalBottomBar(
     channel: LiveChannel,
