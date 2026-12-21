@@ -50,7 +50,7 @@ internal fun RflexVodEdgeToEdgePlayer(account: XtreamAccount, movie: VodStream, 
  LaunchedEffect(visible){if(visible){delay(8000);visible=false}}
  BackHandler{if(menu!=null)menu=null else if(visible)visible=false else onBack()}
  Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent{e->if(e.type!=KeyEventType.KeyDown)return@onPreviewKeyEvent false;when(e.key){Key.DirectionCenter,Key.Enter,Key.DirectionDown->{visible=!visible;true};Key.DirectionUp->{visible=true;true};else->false}}){
-  AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;keepScreenOn=true;resizeMode=resize;player=this@apply.let{player}}},update={it.player=player;it.resizeMode=resize},modifier=Modifier.fillMaxSize())
+  AndroidView(factory={ctx->PlayerView(ctx).apply{useController=false;keepScreenOn=true;resizeMode=resize;this.player=player}},update={it.player=player;it.resizeMode=resize},modifier=Modifier.fillMaxSize())
   AnimatedVisibility(visible,enter=fadeIn(),exit=fadeOut(),modifier=Modifier.align(Alignment.BottomCenter).fillMaxWidth()){
    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent,Color(0xE8050B14))))){
     EdgeToEdgeOsdBar(movie.streamIcon,movie.name,metadata,player,menu,{menu=if(menu==it)null else it}){player.stop();onBack()}
