@@ -13,6 +13,7 @@ android {
  compileSdk = 36
  defaultConfig {
   applicationId = "com.rflex.iptv"
+  vectorDrawables.useSupportLibrary = true
   minSdk = 23
   targetSdk = 35
   versionCode = 104
@@ -54,8 +55,7 @@ android {
   jvmTarget = "17"
  }
  buildFeatures { compose = true; buildConfig = true }
- androidResources { generateLocaleConfig = false }
- defaultConfig { vectorDrawables.useSupportLibrary = true }
+
 }
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2024.12.01"))
