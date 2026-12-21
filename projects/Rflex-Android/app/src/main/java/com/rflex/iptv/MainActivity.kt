@@ -855,7 +855,7 @@ private fun VodPlayer(
                     useController = false
                     this.resizeMode = if (fullScreen) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else resizeMode
                     keepScreenOn = fullScreen
-                    player = player
+                    this.player = player
                 }
             },
             update = { view ->
@@ -1011,7 +1011,7 @@ private fun TvLivePlayer(
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     keepScreenOn = true
-                    player = player
+                    this.player = player
                 }
             },
             update = { view ->
