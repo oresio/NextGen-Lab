@@ -279,7 +279,7 @@ private fun RflexApp(initialPage: String = "Início") {
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF071521), Color(0xFF09283A), Night)))) {
             when {
-                page == "Início" && account != null -> {
+                page in setOf("Início", "Filmes", "Séries") && account != null -> {
                     com.rflex.iptv.ui.home.RflexUnifiedHomeScreen(
                         account = account!!,
                         extractTrailer = { tmdbId, isSeries -> trailerResolver.resolve(tmdbId, isSeries) },
@@ -292,7 +292,9 @@ private fun RflexApp(initialPage: String = "Início") {
                         },
                         onOpenLiveTv = { page = "TV" },
                         onOpenSearch = { page = "Pesquisar" },
-                        onOpenSettings = { page = "Perfil" }
+                        onOpenSettings = { page = "Perfil" },
+                        initialTab = page,
+                        onTabSelected = { selectedTab -> page = selectedTab }
                     )
                 }
                 page == "Início" -> AddListScreen(onSuccess = { page = "Início" })
