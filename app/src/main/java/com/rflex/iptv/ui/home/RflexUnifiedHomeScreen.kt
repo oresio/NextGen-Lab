@@ -141,9 +141,15 @@ fun RflexUnifiedHomeScreen(
     }
 
     RflexHeroTrailerBanner(
+        title = heroMetadata?.title ?: focusedCard?.title.orEmpty(),
         backdropUrl = heroMetadata?.backdropUrl,
-        trailerStreamUrl = activeTrailer?.video?.url,
-        trailerAudioUrl = activeTrailer?.audio?.url,
+        clearLogoUrl = heroMetadata?.clearLogoUrl,
+        year = heroMetadata?.year.orEmpty(),
+        tmdbScore = heroMetadata?.tmdbScore ?: "--",
+        imdbScore = heroMetadata?.imdbScore,
+        rottenTomatoes = heroMetadata?.rottenTomatoes,
+        overview = heroMetadata?.overview.orEmpty(),
+        trailerStreams = activeTrailer,
         isBannerActive = isScreenActive
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 26.dp)) {
