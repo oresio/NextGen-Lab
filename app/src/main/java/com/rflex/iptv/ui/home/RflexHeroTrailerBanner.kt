@@ -85,7 +85,7 @@ fun RflexHeroTrailerBanner(
         val videoSource = ProgressiveMediaSource.Factory(dataSourceFactory)
             .createMediaSource(MediaItem.fromUri(videoUrl))
 
-        val audioUrl = trailerStreams.audio?.url
+        val audioUrl = trailerStreams?.audio?.url
         if (!audioUrl.isNullOrBlank()) {
             val audioSource = ProgressiveMediaSource.Factory(dataSourceFactory)
                 .createMediaSource(MediaItem.fromUri(audioUrl))
