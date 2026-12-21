@@ -80,6 +80,8 @@ import com.rflex.iptv.ui.theme.RflexBrandLogo
 import com.rflex.iptv.ui.theme.rflexGlassCard
 import com.rflex.iptv.ui.home.RflexHeroTrailerBanner
 import com.rflex.iptv.ui.search.RflexSearchScreen
+import com.rflex.iptv.ui.livetv.RflexLiveTvScreen
+import com.rflex.iptv.ui.player.RflexLiveTvPlayerScreen
 import com.rflex.iptv.data.XtreamClient
 
 private val Night = Color(0xFF061521)
@@ -227,6 +229,7 @@ private fun RflexApp(initialPage: String = "Início") {
     var selectedEpisode by remember { mutableStateOf<com.rflex.iptv.data.SeriesEpisode?>(null) }
     var selectedMovie by remember { mutableStateOf<com.rflex.iptv.data.VodStream?>(null) }
     var selectedLiveChannel by remember { mutableStateOf<com.rflex.iptv.data.LiveChannel?>(null) }
+    var selectedLiveChannels by remember { mutableStateOf<List<com.rflex.iptv.data.LiveChannel>>(emptyList()) }
     val navigationScope = rememberCoroutineScope()
     var seriesLoading by remember { mutableStateOf(false) }
     var seriesError by remember { mutableStateOf("") }
@@ -333,13 +336,12 @@ private fun RflexApp(initialPage: String = "Início") {
                     }
                 }
                 page == "Player TV" && selectedLiveChannel != null && account != null -> {
-                    Box(Modifier.fillMaxSize().background(Color.Black)) {
-                        TvLivePlayer(
-                            account = account!!,
-                            channel = selectedLiveChannel!!,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    RflexLiveTvPlayerScreen(
+                        account = account!!,
+                        channels = selectedLiveChannels.ifEmpty { listOf(selectedLiveChannel!!) },
+                        initialChannel = selectedLiveChannel!!,
+                        onBack = { page = "TV" }
+                    )
                 }
                 page == "Player episódio" && selectedEpisode != null && selectedSeries != null -> {
                     com.rflex.iptv.ui.player.RflexSeriesEpisodePlayer(
@@ -356,9 +358,28 @@ private fun RflexApp(initialPage: String = "Início") {
                         Header(page) { page = it }
                         Spacer(Modifier.height(18.dp))
                         when (page) {
-                            "TV" -> TvScreen { channel ->
-                                selectedLiveChannel = channel
-                                page = "Player TV"
+                            "TV" -> {
+                                val currentAccount = account
+                                if (currentAccount != null) {
+                                    RflexLiveTvScreen(
+                                        account = currentAccount,
+                                        onOpenFullscreenChannel = { channels, channel ->
+                                            selectedLiveChannels = channels
+                                            selectedLiveChannel = channel
+                                            page = "Player TV"
+                                        },
+                                        onSelectTab = { tab ->
+                                            page = when (tab) {
+                                                com.rflex.iptv.ui.home.RflexMainTab.INICIO -> "Início"
+                                                com.rflex.iptv.ui.home.RflexMainTab.TV -> "TV"
+                                                com.rflex.iptv.ui.home.RflexMainTab.FILMES -> "Filmes"
+                                                com.rflex.iptv.ui.home.RflexMainTab.SERIES -> "Séries"
+                                            }
+                                        },
+                                        onOpenSearch = { page = "Pesquisar" },
+                                        onOpenSettings = { page = "Perfil" }
+                                    )
+                                } else Text("Conta Xtream indisponível.", color = Color.White)
                             }
                             "Filmes" -> VodScreen()
                             "Séries" -> SeriesScreen()
@@ -376,7 +397,8 @@ private fun RflexApp(initialPage: String = "Início") {
                                             selectedSeriesMetadata = null
                                             page = "Detalhes da série"
                                         },
-                                        onPlayLiveChannel = { _, channel ->
+                                        onPlayLiveChannel = { channels, channel ->
+                                            selectedLiveChannels = channels
                                             selectedLiveChannel = channel
                                             page = "Player TV"
                                         },
