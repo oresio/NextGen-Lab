@@ -344,9 +344,12 @@ private fun RflexApp(initialPage: String = "Início") {
                     )
                 }
                 page == "Player episódio" && selectedEpisode != null && selectedSeries != null -> {
-                    com.rflex.iptv.ui.player.RflexSeriesEpisodePlayer(
+                    com.rflex.iptv.ui.player.RflexSeriesEdgeToEdgePlayer(
                         episode = selectedEpisode!!,
                         seriesTitle = selectedSeries!!.name,
+                        episodes = seriesEpisodes,
+                        metadata = selectedSeriesMetadata,
+                        onSelectEpisode = { selectedEpisode = it },
                         onBack = { page = "Detalhes da série" }
                     )
                 }
@@ -877,6 +880,10 @@ private fun VodPlayer(
     movie: com.rflex.iptv.data.VodStream,
     fullScreen: Boolean = false
 ) {
+    if (fullScreen) {
+        com.rflex.iptv.ui.player.RflexVodEdgeToEdgePlayer(account, movie) { }
+        return
+    }
     val context = LocalContext.current
     val url = remember(account, movie) { com.rflex.iptv.data.XtreamClient.buildVodUrl(account, movie) }
     val player = remember(url, fullScreen) {
