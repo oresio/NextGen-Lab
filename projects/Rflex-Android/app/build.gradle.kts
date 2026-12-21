@@ -20,17 +20,33 @@ android {
   buildConfigField("String", "TMDB_API_KEY", "\""+ (System.getenv("TMDB_API_KEY") ?: "") + "\"")
   buildConfigField("String", "OMDB_API_KEY", "\""+ (System.getenv("OMDB_API_KEY") ?: "") + "\"")
  }
+ val releaseRequested = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+ val releaseStoreFile = System.getenv("RFLEX_KEYSTORE_FILE")
+ val releaseStorePassword = System.getenv("RFLEX_KEYSTORE_PASSWORD")
+ val releaseKeyAlias = System.getenv("RFLEX_KEY_ALIAS")
+ val releaseKeyPassword = System.getenv("RFLEX_KEY_PASSWORD")
+ val releaseSigningConfigured = !releaseStoreFile.isNullOrBlank() &&
+  !releaseStorePassword.isNullOrBlank() &&
+  !releaseKeyAlias.isNullOrBlank() &&
+  !releaseKeyPassword.isNullOrBlank()
+
  signingConfigs {
-  create("release") {
-   storeFile = file(System.getenv("RFLEX_KEYSTORE_FILE") ?: error("RFLEX_KEYSTORE_FILE is missing"))
-   storePassword = System.getenv("RFLEX_KEYSTORE_PASSWORD") ?: error("RFLEX_KEYSTORE_PASSWORD is missing")
-   keyAlias = System.getenv("RFLEX_KEY_ALIAS") ?: error("RFLEX_KEY_ALIAS is missing")
-   keyPassword = System.getenv("RFLEX_KEY_PASSWORD") ?: error("RFLEX_KEY_PASSWORD is missing")
+  if (releaseSigningConfigured) {
+   create("release") {
+    storeFile = file(releaseStoreFile!!)
+    storePassword = releaseStorePassword!!
+    keyAlias = releaseKeyAlias!!
+    keyPassword = releaseKeyPassword!!
+   }
+  } else if (releaseRequested) {
+   error("Release signing requires RFLEX_KEYSTORE_FILE, RFLEX_KEYSTORE_PASSWORD, RFLEX_KEY_ALIAS and RFLEX_KEY_PASSWORD")
   }
  }
  buildTypes {
   getByName("release") {
-   signingConfig = signingConfigs.getByName("release")
+   if (releaseSigningConfigured) {
+    signingConfig = signingConfigs.getByName("release")
+   }
    isMinifyEnabled = false
   }
  }
